@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {after, before, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
 import {createResult} from "@/app/_lib/service/ongoingResult/create";
+import {updateOngoingResult} from "@/app/_lib/service/ongoingResult/update";
 import {HANDS_CHANGED} from "@/app/_lib/validation/validateResult";
 
 // The same hand from two phones at one table: the wizard sends the hands its board held (expected_hands), so a hand
@@ -82,4 +83,16 @@ test("the hand of an admin's scorepad carries no hand count and is never held ba
   assert.equal(typeof (await createResult(hand(matchId), (r) => r, {admin: true})), "number");
   assert.equal(typeof (await createResult(hand(matchId), (r) => r, {admin: true})), "number");
   assert.deepEqual(await score(matchId), [16, 6, 2]);
+});
+
+// The wizard sends its whole entry to a correction of a saved hand too, expected_hands included (null, or the board's
+// count); the edit doesn't count hands and must not hand the field to the database, which has no such column
+test("a player's correction of a saved hand that carries expected_hands is saved", async () => {
+  const matchId = await table(teams[1], teams[3]);
+  await createResult(hand(matchId, 0));
+  const {result_id} = await prisma.ongoingResult.findFirstOrThrow({where: {match_id: matchId}});
+  await updateOngoingResult({result_id, resultData: {...hand(matchId), team1_game_points: 2, team2_game_points: 9, expected_hands: null}});
+  assert.deepEqual(await score(matchId), [2, 9, 1]);
+  await updateOngoingResult({result_id, resultData: {...hand(matchId), expected_hands: 1}});
+  assert.deepEqual(await score(matchId), [8, 3, 1]);
 });
