@@ -10,12 +10,9 @@ import {addHands, enterHand, escape, expectTotal, expectWins, finishMatch, handR
 // the standings' signed numbers: "+43", "−43" (a real minus), "0"
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
-// BUG: Završi meč empties the board before the next match opens (resetOngoingMatch in ongoing-match/[matchId]/page.tsx),
-// so the button turns into Upiši igru under the finger and a second tap opens a hand entry for the finished match.
-// Shared code: Bela fixed it in e721909 (#74), which reaches Treseta with the nightly sync. Without test.fail() it is
-// red at the URL check: the phone is on /ongoing-match/<finished match>/ongoing-result/new/zvanja.
+// Završi meč used to empty the board before the next match opened, so the button turned into Upiši igru under the
+// finger and a second tap opened a hand entry for the finished match (Bela's fix e721909, #74).
 test("Završi meč tapped twice opens Meč 2 and no hand entry (Bela #74)", async ({as, api, db, night, healthy}) => {
-  test.fail();
   const {home, away, phone} = await pickTeams(db, night.league.id);
   const table = await publishTable(night.admin, db, night.league.id, night.night, [home.id, away.id]);
   const {byTeam, bySide} = sidesOf(table, home);
