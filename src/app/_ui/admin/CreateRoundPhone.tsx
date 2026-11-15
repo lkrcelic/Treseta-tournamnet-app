@@ -103,7 +103,7 @@ function CreateRoundAt({
 
   return (
     <Screen fill gap={14}>
-      <TopBar onBack={nav.back} eyebrow={`${league?.name ?? "Liga"} · ${nightLabel(tonight)}`} title="Novo kolo" />
+      <TopBar onBack={nav.back} eyebrow={league?.name ?? "Liga"} eyebrowKeep={nightLabel(tonight)} title="Novo kolo" />
       {np.options && <PlaceSegment options={np.options} value={np.slot} onChange={np.setSlot} label={(o) => String(np.options!.find((x) => x.slot === o.slot)?.teams ?? "")} />}
       {cr.blocked ? (
         <Box sx={{...cardSx, p: 0, overflow: "hidden"}}>{cr.blocked}</Box>
