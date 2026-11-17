@@ -1,6 +1,7 @@
 # E2E testovi — Treseta
 
-Dio [`ORKESTRACIJA_AGENATA.md`](ORKESTRACIJA_AGENATA.md). Unit i db testovi su u [`UNIT_PLAN.md`](UNIT_PLAN.md).
+Dio [`ORKESTRACIJA_AGENATA.md`](ORKESTRACIJA_AGENATA.md). Unit i db testovi su u [`UNIT_PLAN.md`](UNIT_PLAN.md), a kako agenti pišu
+suite (sekcije A, B, C1–C9) u [`E2E_SUITE_PLAN.md`](E2E_SUITE_PLAN.md).
 
 Belin plan (`../Bela-Treseta-Tournamnet-app/E2E_PLAN.md`) vrijedi i ovdje: isti stack (Podman, compose,
 produkcijski build, Playwright), isti generirani svijet oblika produkcije, isti testovi (A prolaz kroz stranice, B
