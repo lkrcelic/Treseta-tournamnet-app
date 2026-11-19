@@ -225,6 +225,8 @@ export type LeagueTeamDetails = {
   players: {id: number; username: string}[];
   // players on the team who smoke
   smokers: number;
+  // players on the team who aren't deactivated: the ones a lineup is picked from
+  active_players: number;
 };
 
 // A league's conferences in order, and which team is in which (public, like the standings)

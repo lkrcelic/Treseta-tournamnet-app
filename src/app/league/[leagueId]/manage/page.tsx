@@ -13,6 +13,7 @@ import useConferences, {setCachedConferences, setCachedTeamConference} from "@/a
 import {LeagueConferences} from "@/app/_interfaces/league";
 import ConferencesCard from "./ConferencesCard";
 import {ConferencePicker, DistributeCard} from "./ConferenceParts";
+import {shortTeamText} from "@/app/_lib/ui/shortTeam";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {
   buttonBase,
@@ -78,7 +79,7 @@ import useManagePhone from "@/app/_hooks/useManagePhone";
 type Filter = "all" | "active" | "inactive";
 type View = "draft" | "create" | "split" | "teams" | "rounds" | "dates" | "details" | "sponsors";
 const VIEWS: View[] = ["draft", "create", "split", "teams", "rounds", "dates", "details", "sponsors"];
-type Row = {id: number; name: string; players: string[]; played: number | null; active: boolean; conferenceId: number | null};
+type Row = {id: number; name: string; players: string[]; played: number | null; active: boolean; conferenceId: number | null; activePlayers?: number};
 // the conference filter of the team list: every team, one conference's (its id), or the teams without one
 const ALL_CONFERENCES = 0;
 const NO_CONFERENCE = -1;
@@ -551,6 +552,12 @@ function ManageLeagueDesktop() {
                       <Box component="span" sx={{fontSize: 16, fontWeight: 600, color: r.active ? color.ink : color.muted, ...ellipsis, [NARROW_DESKTOP]: {whiteSpace: "normal", overflowWrap: "anywhere"}}}>
                         {r.name}
                       </Box>
+                      {/* #41: it can't field two players, so it is said before the night */}
+                      {r.active && shortTeamText(r.activePlayers) && (
+                        <Box component="span" sx={{fontSize: 13, fontWeight: 600, color: color.red, ...ellipsis}}>
+                          {shortTeamText(r.activePlayers)}
+                        </Box>
+                      )}
                       {hasConferences && <ConferencePicker teamName={r.name} value={r.conferenceId} conferences={confList} onPick={(id) => setConference(r, id)} />}
                     </Box>
                     <Box component="span" sx={{display: "flex", gap: "6px", minWidth: 0, overflow: "hidden", opacity: r.active ? 1 : 0.55, [NARROW_DESKTOP]: {flexWrap: "wrap", py: "8px"}}}>
