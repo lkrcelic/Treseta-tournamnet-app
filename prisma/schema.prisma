@@ -210,6 +210,9 @@ model Tournament {
   // Telefon organizatora: required for a new tournament (the old ones have none); the players call it or write on
   // WhatsApp from the tournament's page
   organizer_phone    String?   @db.VarChar(30)
+  // Pušački stolovi: the table numbers where smoking is allowed (empty: none). Every Kolo seats the matches with the most
+  // smokers there, counting this tournament only (DECISIONS 100)
+  smoking_tables     Int[]     @default([])
   // when Kolo 1 was published
   started_at         DateTime?
   cancelled_at       DateTime?

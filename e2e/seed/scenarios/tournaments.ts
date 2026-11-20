@@ -44,6 +44,7 @@ export function tournamentRequest(over: Partial<TournamentRequest> & {name: stri
     // Sakrij broj prijava (Bela's, with the sync of 17 Nov 2026): the world's tournaments show their count
     hide_entries: false,
     organizer_phone: "+385 91 000 0001",
+    smoking_tables: [],
     ...over,
   };
 }

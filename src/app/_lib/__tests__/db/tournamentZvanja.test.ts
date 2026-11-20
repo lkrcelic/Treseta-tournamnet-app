@@ -36,6 +36,7 @@ const request = (declarations: boolean): TournamentRequest => ({
   auto_publish: false,
   open_signups: false,
   hide_entries: false,
+  smoking_tables: [],
   organizer_phone: "0931234567",
 });
 
