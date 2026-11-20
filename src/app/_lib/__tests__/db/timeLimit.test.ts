@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import {after, before, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
-import {getTablePad} from "@/app/_lib/service/admin/hands";
+import {getTablePad, updateHand} from "@/app/_lib/service/admin/hands";
 import {expireDueMatches, gameMinutesOf} from "@/app/_lib/service/match/timeLimit";
 import {createResult, TIME_UP} from "@/app/_lib/service/ongoingResult/create";
+import {updateOngoingResult} from "@/app/_lib/service/ongoingResult/update";
 import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 import {leagueNight} from "@/app/_lib/dates";
 
 // Vrijeme partije against a real Postgres: a match whose time is up closes at once (no wait after the deadline) with
-// the team ahead winning, a player's hand after the time is refused, a level score plays one more hand, and a raised
+// the team ahead winning, a player's hand after the time is refused (a new one or a correction of a saved one, #45), a
+// level score plays one more hand, and a raised
 // target gives the match five more minutes. Run with `npm run test:db` and DATABASE_URL on a throwaway database with
 // the migrations applied (it adds its own league and teams and removes them afterwards). Never point it at
 // production.
@@ -190,4 +192,36 @@ test("the clock doesn't take a win from the team that called \"s ovim dosta\"", 
   assert.deepEqual([finished.winner_side, finished.time_expired], [2, false]);
   const closed = await prisma.round.findUniqueOrThrow({where: {id: round.id}});
   assert.deepEqual([closed.team1_wins, closed.team2_wins], [0, 1]);
+});
+
+// the saved hand of a match out of time: tableOutOfTime's own hand, 30 : 20 typed by hand
+async function savedHandOutOfTime(team1: number, team2: number, secondsAgo: number) {
+  const {matchId} = await tableOutOfTime(team1, team2, 30, 20, secondsAgo);
+  const saved = await prisma.ongoingResult.findFirstOrThrow({where: {match_id: matchId}});
+  return {matchId, resultId: saved.result_id};
+}
+
+async function scoreOf(matchId: number) {
+  const match = await prisma.ongoingMatch.findUniqueOrThrow({where: {id: matchId}});
+  return [match.player_pair1_score, match.player_pair2_score];
+}
+
+test("a player's correction of a saved hand after the deadline is refused, and the hand and the score stay", async () => {
+  const {matchId, resultId} = await savedHandOutOfTime(teams[3], teams[4], 1);
+  await assert.rejects(updateOngoingResult({result_id: resultId, resultData: hand(matchId, 20, 30)}), {message: TIME_UP});
+  assert.deepEqual(await scoreOf(matchId), [30, 20]);
+  const kept = await prisma.ongoingResult.findUniqueOrThrow({where: {result_id: resultId}});
+  assert.deepEqual([kept.team1_game_points, kept.team2_game_points], [30, 20]);
+});
+
+test("the admin's correction of a saved hand after the deadline is taken", async () => {
+  const {matchId, resultId} = await savedHandOutOfTime(teams[0], teams[5], 1);
+  await updateHand("ongoing", resultId, {custom: true, points1: 20, points2: 30});
+  assert.deepEqual(await scoreOf(matchId), [20, 30]);
+});
+
+test("a player's correction of a saved hand before the deadline moves the score", async () => {
+  const {matchId, resultId} = await savedHandOutOfTime(teams[2], teams[4], -60);
+  await updateOngoingResult({result_id: resultId, resultData: hand(matchId, 20, 30)});
+  assert.deepEqual(await scoreOf(matchId), [20, 30]);
 });
