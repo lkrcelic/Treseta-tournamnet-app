@@ -123,6 +123,8 @@ model Session {
   userId       Int
   expires      DateTime
   user         Player   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model LuciaSession {
@@ -130,6 +132,8 @@ model LuciaSession {
   userId    Int
   expiresAt DateTime
   player    Player   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Account {
@@ -579,6 +583,7 @@ model TeamPlayer {
   player Player @relation(fields: [player_id], references: [id], onDelete: Cascade)
 
   @@id([team_id, player_id])
+  @@index([player_id])
 }
 
 // A team's entry in a tournament: in it, or on its waiting list. The waiting list goes in the order the teams signed up
@@ -737,6 +742,10 @@ model Round {
   leagueRounds     LeagueRound[]
   roundPlayers     RoundPlayer[]
   attendanceBy     Player?           @relation("RoundAttendance", fields: [attendance_by], references: [id], onDelete: SetNull)
+
+  @@index([team1_id])
+  @@index([team2_id])
+  @@index([round_date])
 }
 
 // A player's rating after each league night they played (Glicko-2, one rating period per night). Rewritten by
@@ -770,6 +779,7 @@ model RoundPlayer {
 
   @@id([round_id, team_id, player_id])
   @@index([team_id])
+  @@index([player_id])
 }
 
 model TournamentRound {
@@ -791,6 +801,7 @@ model LeagueRound {
   round  Round  @relation(fields: [round_id], references: [id], onDelete: Cascade)
 
   @@id([league_id, round_id])
+  @@index([round_id])
 }
 
 // A finished match. The match being played lives in OngoingMatch and moves here when it is finished.
@@ -811,6 +822,8 @@ model Match {
 
   round   Round?   @relation(fields: [round_id], references: [id], onDelete: SetNull)
   results Result[]
+
+  @@index([round_id])
 }
 
 model OngoingMatch {
@@ -829,6 +842,8 @@ model OngoingMatch {
 
   round   Round?          @relation(fields: [round_id], references: [id], onDelete: SetNull)
   results OngoingResult[]
+
+  @@index([round_id])
 }
 
 // One hand of a finished match. Normally the two teams' points add up to 11; a custom hand (one cut short by
@@ -850,6 +865,8 @@ model Result {
   dosta_side        Int?
 
   match Match @relation(fields: [match_id], references: [id], onDelete: Cascade)
+
+  @@index([match_id])
 }
 
 // One hand of the match being played (as Result)
@@ -866,6 +883,8 @@ model OngoingResult {
   dosta_side        Int?
 
   match OngoingMatch @relation(fields: [match_id], references: [id], onDelete: Cascade)
+
+  @@index([match_id])
 }
 
 // Failed logins per account from any address, so every serverless instance sees the same count (accountLimiting.ts).
