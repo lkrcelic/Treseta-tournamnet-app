@@ -29,10 +29,8 @@ test("a guest reads every open ad of the public Burza, has no Moji oglasi, and i
 });
 
 test("a guest sent to Prijava from Objavi comes back to the form once logged in", async ({as, world}) => {
-  // BUG (Bela #79): logging in within 30 s of the redirect leaves the player on Prijava with Prijavi se spinning: Next's client
-  // router cache still holds the middleware's redirect for /burza/novi/dostupan, so login/page.tsx's
-  // router.replace(next) lands on Prijava again (shared code; after 30 s it works)
-  test.fail();
+  // Bela #79: logging in within 30 s of the redirect used to leave the player on Prijava with Prijavi se spinning (Next's
+  // client router cache held the middleware's redirect); login/page.tsx now loads `next` in full (replaceWithLoad)
   const page = await as("guest");
   await page.goto("/burza");
   await page.getByRole("button", {name: "Objavi", exact: true}).click();
