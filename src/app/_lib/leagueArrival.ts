@@ -47,9 +47,40 @@ export function leagueArrivalPhase(w: {opens: Moment; start: Moment; closes: Mom
 // The night's published rounds reach its Broj kola: its last round is out
 export const lastRoundOut = (publishedRounds: number, roundsPerNight: number): boolean => publishedRounds >= roundsPerNight;
 
-// The night's finished rounds (every table closed) reach its Broj kola: the night is over for Potvrda dolaska before
-// 08:00, so no team sees Odlazimo or Tu smo · Želimo uskočiti any more
-export const nightPlayedOut = (finishedRounds: number, roundsPerNight: number): boolean => finishedRounds >= roundsPerNight;
+// The night's finished rounds (every table closed) reach its Broj kola and no published round is still being played (a
+// Kolo beyond Broj kola keeps the night going: DECISIONS 104): the night is over for Potvrda dolaska before 08:00, so no
+// team sees Odlazimo or Tu smo · Želimo uskočiti any more. publishedRounds: left out, every round counted is finished.
+export const nightPlayedOut = (finishedRounds: number, roundsPerNight: number, publishedRounds: number = finishedRounds): boolean =>
+  finishedRounds >= roundsPerNight && finishedRounds === publishedRounds;
+
+// a table is closed only when open is false (a row read without the field counts as open)
+type NightTable = {round_number?: number | null; open?: boolean; location_slot?: number | null};
+
+// A place's Kolos tonight (slot null: every table of the night, as on a one-place night): how many are published and
+// how many are finished (every table closed). A place's Kolos are its own numbers.
+export function placeKolos(tables: NightTable[], slot: number | null): {published: number; finished: number} {
+  const open = new Map<number | null, boolean>();
+  for (const t of tables) {
+    if (slot != null && t.location_slot !== slot) continue;
+    open.set(t.round_number ?? null, (open.get(t.round_number ?? null) ?? false) || t.open !== false);
+  }
+  return {published: open.size, finished: Array.from(open.values()).filter((o) => !o).length};
+}
+
+// Tonight's night is over at the place shown, before 08:00 makes it an earlier night (DECISIONS 104): it has played its
+// Broj kola (Kolos beyond it count too), as Potvrda dolaska ends there; Sve on a two-place night once both places have.
+// Between two Kolos every table is closed too, so that alone isn't the end. night: the night's planned rounds, which
+// each place of a two-place night plays (Treseta: Broj kola is the whole night's); without the night's row (tables but
+// no night) every table closed is the end, as before.
+export function tonightOver(tables: NightTable[], night: {planned_rounds: number; two_places: boolean} | null, place: number | null): boolean {
+  if (tables.length === 0) return false;
+  if (!night) return tables.every((t) => t.open === false);
+  const slots = place != null ? [place] : night.two_places ? [1, 2] : [null];
+  return slots.every((slot) => {
+    const {published, finished} = placeKolos(tables, slot);
+    return nightPlayedOut(finished, night.planned_rounds, published);
+  });
+}
 
 // A team is here: it came (a row) and hasn't left since
 export const isHere = (a: {left_at: Moment | null} | null | undefined): boolean => a != null && a.left_at == null;

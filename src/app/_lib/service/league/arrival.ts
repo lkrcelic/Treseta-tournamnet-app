@@ -2,7 +2,7 @@ import {Prisma} from "@prisma/client";
 import {prisma} from "@/app/_lib/prisma";
 import {leagueClock, leagueNightString} from "@/app/_lib/dates";
 import {effectiveTime} from "@/app/_lib/nights";
-import {arrivalEffect, asksAdmin, isHere, LeagueArrivalAction, lastRoundOut, leagueArrivalPhase, leagueArrivalWindow, LeagueArrivalWindow, nightPlayedOut} from "@/app/_lib/leagueArrival";
+import {arrivalEffect, asksAdmin, isHere, LeagueArrivalAction, lastRoundOut, leagueArrivalPhase, leagueArrivalWindow, LeagueArrivalWindow, nightPlayedOut, placeKolos} from "@/app/_lib/leagueArrival";
 import {isSlot, Slot} from "@/app/_lib/locations";
 import {LeagueArrivals, LeagueArrivalTimes, LeagueArrivalView, MyLeagueArrival} from "@/app/_interfaces/leagueArrival";
 import {displayName} from "@/app/_lib/players/names";
@@ -77,15 +77,9 @@ async function nightRounds(places: {league_id: number; slot: Slot | null}[], nig
       select: {league_id: true, round: {select: {round_number: true, location_slot: true, open: true}}},
     }),
   ]);
-  // a place's published rounds and how many of them are finished (slot null: every round of the league that night)
-  const at = (leagueId: number, slot: Slot | null) => {
-    const open = new Map<number | null, boolean>();
-    for (const t of tables) {
-      if (t.league_id !== leagueId || (slot != null && t.round.location_slot !== slot)) continue;
-      open.set(t.round.round_number, (open.get(t.round.round_number) ?? false) || t.round.open);
-    }
-    return {published: open.size, finished: Array.from(open.values()).filter((o) => !o).length};
-  };
+  // a place's Kolos published and finished (slot null: every round of the league that night; the same count Dnevni
+  // poredak's tonightOver reads)
+  const at = (leagueId: number, slot: Slot | null) => placeKolos(tables.filter((t) => t.league_id === leagueId).map((t) => t.round), slot);
   const planned = new Map(leagues.map((l) => [l.league_id, l.nights[0]?.rounds_per_night ?? l.rounds_per_night]));
   const lastRound = new Set<string>();
   for (const p of places) {
@@ -94,7 +88,10 @@ async function nightRounds(places: {league_id: number; slot: Slot | null}[], nig
   const over = new Set<number>();
   for (const l of leagues) {
     const slots: (Slot | null)[] = l.nights[0]?.second_location_id != null ? [1, 2] : [null];
-    if (slots.every((slot) => nightPlayedOut(at(l.league_id, slot).finished, planned.get(l.league_id)!))) over.add(l.league_id);
+    if (slots.every((slot) => {
+      const {published, finished} = at(l.league_id, slot);
+      return nightPlayedOut(finished, planned.get(l.league_id)!, published);
+    })) over.add(l.league_id);
   }
   return {lastRound, over};
 }
