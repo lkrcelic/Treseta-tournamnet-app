@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {arrivalEffect, asksAdmin, isHere, lastRoundOut, leagueArrivalPhase, leagueArrivalWindow, nightPlayedOut, placeKolos, tonightOver} from "@/app/_lib/leagueArrival";
+import {nightMedalsUp} from "@/app/_lib/ui/standings";
 
 // Potvrda dolaska in the league: the window and what each button does
 
@@ -135,4 +136,24 @@ test("a night with tables but no night row ends when every table is closed, as b
   assert.equal(tonightOver([table(1, false), table(1, true)], null, null), false);
   // a table read without open counts as open
   assert.equal(tonightOver([{round_number: 1}], null, null), false);
+});
+
+test("Dnevni poredak's medals: an earlier night has them; tonight's come after its last Kolo, and not while the nights load", () => {
+  const between = [table(1, false), table(2, false)];
+  const done = [...between, table(3, false)];
+  const nights: {date: string; planned_rounds: number; second_location: unknown}[] = [{date: "2026-11-18", planned_rounds: 3, second_location: null}];
+  const ask = (tables: typeof done, n: typeof nights | null, tonight = true) => nightMedalsUp({tonight, tables, nights: n, date: "2026-11-18", place: null});
+  assert.equal(ask(between, nights, false), true);
+  assert.equal(ask(between, nights), false);
+  assert.equal(ask(done, nights), true);
+  // the nights not loaded (yet, or the request failed): no medals tonight, not "every table closed"
+  assert.equal(ask(between, null), false);
+  assert.equal(ask(done, null), false);
+  // a night with tables but no row of its own: every table closed, as before
+  assert.equal(ask(between, []), true);
+  // Sve on a two-place night: both places, each with the night's Broj kola (Treseta)
+  const two = [{...nights[0], planned_rounds: 1, second_location: {name: "Lanterna"}}];
+  assert.equal(nightMedalsUp({tonight: true, tables: [table(1, false, 1), table(1, true, 2)], nights: two, date: "2026-11-18", place: null}), false);
+  assert.equal(nightMedalsUp({tonight: true, tables: [table(1, false, 1), table(1, true, 2)], nights: two, date: "2026-11-18", place: 1}), true);
+  assert.equal(nightMedalsUp({tonight: true, tables: [table(1, false, 1), table(1, false, 2)], nights: two, date: "2026-11-18", place: null}), true);
 });
