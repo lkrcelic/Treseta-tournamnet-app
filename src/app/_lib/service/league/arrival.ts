@@ -96,6 +96,16 @@ async function nightRounds(places: {league_id: number; slot: Slot | null}[], nig
   return {lastRound, over};
 }
 
+// The leagues whose night has played its Broj kola at every place (DECISIONS 104): a one-place night counts every table
+// of the league that night, a two-place night needs both places. A league's season ends
+// with it when that night is its last (service/league/ended.ts). Treseta: nightRounds' `over` already needs every place
+// of the night to have played the night's Broj kola.
+export async function nightsPlayedOut(leagueIds: number[], night: string, db: Db = prisma): Promise<Set<number>> {
+  if (leagueIds.length === 0) return new Set();
+  const {over} = await nightRounds(leagueIds.map((id) => ({league_id: id, slot: null})), night, db);
+  return new Set(leagueIds.filter((id) => over.has(id)));
+}
+
 // Tu smo refused: the night has two places and the team isn't at either yet
 export const NO_PLACE_ERROR = "Večeras se igra na dvije lokacije, a vaša ekipa još nije raspoređena. Javi se adminu.";
 
