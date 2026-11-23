@@ -11,7 +11,7 @@ import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
 
 // Potvrda dolaska in the league (DECISIONS #73): Tu smo on a night of the league that has a start time, from half an
-// hour before it until 06:00; Ipak otkazujemo before the start and Odlazimo after it; and the admin's switches in Novo
+// hour before it until 08:00; Ipak otkazujemo before the start and Odlazimo after it; and the admin's switches in Novo
 // kolo, which mark a team here or not.
 
 type Tx = Prisma.TransactionClient;
@@ -61,7 +61,7 @@ async function tonightPlaces(entries: {league_id: number; team_id: number}[], ni
 // lastRound, as "league_id|slot" (0: a one-place night, counting every round of the league that night): the place's last
 // round is published, so Tu smo can't bring a team in there any more; each place of a two-place night counts its own
 // rounds. over, league ids: that many rounds are finished (every table closed) at every place of the night, so the
-// night is over for Potvrda dolaska before 06:00; a two-place night is over only when both places have played theirs.
+// night is over for Potvrda dolaska before 08:00; a two-place night is over only when both places have played theirs.
 type NightRounds = {lastRound: Set<string>; over: Set<number>};
 
 async function nightRounds(places: {league_id: number; slot: Slot | null}[], night: string, db: Db): Promise<NightRounds> {
@@ -126,7 +126,7 @@ function view(r: ArrivalRow): LeagueArrivalView {
 
 // Početna · Večeras for the player's teams whose league plays tonight with Potvrda dolaska (start and gathering: the
 // night's Početak and Okupljanje, "HH:MM"): the window and the team's arrival. Keyed "league_id|team_id"; a night that
-// is over (06:00, or its Broj kola finished at every place) isn't in it.
+// is over (08:00, or its Broj kola finished at every place) isn't in it.
 export async function myTonight(
   entries: {league_id: number; team_id: number; start: string | null; gathering?: string | null}[],
   now = new Date(),
@@ -182,7 +182,7 @@ export async function teamArrivalAction(leagueId: number, teamId: number, viewer
     const places = await tonightPlaces([{league_id: leagueId, team_id: teamId}], tonight.night, tx);
     const slot = places.slots.get(teamKey(leagueId, teamId)) ?? null;
     const rounds = await nightRounds([{league_id: leagueId, slot}], tonight.night, tx);
-    // a night whose Broj kola are all finished (at every place) is over, as at 06:00
+    // a night whose Broj kola are all finished (at every place) is over, as at 08:00
     const phase = rounds.over.has(leagueId) ? "over" : leagueArrivalPhase(tonight.window, now);
     const lastRound = action === "confirm" && rounds.lastRound.has(placeKey(leagueId, slot));
     const effect = arrivalEffect(phase, action, isHere(row), lastRound, asksAdmin(places.two.has(leagueId), slot));

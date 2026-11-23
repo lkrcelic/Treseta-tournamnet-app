@@ -7,6 +7,7 @@ import type {APIRequestContext, Page} from "@playwright/test";
 import type {TournamentEntryStatus} from "@prisma/client";
 import {MATCH_THRESHOLD, type MatchEnd} from "@/app/_lib/game/scoring";
 import {GAME_MINUTES_DEFAULT} from "@/app/_lib/gameTime";
+import {NIGHT_ENDS_AT_HOUR} from "@/app/_lib/dates";
 import {CRON_HEADERS, ONBOARDED, minutesAgo, type Db} from "./db";
 import {expect, test as base} from "./fixtures";
 import {addHands, escape, handRows, startMatch, type ApiHand} from "./scorepad";
@@ -68,9 +69,9 @@ export type Player = {id: number; username: string; name: string};
 // sheet slides over their pages)
 export type Team = {id: number; name: string; players: Player[]; phone: string};
 
-// The days a league night or a tournament of now can be on: today, and until 06:00 the night before
+// The days a league night or a tournament of now can be on: today, and until 08:00 (NIGHT_ENDS_AT_HOUR) the night before
 function nowDays(): Date[] {
-  const days = new Set([zagrebDay(), zagrebDay(new Date(Date.now() - 6 * 3_600_000))]);
+  const days = new Set([zagrebDay(), zagrebDay(new Date(Date.now() - NIGHT_ENDS_AT_HOUR * 3_600_000))]);
   return Array.from(days).map((d) => new Date(`${d}T00:00:00.000Z`));
 }
 
