@@ -1,4 +1,4 @@
-import {color, font, shadow, tint} from "@/app/_styles/tokens";
+import {color, font, shadow, teamOnNavy, tint} from "@/app/_styles/tokens";
 import CloudOffRoundedIcon from "@mui/icons-material/CloudOffRounded";
 import ErrorRoundedIcon from "@mui/icons-material/ErrorRounded";
 import InboxRoundedIcon from "@mui/icons-material/InboxRounded";
@@ -209,16 +209,20 @@ export function PageSkeleton({
   );
 }
 
-// Inline error with an optional retry
+// Inline error with an optional retry. tone "dark" is for the black full-screen crop (Pomakni i zumiraj): ink text on the
+// faint red tint would be about 1.3:1 there (#73), so the text is white on a stronger tint and the icon a lighter red.
 export function ErrorNote({
   children,
   onRetry,
+  tone = "light",
   sx,
 }: {
   children: React.ReactNode;
   onRetry?: () => void;
+  tone?: "light" | "dark";
   sx?: SxProps<Theme>;
 }) {
+  const dark = tone === "dark";
   return (
     <Box
       role="alert"
@@ -232,12 +236,12 @@ export function ErrorNote({
           rowGap: "4px",
           p: "12px 14px",
           borderRadius: "16px",
-          background: tint.red[10],
+          background: dark ? tint.red[35] : tint.red[10],
           // ink text: red text on the red tint would be under 4:1; the icon and the tint carry the red
-          color: color.ink,
+          color: dark ? color.white : color.ink,
           fontSize: 15,
           fontWeight: 600,
-          "& > svg": {fontSize: 20, flex: "none", color: color.red},
+          "& > svg": {fontSize: 20, flex: "none", color: dark ? teamOnNavy[1] : color.red},
         },
         sx
       )}
@@ -249,7 +253,7 @@ export function ErrorNote({
           component="button"
           type="button"
           onClick={onRetry}
-          sx={{...buttonBase, fontWeight: 700, color: color.navy, px: "8px", minHeight: 36, borderRadius: "8px", ml: "auto"}}
+          sx={{...buttonBase, fontWeight: 700, color: dark ? color.white : color.navy, px: "8px", minHeight: 36, borderRadius: "8px", ml: "auto"}}
         >
           Pokušaj ponovno
         </Box>

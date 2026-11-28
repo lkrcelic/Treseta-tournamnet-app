@@ -360,7 +360,7 @@ export function LogoScreen({file, src, background, onClose, onDone}: {file: File
       </Box>
       <LogoCropper img={e.img} crop={e.crop} onCrop={e.setCrop} aspect={e.aspect} background={e.background} tone="dark" sx={{flex: 1, minHeight: 0}} />
       <Box sx={{flex: "none", display: "flex", flexDirection: "column", gap: "14px", p: "16px 20px calc(18px + env(safe-area-inset-bottom))"}}>
-        {e.error && <ErrorNote>{e.error}</ErrorNote>}
+        {e.error && <ErrorNote tone="dark">{e.error}</ErrorNote>}
         <ZoomSlider value={e.crop.zoom} onChange={(z) => e.setCrop({...e.crop, zoom: z})} tone="dark" />
         <Box sx={{display: "flex", justifyContent: "center", gap: "8px", flexWrap: "wrap"}}>
           <Box component="button" type="button" disabled={!e.img} onClick={() => e.setCrop(rotateLeft(e.crop))} sx={pill}>

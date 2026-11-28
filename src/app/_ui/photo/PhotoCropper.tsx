@@ -320,7 +320,7 @@ export function PhotoScreen({source, onClose, onSave}: {source: CropSource; onCl
       </Box>
       <PhotoCropper img={c.img} crop={c.crop} onCrop={c.setCrop} tone="dark" sx={{flex: 1, minHeight: 0}} />
       <Box sx={{flex: "none", display: "flex", flexDirection: "column", gap: "16px", p: "16px 20px calc(18px + env(safe-area-inset-bottom))"}}>
-        {c.error && <ErrorNote>{c.error}</ErrorNote>}
+        {c.error && <ErrorNote tone="dark">{c.error}</ErrorNote>}
         <ZoomSlider value={c.crop.zoom} onChange={(z) => c.setCrop({...c.crop, zoom: z})} tone="dark" disabled={!c.img} />
         <Box sx={{display: "flex", justifyContent: "center", gap: "8px", flexWrap: "wrap"}}>
           <Box component="button" type="button" disabled={!c.img} onClick={() => c.setCrop(rotatePhotoLeft(c.crop))} sx={pill}>
