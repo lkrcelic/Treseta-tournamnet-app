@@ -11,7 +11,7 @@ import {leaveRoundPages, passLineup} from "@/app/_lib/ui/lineupPass";
 import {shortLineupNotes} from "@/app/_lib/ui/shortTeam";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, teamColor, tint} from "@/app/_styles/tokens";
-import {buttonBase, Card, CenteredSpinner, DesktopOnlyNote, DesktopShell, ErrorNote, IconCircleButton, InitialsAvatar, PrimaryButton, Screen, ScrollArea} from "@/app/_ui/sp";
+import {ActionBar, buttonBase, Card, CenteredSpinner, DesktopOnlyNote, DesktopShell, ErrorNote, IconCircleButton, InitialsAvatar, PageBar, PrimaryButton, Screen, ScrollArea} from "@/app/_ui/sp";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
 import DoneRoundedIcon from "@mui/icons-material/DoneRounded";
 import ExpandLessRoundedIcon from "@mui/icons-material/ExpandLessRounded";
@@ -212,15 +212,22 @@ export default function LineupPage() {
 
   return (
     <Screen fill gap={12} sx={{px: 0}}>
-      <Box sx={{display: "grid", gridTemplateColumns: "44px minmax(0,1fr) 44px", alignItems: "center", px: "14px"}}>
-        <IconCircleButton label="Natrag" size={44} onClick={back}>
-          <ChevronLeftRoundedIcon sx={{fontSize: 26}} />
-        </IconCircleButton>
-        <Box sx={{textAlign: "center", fontSize: 12, fontWeight: 700, letterSpacing: ".14em", textTransform: "uppercase", color: color.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"}}>
-          {label}
+      {padScope ? (
+        <Box sx={{display: "grid", gridTemplateColumns: "44px minmax(0,1fr) 44px", alignItems: "center", px: "14px"}}>
+          <IconCircleButton label="Natrag" size={44} onClick={back}>
+            <ChevronLeftRoundedIcon sx={{fontSize: 26}} />
+          </IconCircleButton>
+          <Box sx={{textAlign: "center", fontSize: 12, fontWeight: 700, letterSpacing: ".14em", textTransform: "uppercase", color: color.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"}}>
+            {label}
+          </Box>
+          <AdminBadge />
         </Box>
-        {padScope && <AdminBadge />}
-      </Box>
+      ) : (
+        // a player's phone (package 1b): Back, the table and the round, Home; the question stays the page's heading
+        <Box sx={{px: "20px"}}>
+          <PageBar title={label || "Stol"} heading={false} nav={{canGoBack: true, previousLabel: null, back, home: () => router.push("/", "back")}} />
+        </Box>
+      )}
       <ScrollArea sx={{px: "20px", pt: "2px", pb: "12px"}}>
         <Box component="h1" sx={{m: 0, px: "4px", fontFamily: font.display, fontSize: 32, fontWeight: 800, lineHeight: 1.02, letterSpacing: "-.02em", textWrap: "pretty"}}>
           {title}
@@ -250,7 +257,7 @@ export default function LineupPage() {
           </>
         )}
       </ScrollArea>
-      <Box sx={{px: "20px"}}>{footer}</Box>
+      {padScope ? <Box sx={{px: "20px"}}>{footer}</Box> : <ActionBar sx={{mx: 0}}>{footer}</ActionBar>}
     </Screen>
   );
 }

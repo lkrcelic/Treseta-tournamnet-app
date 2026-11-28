@@ -35,7 +35,8 @@ import {
   DesktopShell,
   ellipsis,
   ErrorNote,
-  PrimaryButton,
+  PageBar,
+  ActionBar,
   RoleTag,
   Screen,
   ScrollArea,
@@ -44,15 +45,12 @@ import {
   tabular,
   TextButton,
 } from "@/app/_ui/sp";
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import {Box, Skeleton} from "@mui/material";
-import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {useRole} from "@/app/_hooks/useCan";
 
 export default function ProfilePage() {
-  const router = useTransitionRouter();
   const isDesktop = useIsDesktop();
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
@@ -60,7 +58,7 @@ export default function ProfilePage() {
   const {me: myRating, total: ratedPlayers, loaded: ratingsLoaded} = useMyRating();
   const {logout, loggingOut} = useLogout();
   // the name a Team page opened from "Stranica ekipe ›" shows on its back pill
-  useNavStack("Moj profil");
+  const nav = useNavStack("Moj profil", "/");
   const [player, setPlayer] = useState<PlayerById | null>(null);
   const [error, setError] = useState<string | null>(null);
   // the photo: the sheet (phone) or the dialog (computer) is open
@@ -265,6 +263,8 @@ export default function ProfilePage() {
 
   return (
     <Screen fill>
+      {/* package 1b: Back, the page and Home on top; the name in the hero stays the page's heading */}
+      <PageBar title="Moj profil" heading={false} nav={nav} />
       {/* the hero scrolls with Podaci and Moje ekipe, so an open editor has the whole screen above the buttons (#36) */}
       <ScrollArea bleed ref={scrollRef} sx={keyboard.inset ? {pb: `${keyboard.inset}px`} : undefined}>
         {hero(false)}
@@ -272,18 +272,15 @@ export default function ProfilePage() {
         {detailsBlock(false)}
         {teamsBlock(false)}
       </ScrollArea>
+      {/* the phone's only way out (the desktop has it in the menu's user card), at the bottom; Početna is the top
+          row's Home now (package 1b) */}
       {keyboard.inset === 0 && (
-        <>
-          <PrimaryButton icon={<HomeRoundedIcon />} onClick={() => router.push("/", "back")}>
-            Početni zaslon
-          </PrimaryButton>
-          {/* the phone's only way out (the desktop has it in the menu's user card); kept clear of Početni zaslon, so a
-              low tap on it doesn't log out */}
-          <TextButton onClick={() => logout()} disabled={loggingOut} sx={{alignSelf: "center", mt: "6px", mb: "-8px"}}>
+        <ActionBar>
+          <TextButton onClick={() => logout()} disabled={loggingOut} sx={{alignSelf: "center"}}>
             <LogoutRoundedIcon />
             Odjava
           </TextButton>
-        </>
+        </ActionBar>
       )}
       <PhotoSheet kind="player" photo={photo} name={name || user?.username || ""} google={google} open={photoOpen} onClose={() => setPhotoOpen(false)} />
     </Screen>

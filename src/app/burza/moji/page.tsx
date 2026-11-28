@@ -8,7 +8,7 @@ import {MyBurzaPost} from "@/app/_interfaces/burza";
 import {leagueNightString} from "@/app/_lib/dates";
 import {MyPostChange, myTabLabel, repostFormHref, repostOpensForm} from "@/app/_lib/ui/burza";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
-import {DesktopShell, ErrorNote, PrimaryButton, Screen, Segmented, tabPanelProps, TopBar, visuallyHidden} from "@/app/_ui/sp";
+import {ActionBar, DesktopShell, ErrorNote, PageBar, PrimaryButton, Screen, Segmented, tabPanelProps, visuallyHidden} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import {Box} from "@mui/material";
 import {useSearchParams} from "next/navigation";
@@ -192,7 +192,7 @@ export default function MyBurzaPage() {
 
   return (
     <Screen fill>
-      <TopBar eyebrow="Burza" title="Moji oglasi" onBack={() => router.push(burzaFeedHref(), "back")} />
+      <PageBar title="Moji oglasi" nav={{canGoBack: true, previousLabel: null, back: () => router.push(burzaFeedHref(), "back"), home: () => router.push("/", "back")}} />
       {tabs}
       <Box
         ref={panelRef}
@@ -201,9 +201,11 @@ export default function MyBurzaPage() {
       >
         {content}
       </Box>
-      <PrimaryButton icon={<AddRoundedIcon />} onClick={() => setPicking(true)} aria-haspopup="dialog">
-        Novi oglas
-      </PrimaryButton>
+      <ActionBar>
+        <PrimaryButton icon={<AddRoundedIcon />} onClick={() => setPicking(true)} aria-haspopup="dialog">
+          Novi oglas
+        </PrimaryButton>
+      </ActionBar>
       {live}
       {picker}
     </Screen>

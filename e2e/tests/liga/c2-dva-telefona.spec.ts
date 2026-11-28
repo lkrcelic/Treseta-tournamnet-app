@@ -155,6 +155,10 @@ test("a board left open picks up the other phone's hand on its own refresh, and 
   await expectMatch(db, matchId, [...hands.map(columns), [6, 5, 0, 0, 0, 1], [9, 2, 0, 0, 0, 0]]);
   await healthy(first);
   await healthy(second);
+
+  // the board's Natrag goes to Početna, not back into the steps of the hand the sheet dropped (DECISIONS 108)
+  await second.getByRole("button", {name: "Natrag"}).click();
+  await expect(second).toHaveURL(/\/$/);
 });
 
 test("one phone corrects a hand while the other enters a new one: nobody is asked, the correction stays in place and the new hand is saved once", async ({

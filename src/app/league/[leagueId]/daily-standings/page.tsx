@@ -38,14 +38,13 @@ import {
   LoadingRows,
   PillTabs,
   Podium,
-  PrimaryButton,
   Screen,
   ScrollArea,
   ScrollCard,
   SearchInput,
   scrollIntoMiddle,
   Segmented,
-  StackTopBar,
+  PageBar,
   StandingsGrid,
   StandingsRows,
   TabItem,
@@ -59,7 +58,6 @@ import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import DeleteRoundedIcon from "@mui/icons-material/DeleteRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import RefreshRoundedIcon from "@mui/icons-material/RefreshRounded";
 import {Box} from "@mui/material";
 import {useParams, useSearchParams} from "next/navigation";
@@ -284,7 +282,8 @@ export default function DailyStandings() {
 
   return (
     <Screen fill>
-      {fromTeam && <StackTopBar eyebrow="Okupljanje" nav={nav} />}
+      {/* a player's phone (package 1b): Back, the page and Home on top; the date under it stays the page's heading */}
+      {!adminPhone && <PageBar title="Dnevni poredak" heading={false} nav={nav} />}
       {adminPhone && (
         <AdminTopRow
           onBack={nav.back}
@@ -361,13 +360,6 @@ export default function DailyStandings() {
           </ScrollArea>
         )}
       </Box>
-
-      {/* the admin goes back with the arrow at the top, as on every admin screen (no button that only closes) */}
-      {!adminPhone && !fromTeam && (
-        <PrimaryButton icon={<HomeRoundedIcon />} onClick={() => router.push("/", "back")}>
-          Početni zaslon
-        </PrimaryButton>
-      )}
 
       {adminPhone && phoneEdit.edits.pair && (
         <PairSheet target={phoneEdit.edits.pair} rows={roundRows} teams={phoneEdit.teams ?? []} onClose={() => phoneEdit.edits.setPair(null)} onSave={phoneEdit.edits.savePair} conferenceOf={conferences.of} />

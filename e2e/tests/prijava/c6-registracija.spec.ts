@@ -238,7 +238,8 @@ test("Kasnije puts Datum rođenja off until the app opens again; Preskoči answe
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole("button", {name: "Odjava"})).toBeVisible();
   await expect(birth).toBeHidden();
-  await page.getByRole("button", {name: "Početni zaslon"}).click();
+  // Moj profil goes home with the top row's Početna (REDESIGN_PLAN.md package 1b; it was "Početni zaslon" at the bottom)
+  await page.getByRole("button", {name: "Početna"}).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("button", {name: "Moj profil"})).toBeVisible();
   await expect(birth).toBeHidden();

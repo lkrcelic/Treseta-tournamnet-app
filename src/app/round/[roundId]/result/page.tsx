@@ -5,10 +5,10 @@ import {getRoundDataAPI} from "@/app/_fetchers/round/getOne";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import useRoundStore from "@/app/_store/RoundStore";
 import {color, tint} from "@/app/_styles/tokens";
-import {CenteredSpinner, DesktopShell, ErrorNote, OutlineButton, PrimaryButton, Screen, ScreenTitle} from "@/app/_ui/sp";
-import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
+import {ActionBar, CenteredSpinner, DesktopShell, ErrorNote, OutlineButton, PageBar, PrimaryButton, Screen} from "@/app/_ui/sp";
 import RoundResultCards from "@/app/ongoing-match/ui/RoundResultCards";
 import useMatchSides from "@/app/ongoing-match/ui/useMatchSides";
+import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import {Box} from "@mui/material";
 import {useParams} from "next/navigation";
@@ -89,9 +89,12 @@ export default function RoundResultPage() {
 
   return (
     <Screen>
-      <ScreenTitle eyebrow="Pobjede u kolu" title="Kraj kola" size={40} sx={{pb: "8px"}} />
+      {/* package 1b: Back, the title and Home on top, the way on at the bottom (as the canvas's win screen ends with
+          Gotovo). Back goes to Početna too: the match behind this page is over, and opening it again lands here */}
+      <PageBar title="Kraj kola" nav={{canGoBack: true, previousLabel: null, back: () => router.push("/", "back"), home: () => router.push("/", "back")}} />
+      <Box sx={{px: "4px", mt: "-6px", fontSize: 13, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.navy}}>Pobjede u kolu</Box>
       {body}
-      {home}
+      <ActionBar>{home}</ActionBar>
     </Screen>
   );
 }

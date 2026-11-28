@@ -5,6 +5,7 @@ import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import useLeagueNights from "@/app/_hooks/useLeagueNights";
 import useLeagues, {useSelectedLeagueId} from "@/app/_hooks/useLeagues";
 import useMySchedule from "@/app/_hooks/useMySchedule";
+import useNavStack from "@/app/_hooks/useNavStack";
 import {leagueNightString} from "@/app/_lib/dates";
 import {
   gatheringLabel,
@@ -22,7 +23,7 @@ import {
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {GatheringLine, mapLinkProps, MapButton} from "@/app/_ui/gathering/Gathering";
-import {buttonBase, Card, CenteredSpinner, DesktopShell, ellipsis, EmptyState, ErrorNote, InitialsAvatar, PillTabs, Screen, Segmented, tabPanelProps, tabular, TopBar} from "@/app/_ui/sp";
+import {buttonBase, Card, CenteredSpinner, DesktopShell, ellipsis, EmptyState, ErrorNote, InitialsAvatar, PillTabs, Screen, Segmented, tabPanelProps, tabular, ActionBar, PageBar} from "@/app/_ui/sp";
 import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import PersonSearchRoundedIcon from "@mui/icons-material/PersonSearchRounded";
 import PlaceRoundedIcon from "@mui/icons-material/PlaceRounded";
@@ -78,6 +79,7 @@ const PILL: Record<RasporedPill, {bg: string; ink: string}> = {
 
 export default function RasporedPage() {
   const router = useTransitionRouter();
+  const nav = useNavStack("Raspored", "/");
   const isDesktop = useIsDesktop();
   const params = useSearchParams();
   // the night being played (until 08:00 still last evening's), so tonight's pill is Večeras and not Odigrano (#19)
@@ -201,7 +203,10 @@ export default function RasporedPage() {
 
   return (
     <Screen fill>
-      <TopBar eyebrow={eyebrow} title="Raspored" onBack={() => router.push("/", "back")} />
+      <PageBar title="Raspored" nav={nav} />
+      <Box sx={{flex: "none", px: "4px", mt: "-4px", fontSize: 12.5, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.navy, ...ellipsis}}>
+        {eyebrow}
+      </Box>
       {tabs}
       <Box {...(tabs ? tabPanelProps("raspored", current!.league_id) : {})} sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "14px"}}>
         {body}
@@ -442,8 +447,9 @@ function Schedule({shown, today, desktop}: {shown: Shown; today: string; desktop
       {nextCard}
       <Box sx={{flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: "10px", mx: "-20px", px: "20px", pb: "4px", "& > *": {flexShrink: 0}}}>
         {list}
-        {ask}
       </Box>
+      {/* the page's one action at the bottom (package 1b) */}
+      {ask && <ActionBar>{ask}</ActionBar>}
     </>
   );
 }

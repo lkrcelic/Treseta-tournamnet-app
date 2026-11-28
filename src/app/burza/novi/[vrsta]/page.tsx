@@ -11,7 +11,7 @@ import {BurzaAvailability, BurzaCreateRequest, BurzaKind, BurzaPost} from "@/app
 import {normalizePhone} from "@/app/_lib/phone";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import useAuthStore from "@/app/_store/authStore";
-import {Card, CenteredSpinner, DesktopShell, EmptyState, ErrorNote, Screen, TopBar} from "@/app/_ui/sp";
+import {ActionBar, Card, CenteredSpinner, DesktopShell, EmptyState, ErrorNote, PageBar, Screen} from "@/app/_ui/sp";
 import {Box} from "@mui/material";
 import {useParams, useSearchParams} from "next/navigation";
 import React, {useCallback, useEffect, useState} from "react";
@@ -113,7 +113,7 @@ export default function NewBurzaPost() {
         <Box sx={{flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: "12px", mx: "-20px", px: "20px", pt: "2px", pb: "4px", "& > *": {flexShrink: 0}}}>
           {body}
         </Box>
-        {action}
+        {action && <ActionBar>{action}</ActionBar>}
       </>
     );
 
@@ -177,8 +177,8 @@ export default function NewBurzaPost() {
 
   return (
     <Screen fill gap={14}>
-      {/* "Oglas je objavljen" has only the way back above it */}
-      {published ? <TopBar onBack={back} /> : <TopBar eyebrow="Novi oglas" title={title} onBack={back} />}
+      {/* the form's name is the page's title; "Oglas je objavljen" is its own heading under the row (package 1b) */}
+      <PageBar title={published ? "Novi oglas" : title} heading={!published} nav={{canGoBack: true, previousLabel: null, back, home: () => router.push("/", "back")}} />
       {content}
     </Screen>
   );

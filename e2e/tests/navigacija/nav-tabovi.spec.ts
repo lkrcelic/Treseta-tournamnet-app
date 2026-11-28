@@ -68,15 +68,30 @@ test("a player goes through the four tabs, each opening its screen with the tabs
   await expect(page.getByRole("region", {name: "Burza igrača"})).not.toHaveText(/\d/);
   await expect(tab(page, "Zajednica")).toHaveText("Zajednica");
   await healthy(page);
+  // a page under a tab has no bar, and its top row has Back (to the tab it came from), its title and Home (package 1b)
   await page.getByRole("navigation", {name: "Zajednica"}).getByRole("link", {name: /^Rejting/}).click();
   await expect(page).toHaveURL(/\/ratings$/);
-  // a page under a tab has no bar
   await expect(bar(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", {name: "Rejting", level: 1})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Početna"})).toBeVisible();
+  await page.getByRole("button", {name: "Natrag"}).click();
+  await expect(page).toHaveURL(/\/zajednica$/);
+  await expectBar(page, "Zajednica");
 
-  await page.goto("/zajednica");
   await page.getByRole("link", {name: "Otvori Burzu"}).click();
   await expect(page).toHaveURL(/\/burza$/);
   await expect(bar(page)).toHaveCount(0);
+  // Burza's Objavi is the page's action at the bottom: the whole width, under the list (no longer floating over it)
+  const publish = page.getByRole("button", {name: "Objavi", exact: true});
+  await expect(publish).toBeVisible();
+  const box = (await publish.boundingBox())!;
+  const list = (await page.getByRole("tabpanel", {name: "Sve"}).boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(390 - 40 - 2);
+  expect(box.y + box.height).toBeGreaterThan(844 - 120);
+  expect(list.y + list.height).toBeLessThanOrEqual(box.y);
+  // its Natrag goes back to Zajednica, where it was opened from
+  await page.getByRole("button", {name: "Natrag"}).click();
+  await expect(page).toHaveURL(/\/zajednica$/);
 
   await page.goto("/zajednica");
   await page.getByRole("button", {name: "Objavi oglas"}).click();
@@ -87,6 +102,66 @@ test("a player goes through the four tabs, each opening its screen with the tabs
   await tab(page, "Početna").click();
   await expect(page).toHaveURL(/\/$/);
   await expectBar(page, "Početna");
+});
+
+test("a page opened from a link has Back, its title and Home; with nothing to go back to, Back goes to its parent", async ({as, healthy}) => {
+  const page = await as("player");
+  const parents = [
+    ["/ratings", "Rejting", /\/$/],
+    ["/raspored", "Raspored", /\/$/],
+    ["/turniri", "Turniri", /\/$/],
+    ["/turniri/zavrseni", "Završeni turniri", /\/turniri$/],
+    ["/burza/moji", "Moji oglasi", /\/burza$/],
+  ] as const;
+  for (const [path, title, parent] of parents) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", {name: title, level: 1})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Početna"})).toBeVisible();
+    await healthy(page);
+    await page.getByRole("button", {name: "Natrag"}).click();
+    await expect(page, path).toHaveURL(parent);
+  }
+  // and Početna goes home from a page whose way back is its own (Moji oglasi → Burza igrača)
+  await page.goto("/burza/moji");
+  await page.getByRole("button", {name: "Početna"}).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expectBar(page, "Početna");
+});
+
+test("every page under the tabs has Natrag, its title and Početna in one row on top (package 1b)", async ({as, world, healthy}) => {
+  const page = await as("player");
+  const me = world.accounts.player;
+  const tournament = Object.values(world.tournaments)[0];
+  const ad = Object.values(world.ads).find((a) => a.open)!;
+  const pages = [
+    "/league/current/standings",
+    "/league/current/daily-standings",
+    "/profile",
+    "/raspored",
+    "/ratings",
+    `/ratings/${me.id}`,
+    `/players/${me.id}`,
+    `/teams/${me.teams[0]}`,
+    "/burza",
+    "/burza/moji",
+    `/burza/${ad.id}`,
+    "/burza/novi/dostupan",
+    "/turniri",
+    "/turniri/uzivo",
+    "/turniri/nadolazeci",
+    "/turniri/zavrseni",
+    `/turniri/${tournament.id}`,
+    `/turniri/${tournament.id}/ekipe`,
+    `/turniri/${tournament.id}/poredak`,
+  ];
+  for (const path of pages) {
+    await page.goto(path);
+    const header = page.locator("header").filter({has: page.getByRole("button", {name: "Natrag"})});
+    await expect(header, path).toHaveCount(1);
+    await expect(header.getByRole("button", {name: "Početna"}), path).toBeVisible();
+    await expect(bar(page), path).toHaveCount(0);
+    await healthy(page);
+  }
 });
 
 test("a guest has the same bar and Prijava in the header, and every tab opens without a login", async ({as, healthy}) => {

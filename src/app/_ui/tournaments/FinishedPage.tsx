@@ -5,7 +5,7 @@ import {useTournaments} from "@/app/_hooks/useTournaments";
 import {count, NOUN} from "@/app/_lib/ui/text";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font} from "@/app/_styles/tokens";
-import {Card, Display, EmptyState, ErrorNote, LoadingRows, StackTopBar, ellipsis} from "@/app/_ui/sp";
+import {Card, EmptyState, ErrorNote, LoadingRows, ellipsis, PageBar} from "@/app/_ui/sp";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import {Box} from "@mui/material";
@@ -23,11 +23,8 @@ export default function FinishedPage() {
   const years = Array.from(new Set(done.map((t) => t.date.slice(0, 4))));
   return (
     <PlayerFrame>
-      <StackTopBar eyebrow="Turniri" nav={nav} />
-      <Box component="header" sx={{display: "flex", flexDirection: "column", gap: "4px", px: "4px"}}>
-        <Display size={30} sx={{lineHeight: 1.05}}>
-          Završeni turniri
-        </Display>
+      <PageBar title="Završeni turniri" nav={nav} />
+      <Box sx={{display: "flex", flexDirection: "column", gap: "4px", px: "4px", "&:empty": {display: "none"}}}>
         {tournaments && done.length > 0 && played > 0 && (
           <Box component="span" sx={{fontSize: 14, color: color.ink2}}>
             Odigrao si {played} od {done.filter((t) => t.phase === "finished").length}

@@ -7,10 +7,9 @@ import {nightLabel} from "@/app/_lib/nights";
 import {adCount, substituteNights, teamsAsking, teamsLooking} from "@/app/_lib/ui/burza";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import useAuthStore from "@/app/_store/authStore";
-import {color, shadow} from "@/app/_styles/tokens";
-import {buttonBase, Card, DesktopShell, EmptyState, ErrorNote, Screen, Segmented, tabPanelProps, TopBar} from "@/app/_ui/sp";
+import {ActionBar, Card, DesktopShell, EmptyState, ErrorNote, PageBar, PrimaryButton, Screen, Segmented, tabPanelProps} from "@/app/_ui/sp";
+import useNavStack from "@/app/_hooks/useNavStack";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import {Box} from "@mui/material";
 import {useSearchParams} from "next/navigation";
 import React, {useEffect, useMemo, useRef, useState} from "react";
@@ -35,6 +34,7 @@ const EMPTY: Record<Tab, string> = {
 
 export default function BurzaPage() {
   const router = useTransitionRouter();
+  const nav = useNavStack("Burza", "/");
   const isDesktop = useIsDesktop();
   const params = useSearchParams();
   const {posts, error, reload} = useBurza();
@@ -143,46 +143,21 @@ export default function BurzaPage() {
 
   return (
     <Screen fill>
-      <TopBar eyebrow="Sve lige" title="Burza" onBack={() => router.push("/", "back")} backLabel="Početna" backIcon={<HomeRoundedIcon />} right={myAds} />
+      <PageBar title="Burza" nav={nav} right={myAds} />
       {tabs}
       {dateArrows}
       <Box
         {...tabPanelProps("burza", tab)}
-        sx={{flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: "12px", mx: "-20px", px: "20px", pt: "2px", pb: "90px", "& > *": {flexShrink: 0}}}
+        sx={{flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: "12px", mx: "-20px", px: "20px", pt: "2px", pb: "4px", "& > *": {flexShrink: 0}}}
       >
         {list}
       </Box>
-      <Box
-        component="button"
-        type="button"
-        onClick={() => setPicking(true)}
-        aria-haspopup="dialog"
-        sx={{
-          ...buttonBase,
-          position: "fixed",
-          zIndex: 20,
-          right: "max(20px, calc((100vw - 560px) / 2 + 20px))",
-          bottom: "calc(24px + env(safe-area-inset-bottom))",
-          height: 56,
-          pl: "16px",
-          pr: "22px",
-          borderRadius: "28px",
-          background: color.navy,
-          color: color.white,
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          fontSize: 17,
-          fontWeight: 600,
-          boxShadow: shadow.fab,
-          transition: "transform 120ms ease",
-          "&:active": {transform: "scale(.97)"},
-          "& svg": {fontSize: 26},
-        }}
-      >
-        <AddRoundedIcon />
-        Objavi
-      </Box>
+      {/* the page's main action at the bottom (package 1b; it was a round button floating over the list) */}
+      <ActionBar>
+        <PrimaryButton icon={<AddRoundedIcon />} onClick={() => setPicking(true)} aria-haspopup="dialog">
+          Objavi
+        </PrimaryButton>
+      </ActionBar>
       {picker}
     </Screen>
   );

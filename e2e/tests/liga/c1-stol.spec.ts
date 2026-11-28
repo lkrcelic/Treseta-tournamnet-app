@@ -84,6 +84,12 @@ test("Tko igra starts the table, and hands entered with zvanja and the keypad ar
     {points: [11, 0], threes: [0, 0], fours: [0, 2], custom: false},
   ]);
   await healthy(page);
+
+  // the board's top row (Bela's DECISIONS 108): the match, Natrag and Početna; Natrag after saved hands goes to Početna
+  await expect(page.getByRole("button", {name: "Početna"})).toBeVisible();
+  await page.getByRole("button", {name: "Natrag"}).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("navigation", {name: "Glavna"})).toBeVisible();
 });
 
 test("a custom hand that takes both teams past 41 asks \"s ovim dosta\", and the team that called it wins with fewer points", async ({

@@ -10,7 +10,7 @@ import {DEFAULT_MATCH_END, dostaCallers, handTotals, MATCH_THRESHOLD, matchState
 import useRoundStore from "@/app/_store/RoundStore";
 import useOngoingMatchStore from "@/app/_store/ongoingMatchStore";
 import {color, shadow, teamColor} from "@/app/_styles/tokens";
-import {buttonBase, CenteredSpinner, DesktopShell, ErrorNote, Eyebrow, PrimaryButton, Screen} from "@/app/_ui/sp";
+import {ActionBar, CenteredSpinner, DesktopShell, ErrorNote, Eyebrow, PageBar, PrimaryButton, Screen} from "@/app/_ui/sp";
 import {currentRoundPath} from "@/app/ongoing-match/ui/currentRoundPath";
 import {HandList, HandRow, ScorePanel} from "@/app/ongoing-match/ui/BoardParts";
 import {boardReadMatch} from "@/app/ongoing-match/ui/useMatchRefusal";
@@ -20,7 +20,6 @@ import {DostaPrompt, DostaTeam, LevelFlag, TargetFlag} from "@/app/ongoing-match
 import useMatchSides from "@/app/ongoing-match/ui/useMatchSides";
 import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
 import DoneRoundedIcon from "@mui/icons-material/DoneRounded";
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import TableRestaurantRoundedIcon from "@mui/icons-material/TableRestaurantRounded";
 import {Box} from "@mui/material";
 import {useParams, usePathname} from "next/navigation";
@@ -412,42 +411,21 @@ export default function ScoreBoardPage() {
   return (
     <Screen fill gap={0} sx={{...boardSx, pt: "calc(14px + env(safe-area-inset-top))"}}>
       <Box sx={{display: "flex", flexDirection: "column", gap: "12px", animation: "spFadeUp 320ms 120ms both"}}>
-        <Box sx={{position: "relative", height: 44, display: "flex", alignItems: "center", justifyContent: "center"}}>
-          <Box
-            component="button"
-            type="button"
-            onClick={() => router.push("/", "back")}
-            aria-label="Početni zaslon"
-            sx={{
-              ...buttonBase,
-              position: "absolute",
-              left: "-6px",
-              top: 0,
-              width: 44,
-              height: 44,
-              borderRadius: "50%",
-              background: color.white,
-              color: color.navy,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: shadow.pill,
-              "&:active": {transform: "scale(.94)"},
-              "& svg": {fontSize: 24},
-            }}
-          >
-            <HomeRoundedIcon />
-          </Box>
-          <Eyebrow>{matchLabel}</Eyebrow>
-          <Box sx={{position: "absolute", right: "-6px", top: "6px", display: "flex", alignItems: "center", gap: "8px"}}>
-            <TimerChip clock={clock} />
-            {targetFlag}
-          </Box>
-        </Box>
+        {/* package 1b: Back, the match and its clock, Home (the board had only Home, as "Početni zaslon"). Back goes to
+            Početna as well (DECISIONS 108): the pages behind the board are a hand's steps, which a saved or dropped hand
+            leaves in the browser's history, and the board is where a game starts from Početna anyway */}
+        <PageBar title={matchLabel} heading={false} nav={{canGoBack: true, previousLabel: null, back: () => router.push("/", "back"), home: () => router.push("/", "back")}} right={
+            // Treseta: the raised target's flag (Do 51) beside the clock
+            <Box sx={{display: "flex", alignItems: "center", gap: "8px"}}>
+              <TimerChip clock={clock} />
+              {targetFlag}
+            </Box>
+          }
+        />
         <Box sx={{display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: "12px"}}>{panels("phone")}</Box>
       </Box>
       <HandList rows={rows} onOpen={openPhone} listRef={listRef} sx={{mt: "14px"}} />
-      <Box sx={{pt: "14px", display: "flex", flexDirection: "column", gap: "10px"}}>
+      <ActionBar sx={{pt: "14px"}}>
         {finishError && <ErrorNote>{finishError}</ErrorNote>}
         {clock.expired && !finishButton && <TimeUpNote tied={levelNow} />}
         {finishButton ||
@@ -456,7 +434,7 @@ export default function ScoreBoardPage() {
               Upiši igru
             </PrimaryButton>
           ))}
-      </Box>
+      </ActionBar>
       <TimeWarning matchId={matchId} clock={clock} />
       {dostaPrompt}
     </Screen>

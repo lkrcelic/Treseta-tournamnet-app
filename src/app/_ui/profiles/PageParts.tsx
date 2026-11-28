@@ -20,7 +20,7 @@ import {
   rowFocus,
   Screen,
   ScrollArea,
-  StackTopBar,
+  PageBar,
   StatTile,
   stretchedArea,
   tabular,
@@ -45,11 +45,11 @@ export const PLAYER_GRID = "repeat(3, minmax(0,1fr))";
 
 // ---------- frames ----------
 
-// The phone page (P:28-34): the stacked top bar (Back, "EKIPA", Home) stays, the rest scrolls under it
+// The phone page (P:28-34; package 1b): the top row (Back, "Ekipa", Home) stays, the rest scrolls under it
 export function PhoneFrame({eyebrow, nav, children}: {eyebrow: string; nav: NavStackControls; children: React.ReactNode}) {
   return (
     <Screen fill gap={8}>
-      <StackTopBar eyebrow={eyebrow} nav={nav} />
+      <PageBar title={eyebrow} heading={false} nav={nav} />
       <ScrollArea bleed sx={{pt: "6px", pb: "16px"}}>
         {children}
       </ScrollArea>

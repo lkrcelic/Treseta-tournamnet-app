@@ -12,10 +12,11 @@ import {PlayerRatingDetail, RatingRow} from "@/app/_interfaces/ratings";
 import type {NavStackControls} from "@/app/_lib/navStack";
 import {formatChange, RATING_COLUMNS, ratingIdFromPath, ratingPath, roundsLabel, visibleRatings} from "@/app/_lib/ui/ratings";
 import {NOUN} from "@/app/_lib/ui/text";
-import {replaceAddress, TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
+import {replaceAddress, TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, ease, font, shadow, tint} from "@/app/_styles/tokens";
 import {
   BackPill,
+  PageBar,
   buttonBase,
   Card,
   changeInk,
@@ -28,7 +29,6 @@ import {
   LoadMoreButton,
   MessageState,
   NARROW_DESKTOP,
-  PrimaryButton,
   ProvisionalTag,
   Screen,
   scrollIntoMiddle,
@@ -40,7 +40,6 @@ import {DetailSkeleton, infoTitle, InfoView, LastNights, NoRoundsCard, PlayerCar
 import {rankTone} from "@/app/_lib/ui/standings";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import LeaderboardRoundedIcon from "@mui/icons-material/LeaderboardRounded";
 import PersonOffRoundedIcon from "@mui/icons-material/PersonOffRounded";
@@ -156,9 +155,14 @@ function useSearch(setQuery: (q: string) => void, scroller: ScrollMemory) {
 // ---------- phone ----------
 
 function PhoneList({all, visible, me, error, reload, query, setQuery, onMore}: ListProps) {
-  const router = useTransitionRouter();
+  const nav = useNavStack("Rejting", "/");
   const adminPhone = useManagePhone("rating.manage");
   const [info, setInfo] = useState<InfoView | null>(null);
+  const infoButton = (
+    <IconCircleButton label="Što znače stupci?" size={44} onClick={() => setInfo("cols")}>
+      <InfoOutlinedIcon />
+    </IconCircleButton>
+  );
   // Back from a player's detail finds the list where it was left
   const scroller = useScrollMemory("ratings");
   const search = useSearch(setQuery, scroller);
@@ -185,17 +189,21 @@ function PhoneList({all, visible, me, error, reload, query, setQuery, onMore}: L
 
   return (
     <Screen fill gap={12}>
-      <Box component="header" sx={{display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "12px", px: "4px"}}>
-        <Box sx={{display: "flex", flexDirection: "column", gap: "6px", minWidth: 0}}>
-          <Box sx={{fontSize: 13, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.navy}}>{EYEBROW}</Box>
-          <Box component="h1" sx={{m: 0, fontFamily: font.display, fontSize: 36, fontWeight: 800, lineHeight: 1, letterSpacing: "-.02em"}}>
-            Rejting
+      {/* a player's phone (package 1b): Back, the title, Što znače stupci? and Home in one row; the admin's phone keeps
+          its own header above its bottom bar (admin-mobile 30) */}
+      {adminPhone ? (
+        <Box component="header" sx={{display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "12px", px: "4px"}}>
+          <Box sx={{display: "flex", flexDirection: "column", gap: "6px", minWidth: 0}}>
+            <Box sx={{fontSize: 13, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.navy}}>{EYEBROW}</Box>
+            <Box component="h1" sx={{m: 0, fontFamily: font.display, fontSize: 36, fontWeight: 800, lineHeight: 1, letterSpacing: "-.02em"}}>
+              Rejting
+            </Box>
           </Box>
+          {infoButton}
         </Box>
-        <IconCircleButton label="Što znače stupci?" size={44} onClick={() => setInfo("cols")}>
-          <InfoOutlinedIcon />
-        </IconCircleButton>
-      </Box>
+      ) : (
+        <PageBar title="Rejting" nav={nav} right={infoButton} />
+      )}
       <SearchInput variant="white" height={48} placeholder="Traži igrača" aria-label="Traži igrača" value={query} onChange={(e) => search(e.target.value)} onClear={() => search("")} />
       <Card ref={all ? scroller.ref : undefined} sx={{flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", borderRadius: "22px"}}>
         <Box aria-hidden sx={{position: "sticky", top: 0, zIndex: 3, background: color.white, height: 34, display: "flex", alignItems: "center", justifyContent: "space-between", pl: "12px", pr: "16px", borderBottom: `1px solid ${tint.navy[10]}`, fontSize: 11.5, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}>
@@ -212,14 +220,8 @@ function PhoneList({all, visible, me, error, reload, query, setQuery, onMore}: L
         </Box>
         {body}
       </Card>
-      {/* the admin's phone has its bottom bar here instead (admin-mobile 30) */}
-      {adminPhone ? (
-        <AdminTabBar active="rejting" />
-      ) : (
-        <PrimaryButton icon={<HomeRoundedIcon />} onClick={() => router.push("/", "back")}>
-          Početni zaslon
-        </PrimaryButton>
-      )}
+      {/* the admin's phone has its bottom bar here (admin-mobile 30); a player goes home with the top row's Home */}
+      {adminPhone && <AdminTabBar active="rejting" />}
       <InfoSheet view={info} onChange={setInfo} />
     </Screen>
   );

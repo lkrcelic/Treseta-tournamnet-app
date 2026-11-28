@@ -30,13 +30,13 @@ import {
   Screen,
   ScrollCard,
   scrollIntoMiddle,
-  StackTopBar,
+  PageBar,
+  ActionBar,
   StandingsGrid,
   StandingsRows,
 } from "@/app/_ui/sp";
 import {DesktopFrame} from "@/app/_ui/profiles/PageParts";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
 import useAuthStore from "@/app/_store/authStore";
 import {Box} from "@mui/material";
@@ -212,13 +212,9 @@ function LeagueStandings() {
   if (fromTeam) {
     return (
       <Screen fill gap={14}>
-        <StackTopBar eyebrow="Liga" nav={nav} />
-        <Box component="header" sx={{display: "flex", flexDirection: "column", gap: "6px", px: "4px", minWidth: 0}}>
+        <PageBar title="Ukupni poredak" nav={nav} />
+        <Box sx={{display: "flex", flexDirection: "column", gap: "6px", px: "4px", minWidth: 0}}>
           <Box sx={{fontSize: 13, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.navy, overflowWrap: "anywhere"}}>{eyebrow}</Box>
-          {/* one line: a wrapped title's second line went under the list */}
-          <Display size={34} sx={{lineHeight: 1, whiteSpace: "nowrap"}}>
-            Ukupni poredak
-          </Display>
           <Box sx={{fontSize: 14, color: color.muted}}>{status ?? "\u00a0"}</Box>
         </Box>
         {content(false)}
@@ -226,16 +222,35 @@ function LeagueStandings() {
     );
   }
 
+  // a player's phone (package 1b): the top row with Back, the title and Home, the league to pick under it; a guest's
+  // way in is Prijava at the bottom
+  if (!adminPhone) {
+    return (
+      <Screen fill>
+        <PageBar title="Ukupni poredak" nav={nav} />
+        <Box sx={{display: "flex", flexDirection: "column", gap: "6px", px: "4px", minWidth: 0}}>
+          <LeagueEyebrowButton leagues={leagues} value={leagueId} onChange={changeLeague} />
+        </Box>
+        {content(false)}
+        {!signedIn && (
+          <ActionBar>
+            <PrimaryButton icon={<LoginRoundedIcon />} onClick={() => router.push("/login")}>
+              Prijava
+            </PrimaryButton>
+          </ActionBar>
+        )}
+      </Screen>
+    );
+  }
+
   return (
     <Screen fill>
       {/* the admin's phone (admin-mobile 03): Back to Večer lige at the top instead of Početni zaslon at the bottom */}
-      {adminPhone && (
-        <Box sx={{flex: "none", mx: "-6px"}}>
-          <IconCircleButton label="Natrag" size={44} onClick={nav.back} sx={{"& svg": {fontSize: 26}}}>
-            <ChevronLeftRoundedIcon />
-          </IconCircleButton>
-        </Box>
-      )}
+      <Box sx={{flex: "none", mx: "-6px"}}>
+        <IconCircleButton label="Natrag" size={44} onClick={nav.back} sx={{"& svg": {fontSize: 26}}}>
+          <ChevronLeftRoundedIcon />
+        </IconCircleButton>
+      </Box>
       <Box component="header" sx={{display: "flex", flexDirection: "column", gap: "6px", px: "4px", minWidth: 0}}>
         <LeagueEyebrowButton leagues={leagues} value={leagueId} onChange={changeLeague} />
         {/* one line: a wrapped title's second line went under the list */}
@@ -245,15 +260,6 @@ function LeagueStandings() {
       </Box>
       {filter}
       {content(false)}
-      {adminPhone ? null : signedIn ? (
-        <PrimaryButton icon={<HomeRoundedIcon />} onClick={() => router.push("/", "back")}>
-          Početni zaslon
-        </PrimaryButton>
-      ) : (
-        <PrimaryButton icon={<LoginRoundedIcon />} onClick={() => router.push("/login")}>
-          Prijava
-        </PrimaryButton>
-      )}
     </Screen>
   );
 }

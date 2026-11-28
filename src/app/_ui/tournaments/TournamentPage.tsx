@@ -13,7 +13,7 @@ import useAuthStore from "@/app/_store/authStore";
 import {useTableChanged} from "@/app/_store/tableSignal";
 import {color, font, shadow} from "@/app/_styles/tokens";
 import {StartCard} from "@/app/_ui/home/StartCard";
-import {buttonBase, Card, ConfirmSheet, EmptyState, ErrorNote, LoadingRows, StackTopBar} from "@/app/_ui/sp";
+import {buttonBase, Card, ConfirmSheet, EmptyState, ErrorNote, LoadingRows, PageBar} from "@/app/_ui/sp";
 import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
 import {Box} from "@mui/material";
 import {useSearchParams} from "next/navigation";
@@ -100,7 +100,7 @@ export default function TournamentPage({id}: {id: number}) {
 
   return (
     <PlayerFrame>
-      <StackTopBar eyebrow="Turnir" nav={nav} />
+      <PageBar title="Turnir" heading={false} nav={nav} />
       {notFound ? (
         <Card>
           <EmptyState>Ovaj turnir ne postoji.</EmptyState>

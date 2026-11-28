@@ -10,7 +10,7 @@ import {busyLine, postContact, postDetails, postHeadline, postTitle, timeAgo} fr
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import useGuestSheet from "@/app/_store/guestSheetStore";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {buttonBase, Card, CenteredSpinner, DesktopShell, EmptyState, ErrorNote, IconCircleButton, Screen, SectionLabel, tabular, TopBar} from "@/app/_ui/sp";
+import {ActionBar, buttonBase, Card, CenteredSpinner, DesktopShell, ellipsis, EmptyState, ErrorNote, IconCircleButton, PageBar, Screen, SectionLabel, tabular} from "@/app/_ui/sp";
 import CallRoundedIcon from "@mui/icons-material/CallRounded";
 import CancelRoundedIcon from "@mui/icons-material/CancelRounded";
 import ChatRoundedIcon from "@mui/icons-material/ChatRounded";
@@ -107,11 +107,15 @@ export default function BurzaPostPage() {
 
   return (
     <Screen fill>
-      <TopBar eyebrow={eyebrow} title="Oglas" onBack={back} right={shareButton} />
+      {/* Back returns to the list as it was left (its tab and night), Home to Početna (package 1b) */}
+      <PageBar title="Oglas" nav={{canGoBack: true, previousLabel: null, back, home: () => router.push("/", "back")}} right={shareButton} />
+      <Box sx={{flex: "none", px: "4px", mt: "-4px", fontSize: 12.5, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.navy, ...ellipsis}}>
+        {eyebrow}
+      </Box>
       <Box sx={{flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: "12px", mx: "-20px", px: "20px", pt: "2px", pb: "4px", "& > *": {flexShrink: 0}}}>
         {content}
       </Box>
-      {shareAction}
+      {shareAction && <ActionBar>{shareAction}</ActionBar>}
     </Screen>
   );
 }

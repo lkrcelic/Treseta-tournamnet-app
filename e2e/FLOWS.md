@@ -174,7 +174,10 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 
 | Tok | Uloga | Test |
 | --- | --- | --- |
-| Donja traka Početna · Natjecanja · Blok · Zajednica, otvorena kartica označena, zaglavlje kartica; Blok najava, Zajednica vodi na Burzu i Rejting | igrač | `tests/navigacija/nav-tabovi.spec.ts` › a player goes through the four tabs, each opening its screen with the tabs' header |
-| Ista traka za gosta, Prijava u zaglavlju, kartice bez prijave | gost | `tests/navigacija/nav-tabovi.spec.ts` › a guest has the same bar and Prijava in the header, and every tab opens without a login |
+| Donja traka Početna · Natjecanja · Blok · Zajednica, otvorena kartica označena, zaglavlje kartica; Blok najava, Zajednica vodi na Burzu i Rejting; stranica ispod kartice: gornji red, Natrag na karticu, Objavi na dnu Burze | igrač | `tests/navigacija/nav-tabovi.spec.ts` › a player goes through the four tabs… |
+| Stranica otvorena poveznicom: Natrag, naslov i Početna; Natrag na nadređenu stranicu ili Početnu, Početna kući | igrač | `tests/navigacija/nav-tabovi.spec.ts` › a page opened from a link has Back, its title and Home… |
+| Svaka stranica ispod kartica ima gornji red Natrag · naslov · Početna i nema donje trake | igrač | `tests/navigacija/nav-tabovi.spec.ts` › every page under the tabs has Natrag, its title and Početna… |
+| Natrag na meču vodi na Početnu, i nakon spremljenih igara i nakon "Je li ovo nova igra?" (DECISIONS 108) | igrač | `tests/liga/c1-stol.spec.ts` › Tko igra starts the table…; `tests/liga/c2-dva-telefona.spec.ts` › the same hand from both phones… |
+| Ista traka za gosta, Prijava u zaglavlju, kartice bez prijave | gost | `tests/navigacija/nav-tabovi.spec.ts` › a guest has the same bar… |
 | Adminova traka na mobitelu; Prikaz igrača ima traku igrača, Admin vraća s bilo koje kartice | admin | `tests/navigacija/nav-tabovi.spec.ts` › an admin's phone keeps its own bar… |
 | Računalo nema traku igrača; adrese kartica vode na Turnire, Početnu i Burzu | igrač, gost | `tests/navigacija/nav-tabovi.racunalo.spec.ts` › the computer has no player's bottom bar… |

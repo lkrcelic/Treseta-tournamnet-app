@@ -11,7 +11,7 @@ import {replaceAddress} from "@/app/_lib/viewTransitions";
 import useAuthStore from "@/app/_store/authStore";
 import {color} from "@/app/_styles/tokens";
 import {PhoneRoundTables, TableTarget} from "@/app/league/[leagueId]/daily-standings/ui/RoundTables";
-import {Card, Display, EmptyState, ErrorNote, LoadingRows, PillTabs, ScrollArea, ScrollCard, StackTopBar, StandingsRows, tabPanelProps} from "@/app/_ui/sp";
+import {Card, Display, EmptyState, ErrorNote, LoadingRows, PillTabs, ScrollArea, ScrollCard, StandingsRows, tabPanelProps, PageBar} from "@/app/_ui/sp";
 import {Box} from "@mui/material";
 import {useSearchParams} from "next/navigation";
 import React, {useState} from "react";
@@ -59,7 +59,7 @@ export default function ResultsPage({id}: {id: number}) {
 
   return (
     <PlayerFrame fill>
-      <StackTopBar eyebrow="Turnir" nav={nav} />
+      <PageBar title="Turnir" heading={false} nav={nav} />
       {notFound ? (
         <Card>
           <EmptyState>Ovaj turnir ne postoji.</EmptyState>
