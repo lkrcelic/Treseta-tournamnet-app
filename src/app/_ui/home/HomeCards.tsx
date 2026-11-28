@@ -4,7 +4,8 @@ import {BurzaPost, MyLeague} from "@/app/_interfaces/burza";
 import {gatheringLabel, isSafeUrl, NightLocation, nightLabel, nightTimeLabel} from "@/app/_lib/nights";
 export {nextNight} from "@/app/_lib/league";
 import {adCount, namesAndMore, teamsAsking, teamsLooking} from "@/app/_lib/ui/burza";
-import {asksAdmin, leagueArrivalPhase} from "@/app/_lib/leagueArrival";
+import {asksAdmin} from "@/app/_lib/leagueArrival";
+import {nightCardInvite} from "@/app/_lib/ui/homeStatus";
 import {initials} from "@/app/_lib/ui/text";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
@@ -16,11 +17,11 @@ import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import GroupsRoundedIcon from "@mui/icons-material/GroupsRounded";
 import MapRoundedIcon from "@mui/icons-material/MapRounded";
-import PersonSearchRoundedIcon from "@mui/icons-material/PersonSearchRounded";
 import PlaceRoundedIcon from "@mui/icons-material/PlaceRounded";
 import {Box, Skeleton} from "@mui/material";
 import React from "react";
-import {LeagueArrival, useNow} from "./LeagueArrival";
+import {LeagueArrival} from "./LeagueArrival";
+import {InviteBox} from "./InviteBox";
 
 // Početna's Burza igrača cards (Claude Design "Burza igrača · spojeno", Početna)
 
@@ -90,8 +91,9 @@ export function GatheringRow({
   );
 }
 
-// Sljedeća večer: the team, its players, where and when it gathers, and the night (opening Raspored); Nađi zamjenu
-// opens the substitute form until Tu smo opens (then the night is under way and the button goes). Tonight it holds
+// Sljedeća večer ("Belatronika — navigacija" PocS2, answers 29 and 31): the league, the team, where and when it gathers,
+// and the night (its chip opens Raspored); Pozovi društvo until Tu smo opens (Nađi zamjenu is on Raspored and Burza
+// since the redesign). Tonight it holds
 // Potvrda dolaska (Tu smo) when the night has a start time; onArrivalChanged: a button there changed it (the schedule is asked again).
 // On a two-place night (Claude Design 01 A) the row is the team's own place under "Vaša lokacija", or both places and
 // "Još niste raspoređeni." before Podjela; tonight a team without a place sees Javi se adminu instead of the row.
@@ -111,8 +113,7 @@ export function NextNightCard({
 }) {
   const tonight = night === today;
   const arrival = end ? null : league.arrival?.night === night ? league.arrival : null;
-  const now = useNow();
-  const findSub = !end && (!arrival || leagueArrivalPhase(arrival, now) === "before");
+  const invite = nightCardInvite({tonight, arrival: arrival != null, end: end != null});
   const time = league.times[night];
   const gathering = league.gatherings?.[night];
   const first = league.places?.[night];
@@ -123,9 +124,9 @@ export function NextNightCard({
   const place = twoPlaces ? (slot ? (slot === 1 ? first : second) : null) : first;
   const unplaced = twoPlaces && !slot && !(arrival && asksAdmin(arrival.two_places, arrival.slot));
   const row = end ? null : place ? (
-    <GatheringRow time={time} gathering={gathering} place={place} stacked label={twoPlaces ? "Vaša lokacija" : undefined} />
+    <GatheringRow time={time} gathering={gathering} place={place} stacked label={twoPlaces ? "Vaša lokacija" : "Lokacija"} />
   ) : unplaced ? (
-    <GatheringRow time={time} gathering={gathering} place={first!} orPlace={second} stacked />
+    <GatheringRow time={time} gathering={gathering} place={first!} orPlace={second} stacked label="Lokacija" />
   ) : null;
   // "sri 14. 10. · 19:00", or only the date when the night has no start time; with a place, the time is in its row
   const when = row ? nightLabel(night) : nightTimeLabel(night, time);
@@ -149,58 +150,23 @@ export function NextNightCard({
           {when}
         </Box>
       </Box>
-      <Box sx={{fontFamily: font.display, fontSize: 30, fontWeight: 800, lineHeight: 1, overflowWrap: "anywhere"}}>{league.team_name}</Box>
-      <Box component="ul" aria-label="Igrači" sx={{listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: "8px"}}>
-        {league.players.map((p) => (
-          <Box component="li" key={p.id} sx={{display: "flex", alignItems: "center", gap: "10px", fontSize: 15, minWidth: 0}}>
-            <InitialsAvatar name={p.name} src={p.photo_url} size={32} sx={{fontSize: 11}} />
-            {/* the name and, under it, the handle: the username is public (#88) */}
-            <Box sx={{minWidth: 0, display: "flex", flexDirection: "column"}}>
-              <Box component="span" sx={ellipsis}>
-                {p.name}
-              </Box>
-              <Box component="span" sx={{fontSize: 12.5, color: tint.creamOnNavy[55], ...ellipsis}}>
-                @{p.username}
-              </Box>
-            </Box>
-            {p.me && (
-              <Box component="span" sx={{color: color.cream, flex: "none"}}>
-                (ti)
-              </Box>
-            )}
-          </Box>
-        ))}
+      {/* the competition, then the player's team (PocS2: "Liga", its name, the team) */}
+      <Box sx={{display: "flex", flexDirection: "column", gap: "4px"}}>
+        <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream}}>
+          Liga
+        </Box>
+        <Box sx={{fontFamily: font.display, fontSize: 30, fontWeight: 800, lineHeight: 1.02, overflowWrap: "anywhere"}}>{league.league_name}</Box>
+      </Box>
+      <Box sx={{display: "flex", alignItems: "center", gap: "10px", fontSize: 16, minWidth: 0}}>
+        <InitialsAvatar name={league.team_name} size={32} sx={{fontSize: 11}} />
+        <Box component="strong" sx={{fontWeight: 700, ...ellipsis}}>
+          {league.team_name}
+        </Box>
       </Box>
       {row}
       {arrival && <LeagueArrival leagueId={league.league_id} teamId={league.team_id} initial={arrival} onChanged={onArrivalChanged} />}
       {end && <EndOfNight leagueId={league.league_id} night={night} kola={end.kola} next={end.next} />}
-      {findSub && (
-        <Box
-          component={TransitionLink}
-          href={`/burza/novi/zamjena?from=home&league=${league.league_id}&night=${night}`}
-          sx={{
-            ...buttonBase,
-            height: 52,
-            borderRadius: "14px",
-            background: tint.creamOnNavy[16],
-            color: color.white,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "8px",
-            px: "14px",
-            fontSize: 15,
-            fontWeight: 600,
-            textDecoration: "none",
-            transition: "background 160ms ease",
-            "&:hover": {background: tint.creamOnNavy[24]},
-            "& svg": {fontSize: 22, color: color.cream},
-          }}
-        >
-          <PersonSearchRoundedIcon aria-hidden />
-          Nađi zamjenu
-        </Box>
-      )}
+      {invite && <InviteBox path={`/league/${league.league_id}/standings`} what="ligu" title={league.league_name} text={`Liga ${league.league_name}: sljedeća večer ${nightLabel(night)}.`} />}
     </Box>
   );
 }

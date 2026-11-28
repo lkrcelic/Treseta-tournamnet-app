@@ -129,6 +129,18 @@ export function exceptionLabel(ownTime: boolean, ownPlace: boolean, twoPlaces = 
 
 // The night's own start time as it is saved: one equal to the league's isn't kept (the night then follows a later
 // change of the league's), and an empty one is the league's
+// The team's place on a night (Početna): on a two-place night the one Podjela put it at, and none before that
+// (LOCATIONS_PLAN.md decision 19); on a one-place night the night's
+export function placeOfTeam(
+  league: {places: Record<string, NightLocation>; secondPlaces: Record<string, NightLocation>; slots: Record<string, number>},
+  night: string
+): NightLocation | null {
+  const second = league.secondPlaces[night];
+  if (!second) return league.places[night] ?? null;
+  const slot = league.slots[night];
+  return slot === 2 ? second : slot === 1 ? (league.places[night] ?? null) : null;
+}
+
 export const ownTimeOf = (time: string | null | undefined, leagueTime: string | null | undefined) => (time && time !== leagueTime ? time : null);
 
 // Two locations are the same place (null: none): the same place of Lokacije, or (without ids) the same fields

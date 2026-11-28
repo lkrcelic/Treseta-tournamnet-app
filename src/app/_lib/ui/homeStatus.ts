@@ -1,0 +1,125 @@
+// Which Početna the player gets on the phone (REDESIGN_PLAN.md package 2, "Belatronika — navigacija" PocS1a–PocS3*),
+// and what is on it. Framework free so it can be unit tested.
+//
+// - 1: signed up for nothing coming (or no account): Bela blok, then the next competitions
+// - 2: signed up for one or more: a blue card each, nearest first, then the next competitions
+// - 3: a competition the player is in is being played: its blue box on top and its standings and Kola under it.
+//   It starts with the first published Kolo (answer 24): until then the day's card (Potvrdite dolazak, Krećemo uskoro)
+//   is among the status 2 cards. A league night is over for the team when its table of the place's last Kolo is
+//   closed (Kraj večeri), and then Početna is back to its cards.
+
+export type HomeLeague = {
+  league_id: number;
+  // the team is active in the league; an inactive team's league still shows its card, after the active ones
+  active: boolean;
+  nights: string[];
+  // the team's evening at its place tonight; absent when the league doesn't play tonight
+  tonight?: {night: string; kola: number; lastKoloOut: boolean; lastTable: {kolo: [number, number]} | null};
+};
+
+export type HomeTournament = {
+  id: number;
+  date: string;
+  phase: "upcoming" | "active" | "finished" | "cancelled";
+  me: {status: "REGISTERED" | "WAITING"} | null;
+  signups_open_now: boolean;
+};
+
+export type HomeItem<L extends HomeLeague = HomeLeague, T extends HomeTournament = HomeTournament> =
+  | {kind: "league"; league: L; night: string}
+  | {kind: "tournament"; tournament: T};
+
+export type HomeState<L extends HomeLeague = HomeLeague, T extends HomeTournament = HomeTournament> = {
+  status: 1 | 2 | 3;
+  // status 3: the competition being played
+  live: HomeItem<L, T> | null;
+  // status 2: the player's competitions, nearest first (status 3 keeps them for later, unused on screen)
+  cards: HomeItem<L, T>[];
+};
+
+const dateOf = (item: HomeItem) => (item.kind === "league" ? item.night : item.tournament.date);
+
+// tonight's league night is being played for the team: a Kolo is out at its place, and its table of the last Kolo
+// isn't closed yet
+export function leagueLive(l: HomeLeague, today: string): boolean {
+  const t = l.tonight;
+  if (!t || t.night !== today || t.kola === 0) return false;
+  const last = t.lastTable;
+  return !(t.lastKoloOut && last != null && last.kolo[0] === last.kolo[1]);
+}
+
+// the team's next night: tonight's while it lasts, else the first one from today on
+function nextNightOf(l: HomeLeague, today: string): string | null {
+  return l.nights.find((n) => n >= today) ?? null;
+}
+
+// openTable: the player has a table to play or being played, and in which kind of competition (useOpenTable)
+export function homeState<L extends HomeLeague, T extends HomeTournament>(input: {
+  signedIn: boolean;
+  today: string;
+  leagues: L[];
+  tournaments: T[];
+  openTable?: "league" | "tournament" | null;
+}): HomeState<L, T> {
+  const {signedIn, today, leagues, tournaments, openTable = null} = input;
+  if (!signedIn) return {status: 1, live: null, cards: []};
+
+  // active teams first, as Početna always took the next night (nextNight in _lib/league)
+  const ordered = [...leagues.filter((l) => l.active), ...leagues.filter((l) => !l.active)];
+  const leagueItems: HomeItem<L, T>[] = [];
+  for (const league of ordered) {
+    const night = nextNightOf(league, today);
+    if (night) leagueItems.push({kind: "league", league, night});
+  }
+  const mine = tournaments.filter((t) => t.me != null);
+  const tournamentItems: HomeItem<L, T>[] = mine
+    .filter((t) => t.phase === "active" || (t.phase === "upcoming" && t.date >= today))
+    .map((tournament) => ({kind: "tournament", tournament}));
+
+  const liveLeague = leagueItems.find((i) => i.kind === "league" && leagueLive(i.league, today)) ?? null;
+  const liveTournament = tournamentItems.find((i) => i.kind === "tournament" && i.tournament.phase === "active") ?? null;
+  // both at once (rare): the one whose table is open, else the tournament (its Kola run to a time)
+  const live = openTable === "league" ? liveLeague ?? liveTournament : liveTournament ?? liveLeague;
+
+  const cards = [...leagueItems, ...tournamentItems].sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
+  if (live) return {status: 3, live, cards};
+  if (openTable) {
+    // a table open with nothing live by the rules above (a table reopened after the night): its competition's card
+    const item = cards.find((i) => i.kind === openTable) ?? null;
+    if (item) return {status: 3, live: item, cards};
+  }
+  return {status: cards.length > 0 ? 2 : 1, live: null, cards};
+}
+
+export type NextCompetition =
+  | {kind: "tournament"; id: number; date: string}
+  | {kind: "league"; league_id: number; night: string};
+
+// "Sljedeća natjecanja" under the cards (answer 30, DECISIONS 109): tournaments whose sign-ups are open now and that
+// the player isn't in (one being played with Otvorene prijave too, DECISIONS #88), and the next night of each league the
+// player isn't in (one row per league: the list is three rows, and Natjecanja has every night), nearest first, up to
+// `max`
+export function nextCompetitions(input: {
+  today: string;
+  tournaments: HomeTournament[];
+  otherLeagues: {league_id: number; nights: string[]}[];
+  max?: number;
+}): NextCompetition[] {
+  const {today, tournaments, otherLeagues, max = 3} = input;
+  const open: NextCompetition[] = tournaments
+    .filter((t) => t.me == null && t.signups_open_now && (t.phase === "upcoming" || t.phase === "active") && t.date >= today)
+    .map((t) => ({kind: "tournament", id: t.id, date: t.date}));
+  const nights: NextCompetition[] = [];
+  for (const l of otherLeagues) {
+    const night = l.nights.find((n) => n >= today);
+    if (night) nights.push({kind: "league", league_id: l.league_id, night});
+  }
+  const date = (c: NextCompetition) => (c.kind === "tournament" ? c.date : c.night);
+  return [...open, ...nights].sort((a, b) => date(a).localeCompare(date(b))).slice(0, max);
+}
+
+// Pozovi društvo on a league's night card (answer 31): before the day only. On the day Potvrda dolaska takes its place,
+// and after the team's last table Kraj večeri; the canvas draws neither with it. Nađi zamjenu is no longer on the card.
+export function nightCardInvite(input: {tonight: boolean; arrival: boolean; end: boolean}): boolean {
+  return !input.tonight && !input.arrival && !input.end;
+}

@@ -1,0 +1,63 @@
+"use client";
+
+import {shareLink} from "@/app/burza/ui/BurzaParts";
+import {color, tint} from "@/app/_styles/tokens";
+import {buttonBase} from "@/app/_ui/sp";
+import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
+import LinkRoundedIcon from "@mui/icons-material/LinkRounded";
+import ShareRoundedIcon from "@mui/icons-material/ShareRounded";
+import {Box} from "@mui/material";
+import React, {useState} from "react";
+
+// "Pozovi društvo" on a blue card of Početna ("Belatronika — navigacija" PocS2, answers 31–32): Podijeli turnir / ligu
+// (the phone's share sheet, or the link copied where there is none) and Kopiraj poveznicu. path: the competition's page
+// ("/turniri/7"); the card around it may be a link, so a tap here stays here.
+export function InviteBox({path, what, title, text}: {path: string; what: "turnir" | "ligu"; title: string; text: string}) {
+  const [copied, setCopied] = useState(false);
+  const url = () => `${window.location.origin}${path}`;
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url());
+    } catch {
+      window.prompt("Kopiraj poveznicu:", url());
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <Box component="section" aria-label="Pozovi društvo" onClick={stop} onKeyDown={stop} sx={{display: "flex", flexDirection: "column", gap: "10px", p: "14px", borderRadius: "18px", background: tint.creamOnNavy[10], cursor: "default"}}>
+      <Box component="h3" sx={{m: 0, fontSize: 12.5, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.cream}}>
+        Pozovi društvo
+      </Box>
+      <Box sx={{display: "flex", gap: "8px"}}>
+        <Box
+          component="button"
+          type="button"
+          onClick={async () => {
+            if ((await shareLink(url(), title, text)) === "copied") {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 2000);
+            }
+          }}
+          sx={{...buttonBase, flex: 1, minWidth: 0, height: 48, borderRadius: "14px", background: color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 15, fontWeight: 700, "& svg": {fontSize: 20}}}
+        >
+          <ShareRoundedIcon aria-hidden />
+          Podijeli {what}
+        </Box>
+        <Box
+          component="button"
+          type="button"
+          onClick={copy}
+          aria-label={copied ? "Poveznica je kopirana" : "Kopiraj poveznicu"}
+          sx={{...buttonBase, width: 48, height: 48, flex: "none", borderRadius: "14px", color: color.white, boxShadow: `inset 0 0 0 1.5px ${tint.white[55]}`, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 22}}}
+        >
+          {copied ? <CheckRoundedIcon aria-hidden /> : <LinkRoundedIcon aria-hidden />}
+        </Box>
+      </Box>
+      <Box component="span" role="status" sx={{fontSize: 13, color: color.cream, minHeight: 0, "&:empty": {display: "none"}}}>
+        {copied ? "Poveznica je kopirana." : ""}
+      </Box>
+    </Box>
+  );
+}

@@ -394,13 +394,13 @@ const manageView = (view: string, label: string, admin: Expect): Row => ({
 });
 
 export const PAGES: Row[] = [
-  // Početna (page.tsx): a player's; on the phone an organizer opens on their Turniri and an admin on Večer lige
-  // (DECISIONS #59, #86); on the computer everyone logged in is welcomed by name; a guest gets the guest's Početna with
-  // Turniri · Liga (Gost i poziv)
+  // Početna (page.tsx): the guest's phone has the player's Početna in status 1 (Trešeta blok first, Bela's REDESIGN_PLAN.md
+  // package 2), the guest's computer its Turniri | Liga; a player's; on the phone an organizer opens on their Turniri and
+  // an admin on Večer lige (DECISIONS #59, #86); on the computer everyone logged in is welcomed by name
   {
     route: "/",
     path: () => "/",
-    guest: shows({role: "tablist", name: "Početna"}),
+    guest: per(shows({role: "link", name: "Trešeta blok"}), shows({role: "tablist", name: "Početna"})),
     player: per(button("Moj profil"), h((ids) => `Dobrodošao, ${ids.firstName.player}`)),
     // the organizer's phone opens on their Turniri (Bela's 52ef6b3, on master since the sync of 17 Nov 2026)
     organizer: per(h("Turniri"), h((ids) => `Dobrodošao, ${ids.firstName.organizer}`)),

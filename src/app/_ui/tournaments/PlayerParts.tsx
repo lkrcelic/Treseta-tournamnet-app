@@ -10,6 +10,7 @@ import {teamInitial} from "@/app/_lib/ui/profiles";
 import {formatChange} from "@/app/_lib/ui/ratings";
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
+import {leagueDateString} from "@/app/_lib/dates";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {GatheringRow} from "@/app/_ui/home/HomeCards";
 import {mapLinkProps} from "@/app/_ui/gathering/Gathering";
@@ -35,6 +36,7 @@ import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
 import SensorsRoundedIcon from "@mui/icons-material/SensorsRounded";
 import SentimentSatisfiedRoundedIcon from "@mui/icons-material/SentimentSatisfiedRounded";
 import {Box, SxProps, Theme} from "@mui/material";
+import {InviteBox} from "@/app/_ui/home/InviteBox";
 import React, {useState} from "react";
 import {DateTile} from "./TournamentParts";
 import {ArrivalAction, BannedSignUp, HomeArrival} from "./DayParts";
@@ -557,7 +559,9 @@ export function MyMatchesCard({matches, tournamentId}: {matches: MyMatch[]; tour
 // (› in its head). Signed up: the team, where and when, and Potvrda dolaska with Tu smo on the day; waiting; or how many
 // have signed up (with Sakrij broj prijava, SeatsNote instead) and Stranica turnira across the card, for a guest too
 // (its sign-up is on the page).
-export function NextTournamentCard({t, arrival}: {t: TournamentCard; arrival?: {busy: ArrivalAction | null; onAction: (a: ArrivalAction) => void}}) {
+// invite: Pozovi društvo under the player's team (Početna's card, answer 32); before the tournament's day only (on the
+// day Potvrda dolaska is there)
+export function NextTournamentCard({t, arrival, invite = false}: {t: TournamentCard; arrival?: {busy: ArrivalAction | null; onAction: (a: ArrivalAction) => void}; invite?: boolean}) {
   const router = useTransitionRouter();
   const place = t.location.name ? {name: t.location.name, address: t.location.address, url: t.location.url} : null;
   const open = () => router.push(tournamentHref(t.id));
@@ -572,16 +576,13 @@ export function NextTournamentCard({t, arrival}: {t: TournamentCard; arrival?: {
     </Box>
   );
   return (
+    // the card is a region named by the tournament, and a tap anywhere on it opens the tournament; its name is the link
+    // (for the keyboard and screen readers), so the buttons inside (Tu smo, Pozovi društvo) stay buttons of their own
     <Box
       component="section"
-      role="link"
-      tabIndex={0}
-      aria-label={`Sljedeći turnir: ${t.name}`}
+      aria-label={t.name}
       onClick={open}
-      onKeyDown={(e: React.KeyboardEvent) => {
-        if (e.key === "Enter") open();
-      }}
-      sx={{flex: "none", borderRadius: "24px", background: color.navy, color: color.white, p: "18px", display: "flex", flexDirection: "column", gap: "12px", boxShadow: shadow.hero, cursor: "pointer", outlineOffset: "3px"}}
+      sx={{flex: "none", borderRadius: "24px", background: color.navy, color: color.white, p: "18px", display: "flex", flexDirection: "column", gap: "12px", boxShadow: shadow.hero, cursor: "pointer"}}
     >
       <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px"}}>
         <Box component="h2" sx={{m: 0, ...eyebrowSx, color: color.cream, whiteSpace: "nowrap"}}>
@@ -602,7 +603,15 @@ export function NextTournamentCard({t, arrival}: {t: TournamentCard; arrival?: {
           {t.score_threshold > 41 ? ` · do ${t.score_threshold}` : ""}
           {t.match_end === "NA_PROLAZ" ? " · na prolaz" : ""}
         </Box>
-        <Box sx={{fontFamily: font.display, fontSize: 30, fontWeight: 800, lineHeight: 1.02, overflowWrap: "anywhere"}}>{t.name}</Box>
+        <Box
+          component={TransitionLink}
+          href={tournamentHref(t.id)}
+          aria-label={`Sljedeći turnir: ${t.name}`}
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          sx={{fontFamily: font.display, fontSize: 30, fontWeight: 800, lineHeight: 1.02, overflowWrap: "anywhere", color: "inherit", textDecoration: "none", outlineOffset: "3px"}}
+        >
+          {t.name}
+        </Box>
       </Box>
       {t.me ? (
         <>
@@ -621,6 +630,7 @@ export function NextTournamentCard({t, arrival}: {t: TournamentCard; arrival?: {
             </Box>
           )}
           {arrival && <HomeArrival t={t} busy={arrival.busy} onAction={arrival.onAction} />}
+          {invite && t.date > leagueDateString() && <InviteBox path={tournamentHref(t.id)} what="turnir" title={t.name} text={`Turnir ${t.name}, ${nightLabel(t.date)}. Prijavi ekipu!`} />}
         </>
       ) : (
         // under the count, Stranica turnira across the card, as SignUpCard's Prijavi se

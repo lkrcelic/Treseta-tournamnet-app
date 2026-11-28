@@ -96,6 +96,41 @@ test("Kolo 2 pairs the teams by the standings with Slobodna runda for the lowest
   expect(await db.round.count({where: {tournamentRounds: {some: {tournament_id: id}}, round_number: {gt: 2}}})).toBe(0);
 });
 
+// Bela #85 on the new Početna (Bela's REDESIGN_PLAN.md package 2, fc8dcc5d's test on Treseta's helpers): status 3 for
+// the player's tournament reads the tournaments and the player's table every 30 s, so the box on top turns into the new
+// Kolo's table
+test("Početna reads the player's table again every 30 s while their tournament is played, so a Kolo published meanwhile shows its table (Bela #85)", async ({
+  as,
+  api,
+  db,
+  own,
+  healthy,
+}) => {
+  test.setTimeout(120_000);
+  const teams = await freeTeams(db, 4, {size: 2});
+  const id = await own.make({name: "Kup na Početnoj", rounds: 2}, teams);
+  await closeSignUps(own.admin, id);
+  await publishNextKolo(own.admin, id);
+  const kolo1 = await koloTables(db, id, 1, teams);
+  for (const t of kolo1) await playTable(await api(t.team1.phone), t.id, [wonBy(t, t.team1, [44, 0])]);
+  const me = kolo1[0].team1;
+
+  const page = await as(me.phone);
+  await page.clock.install();
+  await page.goto("/");
+  // status 3: the tournament's box (between Kolos, the day's card and Poredak i rezultati), no cards to swipe
+  await expect(page.getByRole("link", {name: /^Poredak i rezultati/})).toBeVisible();
+  await expect(page.getByRole("region", {name: "Tvoja natjecanja"})).toHaveCount(0);
+  await expect(page.getByRole("button", {name: /Započni igru$/})).toHaveCount(0);
+
+  await publishNextKolo(own.admin, id);
+  const mine = (await koloTables(db, id, 2, teams)).find((t) => t.team1.id === me.id || t.team2?.id === me.id);
+  expect(mine, "Kolo 2 seats every team").toBeDefined();
+  await page.clock.fastForward(30_000);
+  await expect(page.getByRole("button", {name: new RegExp(`^STOL ${mine!.table} ${escape(me.name)} .*Započni igru$`)})).toBeVisible();
+  await healthy(page);
+});
+
 test("a bye's match is won by the team that has the bye (winner_side), as a no-show's is", async ({db, own}) => {
   const teams = await freeTeams(db, 3, {size: 2});
   const id = await own.make({name: "Slobodna runda"}, teams);

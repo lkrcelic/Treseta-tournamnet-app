@@ -18,7 +18,8 @@ export default function Home() {
   const leaguePhone = useManagePhone("league.manage");
   const tournamentPhone = useManagePhone("tournament.manage.own");
   const signedIn = useAuthStore((s) => s.user != null);
-  if (!signedIn) return <GuestHome />;
+  // a guest's phone gets the player's Početna in status 1 (REDESIGN_PLAN.md package 2); the computer keeps GuestHome
+  if (!signedIn) return isDesktop ? <GuestHome /> : <PhoneHome />;
   if (isDesktop) return <DesktopHome />;
   if (leaguePhone) return <AdminTonight />;
   return tournamentPhone ? <TournamentsPhone /> : <PhoneHome />;
