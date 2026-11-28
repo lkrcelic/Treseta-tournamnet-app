@@ -411,6 +411,12 @@ export const PAGES: Row[] = [
   // an address the app doesn't have (not-found.tsx); a guest is sent to Prijava first, as for any page not public
   {route: "(not-found)", path: () => "/ne-postoji", all: notFound},
 
+  // the player's tabs on the phone besides Početna (REDESIGN_PLAN.md package 1): public, like Početna, and the same for
+  // every role; the computer has none and goes to its page for the same thing (Turniri, Početna, Burza igrača)
+  {route: "/natjecanja", path: () => "/natjecanja", public: true, all: per(h("Natjecanja"), at("Turniri", () => /^\/turniri$/, h("Turniri")))},
+  {route: "/blok", path: () => "/blok", public: true, all: per(h("Tvoj bela blok"), "home")},
+  {route: "/zajednica", path: () => "/zajednica", public: true, all: per(h("Zajednica"), at("Burza igrača", () => /^\/burza$/, h("Burza igrača")))},
+
   // Burza igrača: the list and an ad are public, Moji oglasi and the forms need a login
   {route: "/burza", path: () => "/burza", public: true, all: per(h("Burza"), h("Burza igrača"))},
   {route: "/burza/[id]", path: (ids) => `/burza/${ids.ads.open}`, public: true, all: h("Oglas")},

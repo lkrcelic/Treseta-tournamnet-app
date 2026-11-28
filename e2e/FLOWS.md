@@ -169,3 +169,12 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Svaka stranica kao organizator: svoj turnir, Ekipe i Igrači, „Ovo nije tvoj turnir.” na tuđem, ništa od lige ni Lokacija (`test.fail`: tuđi stol, Bela #86; Nova liga i Podaci na računalu, Bela #87; tuđi semafor, Bela #88) | organizator | `tests/smoke/a-stranice.spec.ts`, `a-stranice.racunalo.spec.ts` › organizer · <stranica> … |
 | Svaka stranica kao admin: adminovi ekrani na mobitelu i računalu, stol vodi na Tko igra, Lokacije, Ekipe/Podaci/Podjela/Kola, Kolo turnira s Vrijeme kola, Uredi ishod i Vrati stol | admin | `tests/smoke/a-stranice.spec.ts`, `a-stranice.racunalo.spec.ts` › admin · <stranica> … |
 | Vrijeme do stranice, 10 najsporijih (samo podatak) | sve | `tests/smoke/a-stranice.spec.ts`, `a-stranice.racunalo.spec.ts` › afterAll (`results/a-slowest-<projekt>.txt`) |
+
+## Navigacija (redizajn, Belin REDESIGN_PLAN.md)
+
+| Tok | Uloga | Test |
+| --- | --- | --- |
+| Donja traka Početna · Natjecanja · Blok · Zajednica, otvorena kartica označena, zaglavlje kartica; Blok najava, Zajednica vodi na Burzu i Rejting | igrač | `tests/navigacija/nav-tabovi.spec.ts` › a player goes through the four tabs, each opening its screen with the tabs' header |
+| Ista traka za gosta, Prijava u zaglavlju, kartice bez prijave | gost | `tests/navigacija/nav-tabovi.spec.ts` › a guest has the same bar and Prijava in the header, and every tab opens without a login |
+| Adminova traka na mobitelu; Prikaz igrača ima traku igrača, Admin vraća s bilo koje kartice | admin | `tests/navigacija/nav-tabovi.spec.ts` › an admin's phone keeps its own bar… |
+| Računalo nema traku igrača; adrese kartica vode na Turnire, Početnu i Burzu | igrač, gost | `tests/navigacija/nav-tabovi.racunalo.spec.ts` › the computer has no player's bottom bar… |

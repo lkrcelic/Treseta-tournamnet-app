@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {afterEach, test} from "node:test";
 import {Cookie} from "lucia";
 import {hasLoginCookie, isOpenPath, isPlausibleGoogleToken, loginUrl} from "@/app/_lib/pageGate";
+import {isPublicPagePath} from "@/app/_lib/publicPaths";
 import {extractCookieWithoutSignature, signCookie, verifyCookie} from "@/app/_lib/service/auth/signCookie";
 
 // The middleware's page gate and the signed password-login cookie behind it: the only thing between a visitor and the
@@ -102,6 +103,17 @@ test("the open paths need no login, every other page does", () => {
     "/turniri/7/stol/12",
   ]) {
     assert.equal(isOpenPath(path), false, path);
+  }
+});
+
+test("the player's tabs (Natjecanja, Blok, Zajednica) open without a login, as Početna does; a longer or prefixed path doesn't", () => {
+  for (const path of ["/natjecanja", "/blok", "/zajednica", "/natjecanja/", "/blok/", "/zajednica/"]) {
+    assert.equal(isOpenPath(path), true, path);
+    assert.equal(isPublicPagePath(path), true, path);
+  }
+  for (const path of ["/natjecanja/7", "/blokovi", "/natjecanjax", "/zajednicax", "/x/blok"]) {
+    assert.equal(isOpenPath(path), false, path);
+    assert.equal(isPublicPagePath(path), false, path);
   }
 });
 
