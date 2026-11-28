@@ -21,6 +21,7 @@ import useAuthStore from "@/app/_store/authStore";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {NextNightCard, NextNightPlaceholder} from "@/app/_ui/home/HomeCards";
 import {useNow} from "@/app/_ui/home/LeagueArrival";
+import {LeagueLivePanel, TournamentLivePanel} from "@/app/_ui/home/LivePanels";
 import {StartCard} from "@/app/_ui/home/StartCard";
 import {ByeCard, NextTableCard} from "@/app/_ui/home/TonightCards";
 import InstallSheet from "@/app/_ui/install/InstallSheet";
@@ -73,9 +74,15 @@ export default function PhoneHome() {
         </Box>
       ) : state.status === 3 && state.live ? (
         state.live.kind === "league" ? (
-          <LeagueLive league={state.live.league} night={state.live.night} openTable={leagueTable.table} onChanged={reloadSchedule} />
+          <>
+            <LeagueLive league={state.live.league} night={state.live.night} openTable={leagueTable.table} onChanged={reloadSchedule} />
+            <LeagueLivePanel league={state.live.league} night={state.live.night} openTable={leagueTable.table} />
+          </>
         ) : (
-          <TournamentLive t={state.live.tournament} openTable={tournamentTable.table} onChanged={reloadTournaments} />
+          <>
+            <TournamentLive t={state.live.tournament} openTable={tournamentTable.table} onChanged={reloadTournaments} />
+            <TournamentLivePanel id={state.live.tournament.id} openTable={tournamentTable.table} />
+          </>
         )
       ) : state.status === 2 ? (
         <Cards items={state.cards} today={schedule?.today ?? today} onLeagueChanged={reloadSchedule} onTournamentChanged={reloadTournaments} />
@@ -232,7 +239,7 @@ function TournamentCardWithArrival({t, onChanged}: {t: TournamentCard; onChanged
 
 // A league night being played: the card on top as Početna · Liga had it (LOCATIONS_PLAN.md, decisions 20–21): the
 // table (Započni or Nastavi igru), Pauza, Sljedeći stol, or the night's card, with Odlazimo under it for a team that is
-// here. Package 2b puts the night's standings and Kola under it.
+// here. LeagueLivePanel puts the night's standings and Kola under it (package 2b).
 // league, night: what homeState chose as being played (the unit-tested rule), never picked again here; openTable:
 // Početna's own read of the player's table, the one its 30 s tick reads again (#85), never a second copy
 function LeagueLive({league, night, openTable, onChanged}: {league: MyLeague; night: string; openTable: OpenTable | null; onChanged: () => void}) {
@@ -299,7 +306,8 @@ function LeagueLive({league, night, openTable, onChanged}: {league: MyLeague; ni
 }
 
 // A tournament being played: the player's table (Započni or Nastavi igru) with Poredak i rezultati and Odlazimo, or
-// the day's card between tables, as Početna · Turniri had them. Package 2b puts the standings and Kola under it.
+// the day's card between tables, as Početna · Turniri had them. TournamentLivePanel puts the standings and Kola under
+// it (package 2b).
 function TournamentLive({t, openTable, onChanged}: {t: TournamentCard; openTable: OpenTable | null; onChanged: () => void}) {
   const game = useStartGame({scope: "tournament"});
   return (
@@ -332,14 +340,18 @@ function TournamentLive({t, openTable, onChanged}: {t: TournamentCard; openTable
 
 // ---------- Sljedeća natjecanja ----------
 
-// Under the cards (answer 30): tournaments with open sign-ups the player isn't in (Prijavi) and the coming nights of
-// leagues the player isn't in, nearest first, three at most. A league's row opens its standings for now: there is no
+// Under the cards (answers 30, 33): tournaments with open sign-ups the player isn't in (Prijavi) and every coming night
+// with its time and place of the leagues the player isn't in, nearest first, three at most. A league's row opens its standings for now: there is no
 // league sign-up yet (answer 21; TEMPORARY until the league sign-up flow is designed). Sva opens Natjecanja.
 function NextList({tournaments, mineLeagues, today}: {tournaments: TournamentCard[]; mineLeagues: number[]; today: string}) {
   const leagues = useLeagues();
   const others = useMemo(() => leagues.filter((l) => !mineLeagues.includes(l.id)).map((l) => ({league_id: l.id, league_name: l.name})), [leagues, mineLeagues]);
   const nights = useOtherNights(others.map((l) => l.league_id));
-  const list = nextCompetitions({today, tournaments, otherLeagues: others.map((l) => ({league_id: l.league_id, nights: (nights[l.league_id] ?? []).map((n) => n.date)}))});
+  const list = nextCompetitions({
+    today,
+    tournaments,
+    otherLeagues: others.map((l) => ({league_id: l.league_id, nights: (nights[l.league_id] ?? []).map((n) => ({date: n.date, time: n.time, place: n.location != null}))})),
+  });
   if (list.length === 0) return null;
   return (
     <Box component="section" aria-labelledby="home-next" sx={{flex: "none", display: "flex", flexDirection: "column", gap: "10px", mt: "4px"}}>

@@ -27,17 +27,21 @@ test("a guest's Početna is status 1: Trešeta blok, Lige i turniri and the next
   await expect(next).toBeVisible();
   const rows = next.getByRole("listitem");
   await expect(rows.first()).toBeVisible();
+  // the leagues' nights come in after the tournaments (a read per league), so the rows are read in one go once the
+  // page has settled; a league row is there when one of the seed's nights has its time and place (answer 33)
+  const leagues = new Map(Object.values(world.leagues).map((l) => [l.name, l.id]));
+  const read = () => next.getByRole("list").getByRole("link").evaluateAll((ls) => ls.map((l) => ({name: l.getAttribute("aria-label") ?? "", href: l.getAttribute("href") ?? ""})));
+  await page.waitForLoadState("networkidle");
+  // three rows at most, also once the leagues' nights are in (answer 33: every night with time and place is a candidate)
   expect(await rows.count()).toBeLessThanOrEqual(3);
-  const leagueNames = new Set(Object.values(world.leagues).map((l) => l.name));
-  for (const link of await next.getByRole("list").getByRole("link").all()) {
-    const name = (await link.getAttribute("aria-label")) ?? "";
-    const title = name.split(", ")[0];
-    if (leagueNames.has(title)) {
-      expect(name, title).not.toMatch(/, Prijavi$/);
-      const league = Object.values(world.leagues).find((l) => l.name === title)!;
-      await expect(link).toHaveAttribute("href", `/league/${league.id}/standings`);
+  for (const row of await read()) {
+    const title = row.name.split(", ")[0];
+    if (leagues.has(title)) {
+      expect(row.name, title).not.toMatch(/, Prijavi$/);
+      expect(row.href, title).toBe(`/league/${leagues.get(title)}/standings`);
     } else {
-      expect(name, title).toMatch(/, Prijavi$/);
+      expect(row.name, title).toMatch(/, Prijavi$/);
+      expect(row.href, title).toMatch(/^\/turniri\/\d+$/);
     }
   }
   await healthy(page);
@@ -87,13 +91,42 @@ test("a player signed up for tonight's league night, before its first Kolo, has 
   await expect(page).toHaveURL(new RegExp(`/raspored\\?league=${world.leagues.arrival.id}$`));
 });
 
-test("a player with a table being played has status 3: the table on top, no cards and no next competitions", async ({as, healthy}) => {
+test("a player with a table being played has status 3: the table on top, then Poredak i kola open on the Kolo played, with Vaše mjesto on the standings", async ({as, db, world, healthy}) => {
   // the seed's player plays tonight in the current league, its table already started
   const page = await as("player");
+  const team = await db.team.findUniqueOrThrow({where: {team_id: world.accounts.player.teams[0]}});
   await page.goto("/");
   await expect(page.getByRole("button", {name: /^STOL \d+ .*(Nastavi|Započni) igru$/})).toBeVisible();
   await expect(page.getByRole("region", {name: "Tvoja natjecanja"})).toHaveCount(0);
   await expect(page.getByRole("region", {name: "Sljedeća natjecanja"})).toHaveCount(0);
   await expectNoOldParts(page);
+
+  // package 2b: the league's pills, open on the Kolo being played; the player's table first, with Nastavi igru on it
+  const pills = page.getByRole("region", {name: "Liga"}).getByRole("tablist", {name: "Poredak i kola"});
+  await expect(pills.getByRole("tab", {name: "Ukupni poredak"})).toBeVisible();
+  await expect(pills.getByRole("tab", {name: "Dnevni poredak"})).toBeVisible();
+  // the seed's table of the player is in the night's Kolo being played, its first match under way: Nastavi igru
+  const table = await db.round.findUniqueOrThrow({where: {id: world.tables.playerTonight.roundId}});
+  await expect(pills.getByRole("tab", {selected: true})).toHaveText(`Kolo ${table.round_number}`);
+  const kolo = page.getByRole("tabpanel", {name: `Kolo ${table.round_number}`});
+  const first = kolo.getByRole("listitem").first();
+  await expect(first).toContainText(team.team_name);
+  await expect(first.getByRole("button", {name: /\. Nastavi igru$/})).toBeVisible();
+  // every other table opens its Pregled stola
+  const other = kolo.getByRole("link", {name: /Otvori stol$/}).first();
+  await expect(other).toHaveAttribute("href", new RegExp(`^/league/${world.leagues.current.id}/daily-standings/table/\\d+$`));
   await healthy(page);
+
+  // the standings, with the player's team on top as Vaše mjesto
+  for (const name of ["Ukupni poredak", "Dnevni poredak"]) {
+    await pills.getByRole("tab", {name}).click();
+    await expect(pills.getByRole("tab", {name})).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("region", {name: "Vaše mjesto"})).toContainText(team.team_name);
+    await healthy(page);
+  }
+
+  // the player's own table goes on with the game from the panel: its match's board
+  await pills.getByRole("tab", {name: `Kolo ${table.round_number}`}).click();
+  await first.getByRole("button", {name: /\. Nastavi igru$/}).click();
+  await expect(page).toHaveURL(new RegExp(`/ongoing-match/${world.tables.playerTonight.matchId}$`));
 });

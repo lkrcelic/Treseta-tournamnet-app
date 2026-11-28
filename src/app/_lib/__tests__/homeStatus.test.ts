@@ -112,31 +112,42 @@ test("an inactive team's league comes after the active ones' on the same day", (
   );
 });
 
-test("Sljedeća natjecanja: open tournaments the player isn't in (one being played with Otvorene prijave too) and each other league's next night, nearest first, three at most", () => {
+const night = (date: string, time: string | null = "19:30", place = true) => ({date, time, place});
+
+test("Sljedeća natjecanja: open tournaments the player isn't in (one being played with Otvorene prijave too) and every coming league night with its time and place, nearest first, three at most", () => {
   const list = nextCompetitions({
     today: TODAY,
     tournaments: [
       tournament({id: 1, date: "2026-12-12", me: null}),
-      tournament({id: 2, date: "2026-11-29", me: null}),
-      tournament({id: 3, date: "2026-12-01", me: {status: "REGISTERED"}}),
-      tournament({id: 4, date: "2026-12-03", me: null, signups_open_now: false}),
+      tournament({id: 2, date: "2026-12-01", me: null}),
+      tournament({id: 3, date: "2026-11-29", me: {status: "REGISTERED"}}),
+      tournament({id: 4, date: "2026-11-30", me: null, signups_open_now: false}),
       tournament({id: 5, date: "2026-11-20", me: null, phase: "upcoming"}),
       tournament({id: 6, date: TODAY, me: null, phase: "active"}),
       tournament({id: 8, date: TODAY, me: null, phase: "active", signups_open_now: false}),
-      tournament({id: 12, date: "2026-12-20", me: null}),
     ],
     otherLeagues: [
-      {league_id: 9, nights: ["2026-11-21", "2026-12-04", "2026-12-11"]},
-      {league_id: 10, nights: ["2026-11-21"]},
+      // two coming nights of league 9 are each a row (answer 33); the past one isn't
+      {league_id: 9, nights: [night("2026-11-21"), night("2026-11-29"), night("2026-11-30")]},
+      {league_id: 10, nights: [night("2026-11-21")]},
     ],
   });
-  // five candidates (6, 2, league 9's 4.12., 1, 12); league 9 counts once, with its next night only
+  // six candidates (6, league 9 on 29.11. and 30.11., 2, 1); three shown
   assert.deepEqual(list, [
     {kind: "tournament", id: 6, date: TODAY},
-    {kind: "tournament", id: 2, date: "2026-11-29"},
-    {kind: "league", league_id: 9, night: "2026-12-04"},
+    {kind: "league", league_id: 9, night: "2026-11-29"},
+    {kind: "league", league_id: 9, night: "2026-11-30"},
   ]);
-  assert.equal(nextCompetitions({today: TODAY, tournaments: [], otherLeagues: [{league_id: 9, nights: ["2026-12-04", "2026-12-11"]}, {league_id: 11, nights: ["2026-12-05"]}], max: 1}).length, 1);
+  assert.equal(nextCompetitions({today: TODAY, tournaments: [], otherLeagues: [{league_id: 9, nights: [night("2026-12-04"), night("2026-12-11")]}, {league_id: 11, nights: [night("2026-12-05")]}]}).length, 3);
+});
+
+test("a league night without its time or its place isn't in Sljedeća natjecanja (answer 33)", () => {
+  const list = nextCompetitions({
+    today: TODAY,
+    tournaments: [],
+    otherLeagues: [{league_id: 9, nights: [night("2026-11-29", null), night("2026-11-30", "19:30", false), night("2026-12-01")]}],
+  });
+  assert.deepEqual(list, [{kind: "league", league_id: 9, night: "2026-12-01"}]);
 });
 
 test("Pozovi društvo is on a league's night card before the day only: not tonight, not with Potvrda dolaska, not at Kraj večeri", () => {

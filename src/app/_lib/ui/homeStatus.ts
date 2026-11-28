@@ -95,14 +95,14 @@ export type NextCompetition =
   | {kind: "tournament"; id: number; date: string}
   | {kind: "league"; league_id: number; night: string};
 
-// "Sljedeća natjecanja" under the cards (answer 30, DECISIONS 109): tournaments whose sign-ups are open now and that
-// the player isn't in (one being played with Otvorene prijave too, DECISIONS #88), and the next night of each league the
-// player isn't in (one row per league: the list is three rows, and Natjecanja has every night), nearest first, up to
-// `max`
+// "Sljedeća natjecanja" under the cards (answers 30 and 33, DECISIONS 109): tournaments whose sign-ups are open now and
+// that the player isn't in (one being played with Otvorene prijave too, DECISIONS #88), and every coming night of the
+// leagues the player isn't in that has its time and its place set (a night without either isn't shown), each night a
+// row; nearest first, up to `max` (three on Početna, the rest under Sva)
 export function nextCompetitions(input: {
   today: string;
   tournaments: HomeTournament[];
-  otherLeagues: {league_id: number; nights: string[]}[];
+  otherLeagues: {league_id: number; nights: {date: string; time: string | null; place: boolean}[]}[];
   max?: number;
 }): NextCompetition[] {
   const {today, tournaments, otherLeagues, max = 3} = input;
@@ -111,8 +111,7 @@ export function nextCompetitions(input: {
     .map((t) => ({kind: "tournament", id: t.id, date: t.date}));
   const nights: NextCompetition[] = [];
   for (const l of otherLeagues) {
-    const night = l.nights.find((n) => n >= today);
-    if (night) nights.push({kind: "league", league_id: l.league_id, night});
+    for (const n of l.nights) if (n.date >= today && n.time && n.place) nights.push({kind: "league", league_id: l.league_id, night: n.date});
   }
   const date = (c: NextCompetition) => (c.kind === "tournament" ? c.date : c.night);
   return [...open, ...nights].sort((a, b) => date(a).localeCompare(date(b))).slice(0, max);
