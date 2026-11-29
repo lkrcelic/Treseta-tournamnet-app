@@ -7,13 +7,15 @@ import {SmokingMark} from "@/app/_ui/smoking/SmokingParts";
 import {koloLabel} from "@/app/_ui/home/TonightCards";
 import {buttonBase, ellipsis, InitialsAvatar, Spinner, TeamDot} from "@/app/_ui/sp";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import SmokingRoomsRoundedIcon from "@mui/icons-material/SmokingRoomsRounded";
 import {Box} from "@mui/material";
 
 // Započni igru: the player's table of the open round (table number, the smoking mark, both teams, and the score once
 // a match is running, when it reads Nastavi igru). A league's table says which of its place's Kola tonight it is
 // ("Kolo 1/3", LOCATIONS_PLAN.md, decision 20); the place itself isn't on it. On the phone it is the redesign's card
 // ("Belatronika — navigacija" PocS3bF, PocS3cU): the small STOL chip, each team with its initials, the white play
-// circle and a 30 px title; the computer keeps the card it had (dots, cream circle, 42 px).
+// circle and a 30 px title, the smoking mark inside the chip (01 A, Liga 13); the computer keeps the card it had (dots,
+// cream circle, 42 px).
 export function StartCard({table, starting, onStart, errorId}: {table: OpenTable; starting: boolean; onStart: () => void; errorId?: string}) {
   const live = table.score != null;
   const desk = useIsDesktop();
@@ -63,8 +65,14 @@ export function StartCard({table, starting, onStart, errorId}: {table: OpenTable
               }}
             >
               STOL {table.table ?? "–"}
+              {/* the phone's smoking mark sits in the chip (01 A, Liga 13); the computer's beside it */}
+              {table.smoking && !desk && (
+                <Box component="span" role="img" aria-label="Pušački stol" title="Pušački stol" sx={{display: "inline-flex", ml: "6px", "& svg": {fontSize: 14}}}>
+                  <SmokingRoomsRoundedIcon aria-hidden />
+                </Box>
+              )}
             </Box>
-            {table.smoking && <SmokingMark variant="onNavy" />}
+            {table.smoking && desk && <SmokingMark variant="onNavy" />}
             {(live || table.kolo) && (
               <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>
                 {[table.kolo ? koloLabel(table.kolo) : null, live ? `${table.score![0]} : ${table.score![1]}` : null].filter(Boolean).join(" · ")}

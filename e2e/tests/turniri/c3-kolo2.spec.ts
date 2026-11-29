@@ -109,6 +109,7 @@ test("Početna reads the player's table again every 30 s while their tournament 
   test.setTimeout(120_000);
   const teams = await freeTeams(db, 4, {size: 2});
   const id = await own.make({name: "Kup na Početnoj", rounds: 2}, teams);
+  const {tournament_name: name} = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
   await closeSignUps(own.admin, id);
   await publishNextKolo(own.admin, id);
   const kolo1 = await koloTables(db, id, 1, teams);
@@ -119,9 +120,14 @@ test("Početna reads the player's table again every 30 s while their tournament 
   const page = await as(me.phone);
   await page.clock.install();
   await page.goto("/");
-  // status 3: the tournament's box (between Kolos, the day's card and Odlazimo), no cards to swipe, and no Poredak i
-  // rezultati: the pills under the box have the standings and Kola (Bela's PocS3bF)
-  await expect(page.getByRole("link", {name: /^Turnir danas/})).toBeVisible();
+  // status 3: the tournament's box (between Kolos, the card Bela's user picked over 01 A's Sljedeći stol: Kolo 2 uskoro,
+  // with the team and the opponent still to be drawn; Bela's DECISIONS 117) and Odlazimo under it, no cards to swipe,
+  // and no Poredak i rezultati: the pills under the box have the standings and Kola (PocS3bF)
+  const between = page.getByRole("link", {name: `${name}: Kolo 2 uskoro`});
+  await expect(between).toContainText("STOL ?");
+  await expect(between).toContainText("Kolo 2/2");
+  await expect(between).toContainText(me.name);
+  await expect(between).toContainText("Protivnik nakon ždrijeba");
   await expect(page.getByRole("button", {name: "Odlazimo", exact: true})).toBeVisible();
   await expect(page.getByRole("link", {name: /^Poredak i rezultati/})).toHaveCount(0);
   await expect(page.getByRole("region", {name: "Tvoja natjecanja"})).toHaveCount(0);
@@ -174,6 +180,7 @@ test("Odlazimo on Početna between a tournament's Kolos asks first, makes the te
   test.setTimeout(120_000);
   const teams = await freeTeams(db, 4, {size: 2});
   const id = await own.make({name: "Odlazak s Početne", rounds: 3}, teams);
+  const {tournament_name: name} = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
   await closeSignUps(own.admin, id);
   await publishNextKolo(own.admin, id);
   const kolo1 = await koloTables(db, id, 1, teams);
@@ -182,7 +189,7 @@ test("Odlazimo on Početna between a tournament's Kolos asks first, makes the te
 
   const page = await as(me.phone);
   await page.goto("/");
-  await expect(page.getByRole("link", {name: /^Turnir danas/})).toBeVisible();
+  await expect(page.getByRole("link", {name: `${name}: Kolo 2 uskoro`})).toBeVisible();
   await page.getByRole("button", {name: "Odlazimo", exact: true}).click();
   const sheet = page.getByRole("dialog", {name: "Odlazite?"});
   await expect(sheet).toContainText("Ekipa ne ulazi u iduća kola turnira. Odigrana kola ostaju u poretku.");

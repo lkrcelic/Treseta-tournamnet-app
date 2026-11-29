@@ -3,7 +3,8 @@
 // then Sljedeća natjecanja), 3 while one of the player's competitions is played (its blue box on top). The old switch
 // Turniri · Liga, the tiles, the Burza card and the sponsors are gone.
 import {expect, test} from "../../helpers/fixtures";
-import {ONBOARDED} from "../../helpers/db";
+import {ONBOARDED, type Db} from "../../helpers/db";
+import type {World} from "../../helpers/world";
 import type {Locator, Page} from "@playwright/test";
 
 // what no status has any more
@@ -68,19 +69,34 @@ test("gostova Početna je stanje 1: Trešeta blok, Lige i turniri i sljedeća na
   await expect(page).toHaveURL(/\/blok$/);
 });
 
-test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola stanje 2: večerašnju karticu s Potvrdom dolaska bez Pozovi društvo, i sljedeća natjecanja", async ({as, db, world, healthy}) => {
-  // a player of a team in the seed's Tu smo league (tonight, Potvrda dolaska open, no Kolo yet) who plays nothing live
-  const live = world.tournaments.live.id;
-  const player = await db.player.findFirstOrThrow({
+// the calendar day and the minute of the day in Zagreb
+function zagrebNow(): {date: string; minute: number} {
+  const parts = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Zagreb", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  return {date: `${part("year")}-${part("month")}-${part("day")}`, minute: Number(part("hour")) * 60 + Number(part("minute"))};
+}
+
+// a player of the team, onboarded, whose teams play nothing else tonight (no other league's night, nothing in the live
+// tournament): their Početna is status 2 with this league's card; strict: in no other league at all
+async function playerOf(db: Db, world: World["catalog"], teamIds: number[], strict = true) {
+  const arrival = world.leagues.arrival;
+  const tonight = Object.values(world.leagues).filter((l) => l.id !== arrival.id && l.tonight === arrival.tonight).map((l) => l.id);
+  return db.player.findFirstOrThrow({
     where: {
       ...ONBOARDED,
-      teamPlayers: {some: {team: {leagueTeams: {some: {league_id: world.leagues.arrival.id, active: true}}}}},
+      teamPlayers: {some: {team_id: {in: teamIds}}},
       NOT: [
-        {teamPlayers: {some: {team: {leagueTeams: {some: {league_id: {notIn: [world.leagues.arrival.id]}}}}}}},
-        {teamPlayers: {some: {team: {tournamentTeams: {some: {tournament_id: live}}}}}},
+        {teamPlayers: {some: {team: {leagueTeams: {some: {league_id: strict ? {not: arrival.id} : {in: tonight}}}}}}},
+        {teamPlayers: {some: {team: {tournamentTeams: {some: {tournament_id: world.tournaments.live.id}}}}}},
       ],
     },
+    orderBy: {id: "asc"},
   });
+}
+
+test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola stanje 2: večerašnju karticu s Potvrdom dolaska bez Pozovi društvo, i sljedeća natjecanja", async ({as, db, world, healthy}) => {
+  // the seed's team of the Tu smo league (tonight at 20:00, no Kolo yet) that hasn't said it came
+  const player = await playerOf(db, world, [world.teams.arrivalNotHere.id]);
   const page = await as(player.username);
   await page.goto("/");
   const cards = page.getByRole("region", {name: "Tvoja natjecanja"});
@@ -88,8 +104,23 @@ test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola 
   const tonight = cards.getByRole("region", {name: "Večeras"});
   await expect(tonight).toBeVisible();
   await expect(tonight).toContainText(world.leagues.arrival.name);
-  // the league's card on the day (answers 24, 31): Potvrda dolaska takes Pozovi društvo's place
-  await expect(tonight.getByRole("region", {name: "Potvrda dolaska"})).toBeVisible();
+  // the league's card on the day (answers 24, 31): Potvrda dolaska takes Pozovi društvo's place, the box of the hour
+  // the test runs at (01 A): the button waits until 19:30 (Liga 4), Potvrđujemo dolazak until 20:00 (Liga 5), then
+  // Niste potvrdili dolazak with Tu smo · Želimo uskočiti (Liga 8); after midnight the night is still started
+  const at = zagrebNow();
+  const minute = at.date > world.leagues.arrival.tonight! ? 24 * 60 : at.minute;
+  test.skip([19 * 60 + 30, 20 * 60].some((m) => Math.abs(minute - m) <= 1), "a minute from 19:30 or 20:00 the box may change while the test reads it");
+  const box = tonight.getByRole("region", {name: "Potvrda dolaska"});
+  if (minute < 19 * 60 + 30) {
+    await expect(box.getByRole("heading")).toHaveText("Potvrda dolaska od 19:30");
+    await expect(box.getByRole("button", {name: "Potvrđujemo dolazak"})).toBeDisabled();
+  } else if (minute < 20 * 60) {
+    await expect(box.getByRole("heading")).toHaveText("Potvrdite dolazak do 20:00");
+    await expect(box.getByRole("button", {name: "Potvrđujemo dolazak"})).toBeEnabled();
+  } else {
+    await expect(box.getByRole("heading")).toHaveText("Niste potvrdili dolazak");
+    await expect(box.getByRole("button", {name: "Tu smo · Želimo uskočiti"})).toBeEnabled();
+  }
   await expect(tonight.getByRole("region", {name: "Pozovi društvo"})).toHaveCount(0);
   await expect(page.getByRole("region", {name: "Sljedeća natjecanja"})).toBeVisible();
   await expectNoOldParts(page);
@@ -98,6 +129,36 @@ test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola 
   // the date chip opens Raspored of that league (answer 29)
   await tonight.getByRole("link", {name: /^Raspored, /}).click();
   await expect(page).toHaveURL(new RegExp(`/raspored\\?league=${world.leagues.arrival.id}$`));
+});
+
+test("ekipa koja je potvrdila dolazak večeras prije prvog kola vidi Krećemo uskoro s Odlazimo ispod, koji pita prije", async ({as, db, world, healthy}) => {
+  // a team the seed marked here in the Tu smo league (no Kolo yet tonight): the table's card that waits (01 A, Turnir 9c)
+  const night = new Date(`${world.leagues.arrival.tonight}T00:00:00.000Z`);
+  const here = await db.leagueArrival.findMany({where: {league_id: world.leagues.arrival.id, night, left_at: null}, orderBy: {team_id: "asc"}});
+  // its players may play in the seed's other leagues too, on other nights (more cards to swipe): only not tonight
+  const player = await playerOf(db, world, here.map((a) => a.team_id), false);
+  const page = await as(player.username);
+  await page.goto("/");
+  const cards = page.getByRole("region", {name: "Tvoja natjecanja"});
+  const soon = cards.getByRole("region", {name: "Krećemo uskoro"});
+  await expect(soon).toBeVisible();
+  await expect(soon).toContainText("STOL ?");
+  await expect(soon).toContainText("Dolazak potvrđen");
+  await expect(soon.getByRole("heading", {name: "Krećemo uskoro"})).toBeVisible();
+  await expect(cards.getByRole("region", {name: "Večeras"})).toHaveCount(0);
+  await healthy(page);
+
+  // Odlazimo under it, in the same slide, asks first (the test leaves the seed's arrival as it is)
+  await cards.getByRole("button", {name: "Odlazimo", exact: true}).click();
+  // before 20:00 it only takes the confirmation back, after it the team leaves (after midnight the night is started)
+  const at = zagrebNow();
+  const minute = at.date > world.leagues.arrival.tonight! ? 24 * 60 : at.minute;
+  test.skip(Math.abs(minute - 20 * 60) <= 1, "a minute from 20:00 the sheet may change while the test reads it");
+  const sheet = page.getByRole("dialog", {name: "Odlazite?"});
+  await expect(sheet).toContainText(minute < 20 * 60 ? "Potvrda dolaska se poništava." : "Ekipa ne ulazi u iduća kola večeras.");
+  await sheet.getByRole("button", {name: "Odustani"}).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(soon).toBeVisible();
 });
 
 test("igrač čiji se stol igra ima stanje 3: stol na vrhu, pa Poredak i kola otvoreni na kolu koje se igra, s Vašim mjestom na poretku", async ({as, db, world, healthy}) => {

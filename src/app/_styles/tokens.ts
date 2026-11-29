@@ -42,6 +42,7 @@ export const tint = {
   // cream on the navy cards
   creamOnNavy: {
     10: "rgba(237,224,191,.1)",
+    12: "rgba(237,224,191,.12)",
     16: "rgba(237,224,191,.16)",
     24: "rgba(237,224,191,.24)",
     45: "rgba(237,224,191,.45)",
@@ -75,6 +76,7 @@ export const color = {
   paper2: "#FAF8F3", // inset rows, table headers, input fill
   lineFill: "#EFEBE1", // segmented tracks, rank circles, pressed keys
   cream: "#EDE0BF", // header cards
+  creamPressed: "#E2D3AE", // the blue card's white button while it is pressed (01 A, Liga 5b)
   cream2: "#F7F0DC", // "my row" highlight
   rule: "#B8B2A4", // dashed chart line
   hairline: "#D8D4CA", // grab handles, avatar bubbles

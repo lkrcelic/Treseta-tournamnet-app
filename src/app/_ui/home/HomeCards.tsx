@@ -1,58 +1,27 @@
 "use client";
 
-import {BurzaPost, MyLeague} from "@/app/_interfaces/burza";
-import {gatheringLabel, isSafeUrl, NightLocation, nightLabel, nightTimeLabel} from "@/app/_lib/nights";
+import {BurzaPost} from "@/app/_interfaces/burza";
+import {gatheringLabel, isSafeUrl, NightLocation} from "@/app/_lib/nights";
 import {adCount, namesAndMore, teamsAsking, teamsLooking} from "@/app/_lib/ui/burza";
-import {asksAdmin} from "@/app/_lib/leagueArrival";
-import {nightCardInvite} from "@/app/_lib/ui/homeStatus";
 import {initials} from "@/app/_lib/ui/text";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {mapLinkProps} from "@/app/_ui/gathering/Gathering";
-import {buttonBase, ellipsis, InitialsAvatar} from "@/app/_ui/sp";
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
+import {buttonBase, ellipsis} from "@/app/_ui/sp";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
-import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import GroupsRoundedIcon from "@mui/icons-material/GroupsRounded";
 import MapRoundedIcon from "@mui/icons-material/MapRounded";
 import PlaceRoundedIcon from "@mui/icons-material/PlaceRounded";
 import {Box, Skeleton} from "@mui/material";
 import React from "react";
-import {LeagueArrival} from "./LeagueArrival";
-import {InviteBox} from "./InviteBox";
 
-// The Burza igrača card (Claude Design "Burza igrača · spojeno"): on Turniri and the computer's guest Početna
-
-
-// Where the night gathers, on the navy card: a pin, "19:30 · Caffe bar Kartaš", the address, and Karta when the place
-// has a link (it opens Google Maps in a new tab or the Maps app)
-// gathering: Okupljanje, "HH:MM", said under the time and place with the address. stacked: the address on its own line
-// (Početna · Liga). label: over the row, "Vaša lokacija" on a two-place night. orPlace: a two-place night whose team
-// Podjela hasn't placed yet: "19:30 · Kartaš ili Lanterna" and "Još niste raspoređeni.", without a map.
-export function GatheringRow({
-  time,
-  gathering,
-  place,
-  stacked = false,
-  label,
-  orPlace = null,
-}: {
-  time: string | null | undefined;
-  gathering?: string | null;
-  place: NightLocation;
-  stacked?: boolean;
-  label?: string;
-  orPlace?: NightLocation | null;
-}) {
-  const okupljanje = gathering ? `Okupljanje od ${gathering}` : null;
-  const lines = orPlace
-    ? [okupljanje, "Još niste raspoređeni."]
-    : stacked
-      ? [okupljanje, place.address]
-      : [[okupljanje, place.address].filter(Boolean).join(" · ")];
-  const title = orPlace ? `${gatheringLabel(time, place)} ili ${orPlace.name}` : gatheringLabel(time, place);
-  const map = !orPlace && place.url && isSafeUrl(place.url) ? place.url : null;
+// Where a tournament gathers, on its navy cards outside Početna (Turniri, the tournament's page; Početna's blue card has
+// its own row, BlueCard.tsx): a pin, "19:30 · Caffe bar Kartaš", the address, and Karta when the place has a link (it
+// opens Google Maps in a new tab or the Maps app). label: over the row ("Lokacija").
+export function GatheringRow({time, place, label}: {time: string | null | undefined; place: NightLocation; label?: string}) {
+  const lines = [place.address];
+  const title = gatheringLabel(time, place);
+  const map = place.url && isSafeUrl(place.url) ? place.url : null;
   const row = (
     <Box sx={{display: "flex", alignItems: "center", gap: "10px", p: "10px 10px 10px 12px", borderRadius: "14px", background: tint.creamOnNavy[16]}}>
       <PlaceRoundedIcon aria-hidden sx={{flex: "none", fontSize: 22, color: color.cream}} />
@@ -86,116 +55,6 @@ export function GatheringRow({
         {label}
       </Box>
       {row}
-    </Box>
-  );
-}
-
-// Sljedeća večer ("Belatronika — navigacija" PocS2, answers 29 and 31): the league, the team, where and when it gathers,
-// and the night (its chip opens Raspored); Pozovi društvo until Tu smo opens (Nađi zamjenu is on Raspored and Burza
-// since the redesign). Tonight it holds
-// Potvrda dolaska (Tu smo) when the night has a start time; onArrivalChanged: a button there changed it (the schedule is asked again).
-// On a two-place night (Claude Design 01 A) the row is the team's own place under "Vaša lokacija", or both places and
-// "Još niste raspoređeni." before Podjela; tonight a team without a place sees Javi se adminu instead of the row.
-// end: Kraj večeri (card 16), the place's last Kolo is played: its box in place of the place, Tu smo and Nađi zamjenu.
-export function NextNightCard({
-  league,
-  night,
-  today,
-  onArrivalChanged,
-  end = null,
-}: {
-  league: MyLeague;
-  night: string;
-  today: string;
-  onArrivalChanged?: () => void;
-  end?: {kola: number; next: string | null} | null;
-}) {
-  const tonight = night === today;
-  const arrival = end ? null : league.arrival?.night === night ? league.arrival : null;
-  const invite = nightCardInvite({tonight, arrival: arrival != null, end: end != null});
-  const time = league.times[night];
-  const gathering = league.gatherings?.[night];
-  const first = league.places?.[night];
-  const second = league.secondPlaces?.[night];
-  const slot = league.slots?.[night];
-  const twoPlaces = first != null && second != null;
-  // the team's place (on a two-place night only once Podjela put it there)
-  const place = twoPlaces ? (slot ? (slot === 1 ? first : second) : null) : first;
-  const unplaced = twoPlaces && !slot && !(arrival && asksAdmin(arrival.two_places, arrival.slot));
-  const row = end ? null : place ? (
-    <GatheringRow time={time} gathering={gathering} place={place} stacked label={twoPlaces ? "Vaša lokacija" : "Lokacija"} />
-  ) : unplaced ? (
-    <GatheringRow time={time} gathering={gathering} place={first!} orPlace={second} stacked label="Lokacija" />
-  ) : null;
-  // "sri 14. 10. · 19:00", or only the date when the night has no start time; with a place, the time is in its row
-  const when = row ? nightLabel(night) : nightTimeLabel(night, time);
-  return (
-    <Box
-      component="section"
-      aria-label={tonight ? "Večeras" : "Sljedeća večer"}
-      sx={{flex: "none", borderRadius: "24px", background: color.navy, color: color.white, p: "18px", display: "flex", flexDirection: "column", gap: "14px", boxShadow: shadow.hero}}
-    >
-      <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px"}}>
-        <Box component="h2" sx={{m: 0, fontSize: 12.5, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.cream, whiteSpace: "nowrap"}}>
-          {tonight ? "Večeras" : "Sljedeća večer"}
-        </Box>
-        <Box
-          component={TransitionLink}
-          href={`/raspored?league=${league.league_id}`}
-          aria-label={`Raspored, ${when}`}
-          sx={{...buttonBase, height: 32, display: "flex", alignItems: "center", gap: "6px", px: "10px", borderRadius: "10px", background: color.cream, color: color.navy, fontSize: 13, fontWeight: 800, textDecoration: "none", whiteSpace: "nowrap", "& svg": {fontSize: 18}}}
-        >
-          <EventRoundedIcon aria-hidden />
-          {when}
-        </Box>
-      </Box>
-      {/* the competition, then the player's team (PocS2: "Liga", its name, the team) */}
-      <Box sx={{display: "flex", flexDirection: "column", gap: "4px"}}>
-        <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream}}>
-          Liga
-        </Box>
-        <Box sx={{fontFamily: font.display, fontSize: 30, fontWeight: 800, lineHeight: 1.02, overflowWrap: "anywhere"}}>{league.league_name}</Box>
-      </Box>
-      <Box sx={{display: "flex", alignItems: "center", gap: "10px", fontSize: 16, minWidth: 0}}>
-        <InitialsAvatar name={league.team_name} size={32} sx={{fontSize: 11}} />
-        <Box component="strong" sx={{fontWeight: 700, ...ellipsis}}>
-          {league.team_name}
-        </Box>
-      </Box>
-      {row}
-      {arrival && <LeagueArrival leagueId={league.league_id} teamId={league.team_id} initial={arrival} onChanged={onArrivalChanged} />}
-      {end && <EndOfNight leagueId={league.league_id} night={night} kola={end.kola} next={end.next} />}
-      {invite && <InviteBox path={`/league/${league.league_id}/standings`} what="ligu" title={league.league_name} text={`Liga ${league.league_name}: sljedeća večer ${nightLabel(night)}.`} />}
-    </Box>
-  );
-}
-
-// Kraj večeri (card 16): every Kolo of the team's place is played; the next night, and the night's Dnevni poredak
-function EndOfNight({leagueId, night, kola, next}: {leagueId: number; night: string; kola: number; next: string | null}) {
-  return (
-    <Box component="section" aria-label="Kraj večeri" sx={{display: "flex", flexDirection: "column", gap: "10px", p: "14px", borderRadius: "18px", background: tint.creamOnNavy[16]}}>
-      <Box component="h3" sx={{m: 0, display: "flex", alignItems: "center", gap: "6px", fontSize: 12.5, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.cream, "& svg": {fontSize: 18}}}>
-        <CheckCircleRoundedIcon aria-hidden />
-        Kraj večeri
-      </Box>
-      <Box sx={{fontSize: 14, lineHeight: 1.45, color: color.cream}}>
-        {kola === 1 ? "Odigrano je jedino kolo večeras." : kola < 5 ? `Odigrana su sva ${kola} kola večeras.` : `Odigrano je svih ${kola} kola večeras.`} Hvala na igri!
-        {next && (
-          <>
-            <br />
-            {/* the date ends in its own full stop ("čet 26. 11.") */}
-            Sljedeća večer je {nightLabel(next)}
-          </>
-        )}
-      </Box>
-      <Box
-        component={TransitionLink}
-        href={`/league/${leagueId}/daily-standings?date=${night}`}
-        sx={{...buttonBase, height: 50, borderRadius: "16px", background: color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 16, fontWeight: 700, textDecoration: "none", "& svg": {fontSize: 22}}}
-      >
-        <EmojiEventsRoundedIcon aria-hidden />
-        Dnevni poredak
-      </Box>
     </Box>
   );
 }

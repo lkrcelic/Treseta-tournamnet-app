@@ -1,37 +1,27 @@
 "use client";
 
 import {getLeagueNightsAPI} from "@/app/_fetchers/league/nights";
-import {leagueArrivalAPI} from "@/app/_fetchers/league/arrival";
-import {arrivalAPI} from "@/app/_fetchers/tournament";
 import useLeagues from "@/app/_hooks/useLeagues";
 import useMySchedule from "@/app/_hooks/useMySchedule";
-import useOpenTable, {type OpenTable} from "@/app/_hooks/useOpenTable";
-import useStartGame from "@/app/_hooks/useStartGame";
+import useOpenTable from "@/app/_hooks/useOpenTable";
 import useEvery from "@/app/_hooks/useEvery";
-import {useTournaments} from "@/app/_hooks/useTournaments";
+import {useTournamentResults, useTournaments} from "@/app/_hooks/useTournaments";
 import type {MyLeague} from "@/app/_interfaces/burza";
 import type {LeagueNightRow} from "@/app/_interfaces/league";
 import type {TournamentCard} from "@/app/_interfaces/tournament";
 import {leagueDateString, leagueNightString} from "@/app/_lib/dates";
-import {homeCard} from "@/app/_lib/homeCard";
-import {leagueArrivalPhase} from "@/app/_lib/leagueArrival";
-import {dateTile, nightLabel, placeOfTeam} from "@/app/_lib/nights";
+import {dateTile, nightLabel} from "@/app/_lib/nights";
 import {homeState, nextCompetitions, nightForList, readsEvery30s, type HomeItem, type NextCompetition} from "@/app/_lib/ui/homeStatus";
-import {tableKolo} from "@/app/_lib/ui/livePanel";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import useAuthStore from "@/app/_store/authStore";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {NextNightCard, NextNightPlaceholder} from "@/app/_ui/home/HomeCards";
-import {useNow} from "@/app/_ui/home/LeagueArrival";
+import {LeagueBlueCard, TournamentBlueCard} from "@/app/_ui/home/BlueCard";
+import {NextNightPlaceholder} from "@/app/_ui/home/HomeCards";
 import {LeagueLivePanel, TournamentLivePanel} from "@/app/_ui/home/LivePanels";
-import {StartCard} from "@/app/_ui/home/StartCard";
-import {ByeCard, NextTableCard} from "@/app/_ui/home/TonightCards";
 import InstallSheet from "@/app/_ui/install/InstallSheet";
 import {PlayerHeader} from "@/app/_ui/shell/PlayerHeader";
 import {PlayerTabBar} from "@/app/_ui/shell/PlayerTabBar";
 import {buttonBase, Card, ellipsis, ErrorNote, Screen, SectionLabel} from "@/app/_ui/sp";
-import {type ArrivalAction, LEAVE_AT_TABLE, LEAVE_BETWEEN, LEAVE_BETWEEN_TOURNAMENT, LeaveRow} from "@/app/_ui/tournaments/DayParts";
-import {NextTournamentCard, TodayCard} from "@/app/_ui/tournaments/PlayerParts";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import {Box} from "@mui/material";
@@ -41,7 +31,9 @@ import React, {useEffect, useMemo, useRef, useState} from "react";
 // player and for a guest (who always has status 1). homeState (_lib/ui/homeStatus.ts) picks the status:
 // 1 · signed up for nothing: Bela blok, Lige i turniri and Sljedeća natjecanja
 // 2 · signed up: a blue card per competition, swiped sideways, nearest first, then Sljedeća natjecanja
-// 3 · a competition of the player's is being played: its blue box (the table, Pauza, Sljedeći stol, Tu smo…)
+// 3 · a competition of the player's is being played: its blue box (Započni igru, Sljedeći stol, Ovo kolo pauzirate…)
+// and its standings and Kola under it
+// The blue card is one component for a league and a tournament (BlueCard.tsx, Claude Design 01 A, DECISIONS 117).
 // Under it the player's bottom bar. The computer keeps DesktopHome and a guest's GuestHome. An admin sees this after
 // "Prikaz igrača", with Admin in the header (PlayerHeader). No sponsors on the phone any more (answer 3).
 export default function PhoneHome() {
@@ -62,14 +54,19 @@ export default function PhoneHome() {
     tournaments: tournaments ?? [],
     openTable: leagueTable.table ? "league" : tournamentTable.table ? "tournament" : null,
   });
+  // the tournament being played: its Poredak i rezultati, read once for the blue box on top (the table just played,
+  // Sljedeći stol) and the standings and Kola under it
+  const liveTournament = state.status === 3 && state.live?.kind === "tournament" ? state.live.tournament : null;
+  const results = useTournamentResults(liveTournament?.id ?? null);
   // while one of the player's competitions is today (or played), everything Početna reads comes in again every 30 s:
-  // the tournaments, the leagues' evenings and the player's tables (#85), so a published Kolo turns it to status 3 and
-  // brings its table up; on other days nothing is read again
+  // the tournaments, the leagues' evenings, the player's tables (#85) and the tournament's results, so a published
+  // Kolo turns it to status 3 and brings its table up; on other days nothing is read again
   useEvery(signedIn && readsEvery30s(state, today, night) ? 30_000 : undefined, () => {
     refreshTournaments();
     reloadSchedule();
     leagueTable.reload();
     tournamentTable.reload();
+    if (liveTournament) results.refresh();
   });
   // the guest has nothing to wait for; a player waits for both lists before choosing a status, so it doesn't jump
   const loading = signedIn && ((!schedule && !scheduleError) || (!tournaments && !tournamentsError) || leagueTable.loading || tournamentTable.loading);
@@ -82,19 +79,21 @@ export default function PhoneHome() {
           <NextNightPlaceholder />
         </Box>
       ) : state.status === 3 && state.live ? (
+        // the blue box on top (homeState chose what is played; the card's state is the blue card's own pick), and the
+        // standings and Kola under it (package 2b)
         state.live.kind === "league" ? (
           <>
-            <LeagueLive league={state.live.league} night={state.live.night} openTable={leagueTable.table} onChanged={reloadSchedule} />
+            <LeagueBlueCard league={state.live.league} night={state.live.night} today={state.live.night} openTable={leagueTable.table} onChanged={reloadSchedule} />
             <LeagueLivePanel league={state.live.league} night={state.live.night} openTable={leagueTable.table} />
           </>
         ) : (
           <>
-            <TournamentLive t={state.live.tournament} openTable={tournamentTable.table} onChanged={reloadTournaments} />
-            <TournamentLivePanel id={state.live.tournament.id} openTable={tournamentTable.table} />
+            <TournamentBlueCard t={state.live.tournament} today={today} openTable={tournamentTable.table} results={results.results?.id === state.live.tournament.id ? results.results : null} live onChanged={reloadTournaments} />
+            <TournamentLivePanel results={results} openTable={tournamentTable.table} />
           </>
         )
       ) : state.status === 2 ? (
-        <Cards items={state.cards} today={night} onLeagueChanged={reloadSchedule} onTournamentChanged={reloadTournaments} />
+        <Cards items={state.cards} today={today} night={night} onLeagueChanged={reloadSchedule} onTournamentChanged={reloadTournaments} />
       ) : (
         <Welcome />
       )}
@@ -161,8 +160,9 @@ function Welcome() {
 // ---------- status 2 ----------
 
 // The player's competitions as blue cards, swiped sideways with the next one's edge showing and dots under them
-// (PocS2); one card fills the width without dots (PocS2b)
-function Cards({items, today, onLeagueChanged, onTournamentChanged}: {items: HomeItem<MyLeague, TournamentCard>[]; today: string; onLeagueChanged: () => void; onTournamentChanged: () => void}) {
+// (PocS2); one card fills the width without dots (PocS2b). A card of the table's shape (Krećemo uskoro) has Odlazimo
+// under it, in the same slide. today: the calendar day (tournaments); night: the league night (until 08:00)
+function Cards({items, today, night, onLeagueChanged, onTournamentChanged}: {items: HomeItem<MyLeague, TournamentCard>[]; today: string; night: string; onLeagueChanged: () => void; onTournamentChanged: () => void}) {
   const scroller = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(0);
   const many = items.length > 1;
@@ -187,15 +187,15 @@ function Cards({items, today, onLeagueChanged, onTournamentChanged}: {items: Hom
           pb: "6px",
           scrollbarWidth: "none",
           "&::-webkit-scrollbar": {display: "none"},
-          "& > *": {flex: "none", width: many ? "calc(100% - 24px)" : "100%", scrollSnapAlign: "start", display: "flex", flexDirection: "column"},
+          "& > *": {flex: "none", width: many ? "calc(100% - 24px)" : "100%", scrollSnapAlign: "start", display: "flex", flexDirection: "column", gap: "10px"},
         }}
       >
         {items.map((item) => (
           <Box key={item.kind === "league" ? `l${item.league.league_id}` : `t${item.tournament.id}`}>
             {item.kind === "league" ? (
-              <NextNightCard league={item.league} night={item.night} today={today} onArrivalChanged={onLeagueChanged} end={endOf(item.league, item.night)} />
+              <LeagueBlueCard league={item.league} night={item.night} today={night} openTable={null} onChanged={onLeagueChanged} />
             ) : (
-              <TournamentCardWithArrival t={item.tournament} onChanged={onTournamentChanged} />
+              <TournamentBlueCard t={item.tournament} today={today} openTable={null} onChanged={onTournamentChanged} />
             )}
           </Box>
         ))}
@@ -210,137 +210,6 @@ function Cards({items, today, onLeagueChanged, onTournamentChanged}: {items: Hom
     </Box>
   );
 }
-
-// Kraj večeri on tonight's card once the team's table of the place's last Kolo is closed (the night is over for it)
-function endOf(league: MyLeague, night: string): {kola: number; next: string | null} | null {
-  const t = league.tonight;
-  if (!t || t.night !== night || !t.lastTable) return null;
-  const [k, n] = t.lastTable.kolo;
-  if (!(t.lastKoloOut && k === n)) return null;
-  return {kola: t.kola, next: league.nights.find((x) => x > night) ?? null};
-}
-
-// A tournament's card with Potvrda dolaska on its day (Tu smo, Ipak otkazujemo on the card, C2, C3)
-function TournamentCardWithArrival({t, onChanged}: {t: TournamentCard; onChanged: () => void}) {
-  const [busy, setBusy] = useState<ArrivalAction | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const onAction = async (action: ArrivalAction) => {
-    if (busy) return;
-    setBusy(action);
-    setError(null);
-    try {
-      await arrivalAPI(t.id, action);
-      onChanged();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Nije spremljeno.");
-    }
-    setBusy(null);
-  };
-  return (
-    <>
-      <NextTournamentCard t={t} arrival={{busy, onAction}} invite />
-      {error && <ErrorNote>{error}</ErrorNote>}
-    </>
-  );
-}
-
-// ---------- status 3 ----------
-
-// A league night being played: the card on top as Početna · Liga had it (LOCATIONS_PLAN.md, decisions 20–21): the
-// table (Započni or Nastavi igru), Pauza, Sljedeći stol, or the night's card, with Odlazimo under it for a team that is
-// here. LeagueLivePanel puts the night's standings and Kola under it (package 2b).
-// league, night: what homeState chose as being played (the unit-tested rule), never picked again here; openTable:
-// Početna's own read of the player's table, the one its 30 s tick reads again (#85), never a second copy
-function LeagueLive({league, night, openTable, onChanged}: {league: MyLeague; night: string; openTable: OpenTable | null; onChanged: () => void}) {
-  const {start, starting, error} = useStartGame({scope: "league"});
-  const now = useNow();
-  const today = night;
-  const evening = league.tonight?.night === night ? league.tonight : null;
-  const arrival = league.arrival?.night === night ? league.arrival : null;
-  const here = arrival && arrival.arrival?.here && leagueArrivalPhase(arrival, now) !== "over" ? league : null;
-  const card = homeCard({
-    openTable: openTable != null,
-    tonight: evening
-      ? {
-          started: arrival ? leagueArrivalPhase(arrival, now) === "started" : evening.kola > 0,
-          here: arrival ? arrival.arrival?.here === true : true,
-          lastTable: evening.lastTable && {kolo: evening.lastTable.kolo, bye: evening.lastTable.bye},
-          lastKoloOut: evening.lastKoloOut,
-        }
-      : null,
-    nextNight: league != null,
-  });
-  const placeName = league && night && league.secondPlaces[night] ? placeOfTeam(league, night)?.name ?? null : null;
-  const leave = here && (
-    <LeaveRow
-      {...(openTable ? LEAVE_AT_TABLE : LEAVE_BETWEEN)}
-      onLeave={async () => {
-        await leagueArrivalAPI(here.league_id, here.team_id, "leave");
-        onChanged();
-      }}
-    />
-  );
-  return (
-    <>
-      {openTable ? (
-        <>
-          <StartCard table={openTable} starting={starting} onStart={start} errorId={error ? "start-error" : undefined} />
-          {leave}
-        </>
-      ) : league && evening?.lastTable && card === "bye" ? (
-        <>
-          <ByeCard kolo={evening.lastTable.kolo} place={placeName} />
-          {leave}
-        </>
-      ) : league && evening?.lastTable && card === "next" ? (
-        <>
-          <NextTableCard league={league} last={evening.lastTable} />
-          {leave}
-        </>
-      ) : league && night ? (
-        <NextNightCard league={league} night={night} today={today} onArrivalChanged={onChanged} />
-      ) : (
-        <Box sx={{flex: "none", borderRadius: "24px", viewTransitionName: "table"}}>
-          <NextNightPlaceholder />
-        </Box>
-      )}
-      {error && (
-        <Box id="start-error">
-          <ErrorNote>{error}</ErrorNote>
-        </Box>
-      )}
-    </>
-  );
-}
-
-// A tournament being played: the player's table (Započni or Nastavi igru, its Kolo of the tournament's Kola) or the day's
-// card between tables, with Odlazimo under it for a team that plays (PocS3bF). No Poredak i rezultati here: the
-// standings and Kola are TournamentLivePanel's, under it (package 2b), as on the canvas.
-function TournamentLive({t, openTable, onChanged}: {t: TournamentCard; openTable: OpenTable | null; onChanged: () => void}) {
-  const game = useStartGame({scope: "tournament"});
-  const atTable = openTable != null && openTable.tournamentId === t.id;
-  const plays = t.me?.status === "REGISTERED" && t.me.active && !t.me.excluded;
-  return (
-    <>
-      {atTable ? (
-        <StartCard table={{...openTable, kolo: tableKolo(openTable, t.rounds)}} starting={game.starting} onStart={game.start} />
-      ) : (
-        <TodayCard t={t} />
-      )}
-      {plays && (
-        <LeaveRow
-          {...(atTable ? LEAVE_AT_TABLE : LEAVE_BETWEEN_TOURNAMENT)}
-          onLeave={async () => {
-            await arrivalAPI(t.id, "leave");
-            onChanged();
-          }}
-        />
-      )}
-      {game.error && <ErrorNote>{game.error}</ErrorNote>}
-    </>
-  );
-}
-
 
 // ---------- Sljedeća natjecanja ----------
 

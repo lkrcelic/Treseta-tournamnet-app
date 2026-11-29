@@ -1,11 +1,10 @@
 "use client";
 
+import useConferences from "@/app/_hooks/useConferences";
 import type {OpenTable} from "@/app/_hooks/useOpenTable";
 import useStartGame from "@/app/_hooks/useStartGame";
 import {useDailyData, useLeagueStandings} from "@/app/_hooks/useStandings";
-import {useTournamentResults} from "@/app/_hooks/useTournaments";
-import useEvery from "@/app/_hooks/useEvery";
-import useConferences from "@/app/_hooks/useConferences";
+import type {useTournamentResults} from "@/app/_hooks/useTournaments";
 import type {MyLeague} from "@/app/_interfaces/burza";
 import {standingsTeamHref, toStandingsRows, type StandingsRow} from "@/app/_lib/ui/standings";
 import {toTableRows, type TableRow} from "@/app/_lib/ui/tables";
@@ -25,7 +24,8 @@ import React, {useRef, useState} from "react";
 // scrolls (the canvas's floating card). The pills switch on a tap or a swipe across the panel: the canvas's
 // animations were previews (answer 5). As on the canvas: small pills, no Kolo heading over the tables (the pill names
 // it), the player's own table says Vaš stol, and the standings are one line a team (Standings below).
-// The data comes in again as on Dnevni poredak and Poredak i rezultati (every 30 s while played).
+// The data comes in again as on Dnevni poredak and Poredak i rezultati (every 30 s while played); a tournament's is
+// Početna's own read, which its blue box reads too.
 
 // openTable: Početna's read of the player's table (the one its tick reads again, #85), for Započni / Nastavi igru on it
 export function LeagueLivePanel({league, night, openTable}: {league: MyLeague; night: string; openTable: OpenTable | null}) {
@@ -73,10 +73,11 @@ export function LeagueLivePanel({league, night, openTable}: {league: MyLeague; n
   );
 }
 
-export function TournamentLivePanel({id, openTable}: {id: number; openTable: OpenTable | null}) {
-  const {results: r, error, reload, refresh} = useTournamentResults(id);
+// results: the tournament's Poredak i rezultati as Početna reads it (once for the blue box and this panel, again on
+// Početna's 30 s tick while it is played)
+export function TournamentLivePanel({results, openTable}: {results: ReturnType<typeof useTournamentResults>; openTable: OpenTable | null}) {
+  const {results: r, error, reload} = results;
   const game = useStartGame({scope: "tournament"});
-  useEvery(r?.phase === "active" ? 30_000 : undefined, refresh);
   const kolos = (r?.kolos ?? []).filter((k) => k.published);
   const [picked, setPicked] = useState<number | null>(null);
   const tab = picked ?? openPill(kolos.map((k) => k.number), (n) => n === r?.live_kolo, 0);
@@ -88,7 +89,7 @@ export function TournamentLivePanel({id, openTable}: {id: number; openTable: Ope
   const rows: TableRow[] = kolo ? mineFirst(toTableRows(kolo.tables).map((t) => ({...t, mine: myTeam != null && (t.teamAId === myTeam || t.teamBId === myTeam)}))) : [];
   const target = (t: TableRow): TableTarget => {
     const cue = tableCue(openTable, t);
-    return cue ? {cue, onClick: game.start, badge: "Vaš stol"} : {href: `/turniri/${id}/stol/${t.id}`};
+    return cue ? {cue, onClick: game.start, badge: "Vaš stol"} : {href: `/turniri/${r?.id}/stol/${t.id}`};
   };
 
   return (

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {homeState, nextCompetitions, nightCardInvite, nightForList, readsEvery30s, type HomeLeague, type HomeTournament} from "@/app/_lib/ui/homeStatus";
+import {homeState, nextCompetitions, nightForList, readsEvery30s, type HomeLeague, type HomeTournament} from "@/app/_lib/ui/homeStatus";
 
 // Početna's three statuses on the phone (REDESIGN_PLAN.md package 2): nothing signed up, signed up, being played; and
 // the "Sljedeća natjecanja" list under the cards
@@ -148,13 +148,6 @@ test("a league night without its time or its place isn't in Sljedeća natjecanja
     otherLeagues: [{league_id: 9, nights: [night("2026-11-29", null), night("2026-11-30", "19:30", false), night("2026-12-01")]}],
   });
   assert.deepEqual(list, [{kind: "league", league_id: 9, night: "2026-12-01"}]);
-});
-
-test("Pozovi društvo is on a league's night card before the day only: not tonight, not with Potvrda dolaska, not at Kraj večeri", () => {
-  assert.equal(nightCardInvite({tonight: false, arrival: false, end: false}), true);
-  assert.equal(nightCardInvite({tonight: true, arrival: false, end: false}), false);
-  assert.equal(nightCardInvite({tonight: true, arrival: true, end: false}), false);
-  assert.equal(nightCardInvite({tonight: true, arrival: false, end: true}), false);
 });
 
 test("a league night played at the league's usual time and place counts as having both (its row's time and place, not its own overrides)", () => {
