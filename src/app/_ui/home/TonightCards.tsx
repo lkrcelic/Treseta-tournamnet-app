@@ -4,7 +4,6 @@ import useConferences from "@/app/_hooks/useConferences";
 import {MyLeague, MyLeagueTonight} from "@/app/_interfaces/burza";
 import {color, font, shadow, teamOnNavy, tint} from "@/app/_styles/tokens";
 import {ellipsis, TeamDot} from "@/app/_ui/sp";
-import {TransitionLink} from "@/app/_lib/viewTransitions";
 import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import HourglassTopRoundedIcon from "@mui/icons-material/HourglassTopRounded";
 import {Box} from "@mui/material";
@@ -17,16 +16,15 @@ import React from "react";
 // "Kolo 1/3": which of the place's published Kola tonight it is
 export const koloLabel = ([k, n]: [number, number]) => `Kolo ${k}/${n}`;
 
-export const chipSx = {height: 28, display: "flex", alignItems: "center", px: "10px", borderRadius: "9px", background: color.cream, color: color.navy, fontSize: 13, fontWeight: 800, letterSpacing: ".08em", whiteSpace: "nowrap"} as const;
+const chipSx = {height: 28, display: "flex", alignItems: "center", px: "10px", borderRadius: "9px", background: color.cream, color: color.navy, fontSize: 13, fontWeight: 800, letterSpacing: ".08em", whiteSpace: "nowrap"} as const;
 
 // The navy card of Započni igru's shape with an hourglass in place of the play button: the next table appears here
-// href: the card opens that page (the tournament's day card)
-export function WaitingCard({label, top, line, href}: {label: string; top: React.ReactNode; line: string; href?: string}) {
+function WaitingCard({label, top, line}: {label: string; top: React.ReactNode; line: string}) {
   return (
     <Box
-      {...(href ? {component: TransitionLink, href} : {component: "section"})}
+      component="section"
       aria-label={label}
-      sx={{flex: "none", textDecoration: "none", minHeight: 200, boxSizing: "border-box", borderRadius: "24px", background: color.navy, color: color.white, p: "20px 20px 22px 22px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px", boxShadow: shadow.hero}}
+      sx={{flex: "none", minHeight: 200, boxSizing: "border-box", borderRadius: "24px", background: color.navy, color: color.white, p: "20px 20px 22px 22px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px", boxShadow: shadow.hero}}
     >
       <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px"}}>
         <Box sx={{display: "flex", flexDirection: "column", gap: "8px", minWidth: 0}}>{top}</Box>

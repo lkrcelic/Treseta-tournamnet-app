@@ -1,6 +1,6 @@
 "use client";
 
-import {chipSx, QuietCard, WaitingCard} from "@/app/_ui/home/TonightCards";
+import {QuietCard} from "@/app/_ui/home/TonightCards";
 import {MyMatch, MyResult, TournamentCard, TournamentDetail, TournamentEntryView, TournamentPrizeView, TournamentWinner} from "@/app/_interfaces/tournament";
 import useAuthStore from "@/app/_store/authStore";
 import useGuestSheet from "@/app/_store/guestSheetStore";
@@ -649,45 +649,68 @@ export function NextTournamentCard({t, arrival, invite = false}: {t: TournamentC
   );
 }
 
-// On the day, between the player's tables (S4 without a table to play): the tournament, the team and what comes next
+// On the day, between the player's tables: the shape of Započni igru (StartCard) waiting for its table, as the canvas
+// "Turnir · čekanje stola" B draws it. STOL ? and the next Kolo, the team and an opponent still to be drawn, the white
+// hourglass circle and "Kolo 2 uskoro"; a line under it only when the team isn't simply waiting for the next Kolo.
 export function TodayCard({t}: {t: TournamentCard}) {
-  // Sljedeći stol of the league (WaitingCard): STOL ? and the Kolo on top, the tournament and the team, then the line
+  const next = Math.min(t.me?.plays_from ?? (t.live_kolo ? t.live_kolo + 1 : t.completed_kolos + 1), t.rounds);
+  const line = todayLine(t);
   return (
-    <WaitingCard
-      label={`Turnir danas: ${t.name}`}
+    <Box
+      component={TransitionLink}
       href={tournamentHref(t.id)}
-      line={todayLine(t)}
-      top={
-        <>
+      aria-label={`${t.name}: Kolo ${next} uskoro`}
+      sx={{flex: "none", minHeight: 200, boxSizing: "border-box", borderRadius: "24px", background: color.navy, color: color.white, p: "20px 20px 22px 22px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "18px", boxShadow: shadow.hero, textDecoration: "none"}}
+    >
+      <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px"}}>
+        <Box sx={{display: "flex", flexDirection: "column", gap: "18px", minWidth: 0}}>
           <Box sx={{display: "flex", alignItems: "center", gap: "8px"}}>
-            <Box component="span" sx={chipSx}>
+            <Box component="span" sx={{height: 24, px: "11px", borderRadius: "12px", background: color.cream, color: color.navy, fontSize: 11, fontWeight: 800, letterSpacing: ".08em", display: "flex", alignItems: "center", whiteSpace: "nowrap"}}>
               STOL ?
             </Box>
-            {t.live_kolo && (
-              <Box component="span" sx={{display: "flex", alignItems: "center", gap: "6px", fontSize: 13, fontWeight: 700, color: color.cream, whiteSpace: "nowrap"}}>
-                <LiveDot size={7} />
-                Kolo {t.live_kolo}
-              </Box>
-            )}
+            <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>
+              Kolo {next}/{t.rounds}
+            </Box>
           </Box>
-          <Box sx={{display: "flex", flexDirection: "column", gap: "2px", minWidth: 0, lineHeight: 1.2}}>
-            <Box component="span" sx={{...ellipsis, fontSize: 17, fontWeight: 600}}>
-              {t.me ? t.me.team_name : t.name}
+          <Box sx={{display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, fontSize: 17, fontWeight: 600, lineHeight: 1.2}}>
+            <Box component="span" sx={{display: "flex", alignItems: "center", gap: "14px", minWidth: 0}}>
+              <InitialsAvatar name={t.me?.team_name ?? t.name} size={26} sx={{fontSize: 10, fontWeight: 800, boxShadow: `0 0 0 2px ${tint.white[90]}`}} />
+              <Box component="span" sx={ellipsis}>
+                {t.me?.team_name ?? t.name}
+              </Box>
             </Box>
             {t.me && (
-              <Box component="span" sx={{...ellipsis, fontSize: 13, color: color.cream}}>
-                {t.name}
+              <Box component="span" sx={{display: "flex", alignItems: "center", gap: "14px", minWidth: 0, color: tint.white[55]}}>
+                <Box component="span" aria-hidden sx={{width: 26, height: 26, flex: "none", boxSizing: "border-box", borderRadius: "50%", border: `1.5px dashed ${tint.creamOnNavy[55]}`, color: color.cream, fontSize: 13, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center"}}>
+                  ?
+                </Box>
+                <Box component="span" sx={ellipsis}>
+                  Protivnik nakon ždrijeba
+                </Box>
               </Box>
             )}
           </Box>
-        </>
-      }
-    />
+        </Box>
+        <Box component="span" aria-hidden sx={{width: 48, height: 48, flex: "none", borderRadius: "50%", background: color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center"}}>
+          <HourglassTopRoundedIcon sx={{fontSize: 28}} />
+        </Box>
+      </Box>
+      <Box sx={{display: "flex", flexDirection: "column", gap: "8px"}}>
+        <Box component="span" sx={{fontFamily: font.display, fontSize: 42, fontWeight: 800, letterSpacing: "-.02em", lineHeight: 1, whiteSpace: "nowrap"}}>
+          Kolo {next} uskoro
+        </Box>
+        {line && (
+          <Box component="span" sx={{fontSize: 14, lineHeight: 1.4, color: color.cream}}>
+            {line}
+          </Box>
+        )}
+      </Box>
+    </Box>
   );
 }
 
 // What the day card says under the team: watching (not in it), out of the tournament, not playing, waiting, joining, or the next Kolo
-function todayLine(t: TournamentCard): string {
+function todayLine(t: TournamentCard): string | null {
   const me = t.me;
   // a visitor or a player whose team isn't in it: the tournament is shown, Poredak i rezultati is under the card
   if (!me) return t.live_kolo ? `Igra se Kolo ${t.live_kolo}. Rezultati su u Poretku i rezultatima.` : "Turnir je u tijeku. Sljedeće kolo kreće kad svi stolovi završe.";
@@ -695,7 +718,8 @@ function todayLine(t: TournamentCard): string {
   if (me?.status === "WAITING") return `Na listi čekanja · ${me.position}. Ulazite čim se mjesto oslobodi.`;
   if (me && !me.active) return "Ekipa ne igra: niste potvrdili dolazak ili ste otišli. Na stranici turnira možete uskočiti.";
   if (me?.plays_from) return `Igrate od Kola ${me.plays_from}. Stol se pojavi kad organizator objavi kolo.`;
-  return t.live_kolo ? `Vaš stol u Kolu ${t.live_kolo} je odigran. Sljedeće kolo kreće kad svi stolovi završe.` : "Sljedeće kolo uskoro.";
+  // simply waiting for the next Kolo: the card says it all
+  return null;
 }
 
 // No tournament coming: what the Turniri tab says instead of the card
