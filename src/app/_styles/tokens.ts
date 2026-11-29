@@ -95,6 +95,26 @@ export const color = {
   borderStrong: tint.navy[30],
 } as const;
 
+// Karta's map (DECISIONS 116): OpenFreeMap's Positron, repainted in the canvas's warm paper (ZajKarta) so the map
+// stays quiet under the pins: beige land, white streets, soft green parks, grey-blue water, muted names.
+export const mapPaint = {
+  land: "#ECE7DC",
+  residential: "#E8E2D5",
+  building: "#E0D8C8",
+  buildingLine: "#D5CCBA",
+  park: "#DDE2CF",
+  wood: "#D6DCC6",
+  water: "#C8D4D8",
+  waterLine: "#B9C7CC",
+  street: "#FFFFFF",
+  path: "#F6F3EC",
+  casing: "#DCD4C3",
+  rail: "#D2CABA",
+  label: "#7A7466",
+  place: "#5E6577",
+  halo: "#F5F2EA",
+} as const;
+
 // The logo cropper (Claude Design "Profilna slika · dijalog", for sponsor logos): the black stage on the phone and the
 // grey one in the computer's dialog, the shade around the frame, its white rim, the grid while dragging and the buttons
 // on black.

@@ -4,8 +4,8 @@ import {getMapLocationsAPI} from "@/app/_fetchers/locations";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import useNavStack from "@/app/_hooks/useNavStack";
 import type {MapLocation} from "@/app/_interfaces/location";
-import {kartaView, type KartaFilter} from "@/app/_lib/ui/karta";
-import {natjecanjaRows} from "@/app/_lib/ui/natjecanja";
+import {kartaView, sheetAfterDrag, sheetHeights, type KartaFilter, type SheetState} from "@/app/_lib/ui/karta";
+import {natjecanjaRows, type NatRow} from "@/app/_lib/ui/natjecanja";
 import {color, font, shadow} from "@/app/_styles/tokens";
 import {buttonBase, EmptyState, ErrorNote, LoadingRows, visuallyHidden} from "@/app/_ui/sp";
 import {NatRowLink} from "@/app/_ui/natjecanja/NatjecanjaList";
@@ -15,7 +15,7 @@ import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import {Box} from "@mui/material";
 import {useRouter} from "next/navigation";
-import React, {useEffect, useMemo, useState} from "react";
+import React, {useEffect, useMemo, useRef, useState} from "react";
 import {KartaMap} from "./KartaMap";
 
 const FILTERS: {key: KartaFilter; label: string}[] = [
@@ -24,9 +24,10 @@ const FILTERS: {key: KartaFilter; label: string}[] = [
   {key: "turniri", label: "Turniri"},
 ];
 
-// Karta, from Zajednica (REDESIGN_PLAN.md package 4, canvas ZajKarta, DECISIONS 113): the places on a map, Sve · Lige ·
-// Turniri, a search, and the picked place's card with what is coming there (Natjecanja's rows and states) and Otvori u
-// Kartama. A place is on it when its Google Maps link gave coordinates. Public; phone only (the computer goes to Burza).
+// Karta, from Zajednica (REDESIGN_PLAN.md package 4, canvas ZajKarta, DECISIONS 113, 116): the places on a map, Sve · Lige
+// · Turniri and a search. It opens on every place with none picked; a tapped pin opens the place's card from the bottom
+// (what is coming there, Natjecanja's rows and states, and Otvori u Kartama), which its handle pulls up and down. A place
+// is on it when its Google Maps link gave coordinates. Public; phone only (the computer goes to Burza).
 export default function KartaPage() {
   const isDesktop = useIsDesktop();
   const router = useRouter();
@@ -34,10 +35,11 @@ export default function KartaPage() {
   const {places, error: placesError, reload: reloadPlaces} = useMapLocations();
   const data = useNatjecanjaData();
   const [filter, setFilter] = useState<KartaFilter>("sve");
-  const [barRef, barHeight] = useBoxHeight();
-  const [cardRef, cardHeight] = useBoxHeight();
+  const [barRef, bar] = useBox();
+  const [mainRef, screen] = useBox();
   const [typed, setTyped] = useState("");
   const [picked, setPicked] = useState<number | null>(null);
+  const [sheetHeight, setSheetHeight] = useState(0);
 
   useEffect(() => {
     if (isDesktop) router.replace("/burza");
@@ -46,6 +48,11 @@ export default function KartaPage() {
   // what is coming at each place: Natjecanja's Sljedeće rows (kartaView: the filter, the search, the card)
   const coming = useMemo(() => natjecanjaRows({...data.input, tab: "sljedece"}), [data.input]);
   const {pins, current, rows} = kartaView(places ?? [], coming, filter, typed, picked);
+  // the filter or the search shows the whole map again, with no place picked
+  const pickFilter = (f: KartaFilter) => {
+    setFilter(f);
+    setPicked(null);
+  };
   // the filter as a radio group: the arrows move the choice (WAI-ARIA radio group)
   const onFilterKey = (e: React.KeyboardEvent) => {
     const i = FILTERS.findIndex((f) => f.key === filter);
@@ -53,20 +60,20 @@ export default function KartaPage() {
     if (next == null) return;
     e.preventDefault();
     const f = FILTERS[(next + FILTERS.length) % FILTERS.length];
-    setFilter(f.key);
+    pickFilter(f.key);
     (e.currentTarget.querySelector(`[data-filter="${f.key}"]`) as HTMLElement | null)?.focus();
   };
 
   if (isDesktop) return null;
-  // the map is fitted between the controls on top and the card at the bottom (16 px apart from each)
-  const top = (barHeight ?? 110) + 32;
-  const bottom = (cardHeight ?? 300) + 16;
+  // the controls on top end here (the map fits its pins below them, the card stops 12 px under them)
+  const top = bar?.bottom ?? 126;
+  const nothing = places && !placesError && pins.length === 0;
   return (
-    <Box component="main" sx={{position: "fixed", inset: 0, background: color.paper, overflow: "hidden"}}>
+    <Box ref={mainRef} component="main" sx={{position: "fixed", inset: 0, background: color.paper, overflow: "hidden"}}>
       <Box component="h1" sx={visuallyHidden}>
         Karta
       </Box>
-      <KartaMap pins={pins} selected={current?.location_id ?? null} onSelect={setPicked} fitKey={`${filter}|${typed}`} top={top} bottom={bottom} />
+      <KartaMap pins={pins} selected={current?.location_id ?? null} onSelect={setPicked} fitKey={`${filter}|${typed}`} top={top} bottom={current ? sheetHeight : 0} />
 
       <Box ref={barRef} sx={{position: "absolute", top: "calc(16px + env(safe-area-inset-top))", left: 16, right: 16, display: "flex", flexDirection: "column", gap: "10px", pointerEvents: "none", "& > *": {pointerEvents: "auto"}}}>
         <Box sx={{display: "flex", gap: "10px"}}>
@@ -85,7 +92,10 @@ export default function KartaPage() {
               component="input"
               type="search"
               value={typed}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTyped(e.target.value)}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                setTyped(e.target.value);
+                setPicked(null);
+              }}
               placeholder="Traži lokaciju"
               aria-label="Traži lokaciju"
               sx={{flex: 1, minWidth: 0, border: 0, outline: 0, background: "none", font: "inherit", fontSize: 16, color: color.ink}}
@@ -104,7 +114,7 @@ export default function KartaPage() {
                 aria-checked={on}
                 tabIndex={on ? 0 : -1}
                 data-filter={f.key}
-                onClick={() => setFilter(f.key)}
+                onClick={() => pickFilter(f.key)}
                 sx={{...buttonBase, flex: 1, height: 38, borderRadius: "19px", background: on ? color.navy : "none", color: on ? color.white : color.ink2, fontSize: 15, fontWeight: 600, display: "flex", alignItems: "center", justifyContent: "center", gap: "6px"}}
               >
                 {f.key !== "sve" && <Box component="span" aria-hidden sx={{width: 8, height: 8, borderRadius: "4px", background: on ? color.white : f.key === "lige" ? color.navy : color.green}} />}
@@ -115,64 +125,190 @@ export default function KartaPage() {
         </Box>
       </Box>
 
-      <Box
-        ref={cardRef}
-        component="section"
-        aria-label={current ? current.name : "Lokacija"}
-        sx={{position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "48vh", minHeight: 180, overflowY: "auto", borderRadius: "28px 28px 0 0", background: color.white, boxShadow: shadow.sheet, p: "10px 20px calc(20px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: "10px"}}
-      >
-        <Box aria-hidden sx={{alignSelf: "center", width: 40, height: 5, borderRadius: "3px", background: color.hairline, mb: "6px"}} />
-        {placesError ? (
-          <ErrorNote onRetry={reloadPlaces}>{placesError}</ErrorNote>
-        ) : !places || data.loading ? (
-          <LoadingRows rows={3} />
-        ) : !current ? (
-          <EmptyState>{typed.trim() ? "Nijedna lokacija ne odgovara traženju." : "Zasad nijedna lokacija nije na karti."}</EmptyState>
+      {/* no card until a pin is tapped; only a note when the places didn't come or none is shown */}
+      {(placesError || nothing) && (
+        <Box sx={{position: "absolute", left: 16, right: 16, bottom: "calc(16px + env(safe-area-inset-bottom))", borderRadius: "20px", background: color.white, boxShadow: shadow.sheet, p: "14px 16px"}}>
+          {placesError ? (
+            <ErrorNote onRetry={reloadPlaces}>{placesError}</ErrorNote>
+          ) : (
+            <EmptyState>{typed.trim() ? "Nijedna lokacija ne odgovara traženju." : "Zasad nijedna lokacija nije na karti."}</EmptyState>
+          )}
+        </Box>
+      )}
+      {current && (
+        <PlaceSheet key={current.location_id} place={current} rows={rows} loading={data.loading} errors={data.errors} screen={screen?.height ?? 0} top={top} onHeight={setSheetHeight} onClose={() => setPicked(null)} />
+      )}
+    </Box>
+  );
+}
+
+// The picked place's card (a bottom sheet): a grey handle on top says it moves. It opens at half the screen at most; the
+// handle and the name above the list pull it up to just under the controls (the list then scrolls) or down, and well
+// below its half it closes and lets the place go. A tap on the handle moves it between the two; Escape or Zatvori (for
+// a screen reader) closes it. onHeight: how much of the map it covers once it settles at half (the map keeps the pin
+// and its credit above it), 0 when pulled up to full.
+function PlaceSheet({
+  place,
+  rows,
+  loading,
+  errors,
+  screen,
+  top,
+  onHeight,
+  onClose,
+}: {
+  place: MapLocation;
+  rows: NatRow[];
+  loading: boolean;
+  errors: ReturnType<typeof useNatjecanjaData>["errors"];
+  screen: number;
+  top: number;
+  onHeight: (h: number) => void;
+  onClose: () => void;
+}) {
+  const [state, setState] = useState<SheetState>("half");
+  const [drag, setDrag] = useState<number | null>(null);
+  const [gripRef, gripBox] = useBox();
+  const [bodyRef, bodyBox] = useBox();
+  const grip = useRef<{y: number; from: number; moved: boolean} | null>(null);
+  const measured = gripBox != null && bodyBox != null && screen > 0;
+  const {half, full} = sheetHeights((gripBox?.height ?? 0) + (bodyBox?.height ?? 0), screen, top + 12);
+  const grows = full > half;
+  // a card that shrank to half or less (its rows came) is half, whatever it was pulled to
+  const at: SheetState = grows ? state : "half";
+  const settled = at === "full" ? full : half;
+  const height = drag ?? settled;
+
+  // pulled up to full it leaves no map to keep the pin and the map's credit in, so the map keeps them where they are
+  useEffect(() => {
+    if (measured) onHeight(at === "full" ? 0 : settled);
+  }, [measured, at, settled, onHeight]);
+  useEffect(() => () => onHeight(0), [onHeight]);
+  // Escape closes it wherever the focus is (after a tap on a pin it stays on the pin)
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close.current();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+
+  const down = (e: React.PointerEvent) => {
+    grip.current = {y: e.clientY, from: height, moved: false};
+  };
+  const move = (e: React.PointerEvent) => {
+    const g = grip.current;
+    if (!g) return;
+    // a mouse let go off the grip before the drag began: no drag on the next hover
+    if (e.buttons === 0) {
+      grip.current = null;
+      return;
+    }
+    const dy = e.clientY - g.y;
+    if (!g.moved && Math.abs(dy) < 6) return;
+    // captured only once it moves, so a tap on the handle stays the handle's click
+    if (!g.moved) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    g.moved = true;
+    setDrag(Math.max(0, Math.min(full, g.from - dy)));
+  };
+  const up = (e: React.PointerEvent) => {
+    const g = grip.current;
+    grip.current = null;
+    if (!g?.moved) return;
+    setDrag(null);
+    const to = sheetAfterDrag(Math.max(0, Math.min(full, g.from - (e.clientY - g.y))), half, full);
+    if (to === "closed") onClose();
+    else setState(to);
+  };
+  const handle = <Box component="span" aria-hidden sx={{width: 40, height: 5, borderRadius: "3px", background: color.hairline}} />;
+
+  return (
+    <Box
+      component="section"
+      aria-label={place.name}
+      sx={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 3,
+        height: measured ? height : "auto",
+        maxHeight: measured ? undefined : "50%",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+        borderRadius: "28px 28px 0 0",
+        background: color.white,
+        boxShadow: shadow.sheet,
+        transition: drag == null ? "height .25s ease" : "none",
+        animation: "kartaSheetIn .22s ease-out",
+        "@keyframes kartaSheetIn": {from: {transform: "translateY(100%)"}, to: {transform: "none"}},
+      }}
+    >
+      {/* the grip: the handle and the place's name and address pull the card up and down */}
+      <Box ref={gripRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} sx={{flex: "none", touchAction: "none", cursor: "grab", p: "6px 20px 10px", userSelect: "none"}}>
+        {grows ? (
+          <Box
+            component="button"
+            type="button"
+            aria-label={at === "full" ? "Smanji karticu" : "Proširi karticu"}
+            aria-expanded={at === "full"}
+            onClick={() => setState(at === "full" ? "half" : "full")}
+            sx={{...buttonBase, display: "flex", alignItems: "center", justifyContent: "center", width: "100%", height: 24, mb: "6px", background: "none"}}
+          >
+            {handle}
+          </Box>
         ) : (
-          <>
-            <Box>
-              <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 26, fontWeight: 800, lineHeight: 1.1, color: color.ink}}>
-                {current.name}
-              </Box>
-              {current.address && (
-                <Box component="p" sx={{m: "4px 0 0", fontSize: 15, color: color.muted}}>
-                  {current.address}
-                </Box>
-              )}
-            </Box>
-            {Object.entries(data.errors).map(
-              ([which, e]) =>
-                e && (
-                  <ErrorNote key={which} onRetry={e.retry}>
-                    {e.text}
-                  </ErrorNote>
-                )
-            )}
-            {rows.length ? (
-              <Box component="ul" aria-label="Natjecanja ovdje" sx={{listStyle: "none", m: "0 -20px", p: 0, "& > li:first-of-type": {borderTop: 0}}}>
-                {rows.map((r) => (
-                  <NatRowLink key={r.key} r={r} />
-                ))}
-              </Box>
-            ) : (
-              <Box component="p" sx={{m: 0, fontSize: 15, color: color.muted}}>
-                Ovdje zasad ništa nije na rasporedu.
-              </Box>
-            )}
-            {current.url && (
-              <Box
-                component="a"
-                href={current.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                sx={{...buttonBase, flex: "none", height: 56, borderRadius: "28px", background: color.navy, color: color.white, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 17, fontWeight: 700, textDecoration: "none", "& svg": {fontSize: 22}}}
-              >
-                <PlaceOutlinedIcon aria-hidden />
-                Otvori u Kartama
-              </Box>
-            )}
-          </>
+          <Box sx={{display: "flex", alignItems: "center", justifyContent: "center", height: 24, mb: "6px"}}>{handle}</Box>
         )}
+        <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 26, fontWeight: 800, lineHeight: 1.1, color: color.ink}}>
+          {place.name}
+        </Box>
+        {place.address && (
+          <Box component="p" sx={{m: "4px 0 0", fontSize: 15, color: color.muted}}>
+            {place.address}
+          </Box>
+        )}
+      </Box>
+      <Box sx={{flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain"}}>
+        <Box ref={bodyRef} sx={{display: "flex", flexDirection: "column", gap: "10px", p: "0 20px calc(20px + env(safe-area-inset-bottom))"}}>
+          {Object.entries(errors).map(
+            ([which, e]) =>
+              e && (
+                <ErrorNote key={which} onRetry={e.retry}>
+                  {e.text}
+                </ErrorNote>
+              )
+          )}
+          {loading ? (
+            <LoadingRows rows={2} />
+          ) : rows.length ? (
+            <Box component="ul" aria-label="Natjecanja ovdje" sx={{listStyle: "none", m: "0 -20px", p: 0, "& > li:first-of-type": {borderTop: 0}}}>
+              {rows.map((r) => (
+                <NatRowLink key={r.key} r={r} />
+              ))}
+            </Box>
+          ) : (
+            <Box component="p" sx={{m: 0, fontSize: 15, color: color.muted}}>
+              Ovdje zasad ništa nije na rasporedu.
+            </Box>
+          )}
+          {place.url && (
+            <Box
+              component="a"
+              href={place.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              sx={{...buttonBase, flex: "none", height: 56, mt: "4px", borderRadius: "28px", background: color.navy, color: color.white, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 17, fontWeight: 700, textDecoration: "none", "& svg": {fontSize: 22}}}
+            >
+              <PlaceOutlinedIcon aria-hidden />
+              Otvori u Kartama
+            </Box>
+          )}
+          <Box component="button" type="button" onClick={onClose} sx={visuallyHidden}>
+            Zatvori karticu
+          </Box>
+        </Box>
       </Box>
     </Box>
   );
@@ -196,16 +332,22 @@ function useMapLocations(): {places: MapLocation[] | null; error: string | null;
   return {places, error, reload: () => setNonce((n) => n + 1)};
 }
 
-// an element's whole height (padding and all) as it changes; null until it is on screen
-function useBoxHeight(): [(el: HTMLElement | null) => void, number | null] {
+// an element's whole height (padding and all) and where its bottom edge is on the screen, as they change; null until
+// it is on screen
+function useBox(): [(el: HTMLElement | null) => void, {height: number; bottom: number} | null] {
   const [el, setEl] = useState<HTMLElement | null>(null);
-  const [height, setHeight] = useState<number | null>(null);
+  const [box, setBox] = useState<{height: number; bottom: number} | null>(null);
   useEffect(() => {
     if (!el) return;
-    setHeight(el.offsetHeight);
-    const ro = new ResizeObserver(() => setHeight(el.offsetHeight));
+    const read = () =>
+      setBox((b) => {
+        const next = {height: el.offsetHeight, bottom: Math.round(el.getBoundingClientRect().bottom)};
+        return b && b.height === next.height && b.bottom === next.bottom ? b : next;
+      });
+    read();
+    const ro = new ResizeObserver(read);
     ro.observe(el);
     return () => ro.disconnect();
   }, [el]);
-  return [setEl, height];
+  return [setEl, box];
 }

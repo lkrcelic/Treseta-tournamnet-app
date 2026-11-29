@@ -84,8 +84,13 @@ export const test = base.extend<Fixtures>({
       const context = await browser.newContext({...screen, baseURL: app.baseURL});
       contexts.push(context);
       await context.route(`${app.baseURL}/api/**`, (route) => route.continue({headers: {...route.request().headers(), ...address}}));
-      // Karta's map tiles come from OpenStreetMap: no test depends on another site (their absence draws a blank map)
-      await context.route("https://tile.openstreetmap.org/**", (route) => route.abort());
+      // Karta's map comes from OpenFreeMap: no test depends on another site, so its style is a plain background here
+      // (the pins are drawn the same) and nothing else is fetched from it
+      await context.route("https://tiles.openfreemap.org/**", (route) =>
+        new URL(route.request().url()).pathname.startsWith("/styles/")
+          ? route.fulfill({contentType: "application/json", body: JSON.stringify({version: 8, sources: {}, layers: [{id: "background", type: "background", paint: {"background-color": "#ECE7DC"}}]})})
+          : route.abort()
+      );
       // Treseta's install sheet slides over Početna on every phone visit in the browser (src/app/_ui/install/
       // InstallSheet.tsx): the tests are the app opened from the home screen, as most players use it
       await context.addInitScript(() => Object.defineProperty(navigator, "standalone", {get: () => true}));

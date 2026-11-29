@@ -1,11 +1,44 @@
 // Zajednica and Karta on the phone (REDESIGN_PLAN.md package 4, DECISIONS 113): the hub's rows, and the map of the places
-// in use with Sve · Lige · Turniri, the search and the place's card. The seed's leagues and tournaments all play at
-// Caffe bar Pitanik (its coordinates written by the seed); the test adds a place with a full Maps link and a tournament
-// of its own there, so one place has league nights and tournaments coming and the other a tournament only. The map's
-// tiles are never fetched in tests (helpers/fixtures.ts).
+// in use with Sve · Lige · Turniri, the search and the place's card (DECISIONS 116: no place picked as it opens, a pin
+// opens the card, which pulls up and down). The seed's leagues and tournaments all play at Caffe bar Pitanik (its
+// coordinates written by the seed); the test adds a place with a full Maps link and a tournament of its own there, so
+// one place has league nights and tournaments coming and the other a tournament only. The map's style and tiles are
+// never fetched in tests (helpers/fixtures.ts).
+import type {Locator} from "@playwright/test";
 import {day, expect, removeTournament, test} from "../../helpers/c3";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// an element's box once it has stopped moving: Karta's card slides in, then grows or shrinks to what it lists
+async function settledBox(l: Locator): Promise<{x: number; y: number; width: number; height: number}> {
+  let last = "";
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await l.boundingBox());
+        const same = now === last && now !== "null";
+        last = now;
+        return same;
+      },
+      {intervals: [150]}
+    )
+    .toBe(true);
+  return JSON.parse(last);
+}
+
+// a pin wholly on the 390×844 screen, below the search and the filter (the map fits every shown place there)
+async function expectInView(pin: Locator, controls: Locator) {
+  await expect
+    .poll(
+      async () => {
+        const b = await pin.boundingBox();
+        const c = await controls.boundingBox();
+        return !!b && !!c && b.x >= 0 && b.x + b.width <= 390 && b.y >= c.y + c.height && b.y + b.height <= 844;
+      },
+      {message: "the pin is on the screen below the controls"}
+    )
+    .toBe(true);
+}
 
 test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, koju otvara bez prijave", async ({as, healthy}) => {
   const page = await as("player");
@@ -92,10 +125,11 @@ test("Igrači i Ekipe na igračevom mobitelu: popis za čitanje bez uređivanja,
   await healthy(page);
 });
 
-test("Karta: Lige ostavlja mjesta s večeri lige koja dolazi, Turniri ona s turnirom; kartica mjesta nabraja što ondje dolazi; traženje radi i bez č", async ({as, db, admin, tournaments, world, healthy}) => {
-  // a place with a full Maps link (saving it reads the pin) and a tournament of the test's own there
+test("Karta: otvara se na svim mjestima bez odabrane lokacije; dodir na pin otvara karticu koja se povlači gore i dolje, a dodir na kartu ili povlačenje dolje je zatvara", async ({as, db, admin, tournaments, world, healthy}) => {
+  // a place with a full Maps link (saving it reads the pin) and a tournament of the test's own there, in Čakovec, about
+  // 90 km from the seed's Pitanik in Zagreb, so only a map fitted to both shows both
   const name = `A Čakovec ${Date.now()}`;
-  const made = await admin.post("/api/locations", {data: {name, address: "Ilica 300, Zagreb", url: "https://www.google.com/maps/place/X/@45.81,15.93,17z/data=!3d45.8102!4d15.9301"}});
+  const made = await admin.post("/api/locations", {data: {name, address: "Ilica 300, Zagreb", url: "https://www.google.com/maps/place/X/@46.38,16.43,17z/data=!3d46.3844!4d16.4339"}});
   expect(made.status(), await made.text()).toBe(201);
   const place = (await made.json()) as {location_id: number; on_map: boolean};
   expect(place.on_map, "the link's coordinates were read").toBe(true);
@@ -105,10 +139,20 @@ test("Karta: Lige ostavlja mjesta s večeri lige koja dolazi, Turniri ona s turn
     await page.goto("/zajednica/karta");
     const pitanik = page.getByRole("button", {name: "Caffe bar Pitanik, liga"});
     const ours = page.getByRole("button", {name: `${name}, turnir`});
-    await expect(pitanik).toBeVisible();
-    await expect(ours).toBeVisible();
+    const filter = page.getByRole("radiogroup", {name: "Prikaz"});
+    await expectInView(pitanik, filter);
+    await expectInView(ours, filter);
 
-    // the card opens on the first place with something coming (by name, ours), its tournament and Otvori u Kartama
+    // the whole map, no place picked: no pin on, no card; a pin is one button with the place's name (MapLibre's
+    // "Map marker" holder around it is no button)
+    await expect(page.getByRole("button", {name: "Map marker"})).toHaveCount(0);
+    await expect(page.getByRole("button", {pressed: true})).toHaveCount(0);
+    await expect(page.getByRole("region", {name})).toHaveCount(0);
+    await expect(page.getByRole("region", {name: "Caffe bar Pitanik"})).toHaveCount(0);
+
+    // a tap on our pin: its card, with the tournament and Otvori u Kartama
+    await ours.click();
+    await expect(ours).toHaveAttribute("aria-pressed", "true");
     const card = page.getByRole("region", {name});
     await expect(card.getByRole("heading", {name})).toBeVisible();
     await expect(card).toContainText("Ilica 300, Zagreb");
@@ -116,28 +160,81 @@ test("Karta: Lige ostavlja mjesta s večeri lige koja dolazi, Turniri ona s turn
     await expect(card.getByRole("link", {name: "Otvori u Kartama"})).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/place\//);
     await healthy(page);
 
-    // Lige: only Pitanik, whose card lists the league's nights and no tournament
-    const filter = page.getByRole("radiogroup", {name: "Prikaz"});
+    // pulled down by its handle and name: closed, the pin off again
+    const grip = await settledBox(card.getByRole("heading", {name}));
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + 260, {steps: 8});
+    await page.mouse.up();
+    await expect(card).toHaveCount(0);
+    await expect(ours).toHaveAttribute("aria-pressed", "false");
+
+    // Escape and the screen reader's Zatvori karticu close it too
+    await ours.click();
+    await expect(card).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(ours).toHaveAttribute("aria-pressed", "false");
+    await ours.click();
+    const close = card.getByRole("button", {name: "Zatvori karticu"});
+    await close.focus();
+    await page.keyboard.press("Enter");
+    await expect(card).toHaveCount(0);
+
+    // Pitanik: of the league only its next night, and the seed's tournaments, more than half the screen holds; the map
+    // moves the pin above the card; the handle pulls the card up to just under the controls and back to half
+    await pitanik.click();
+    const pitanikCard = page.getByRole("region", {name: "Caffe bar Pitanik"});
+    const here = pitanikCard.getByRole("list", {name: "Natjecanja ovdje"});
+    await expect(here.getByRole("link", {name: new RegExp(`^${escape(world.leagues.current.name)}, .*, Igraš$`)})).toHaveCount(1);
+    await expect(here.getByRole("link", {name: new RegExp(`^${escape(world.tournaments.open.name)}, `)})).toHaveAttribute("href", `/turniri/${world.tournaments.open.id}`);
+    const halfBox = await settledBox(pitanikCard);
+    expect(halfBox.height, "half the screen at most").toBeLessThanOrEqual(844 / 2);
+    await expect.poll(async () => ((await pitanik.boundingBox())?.y ?? 9999) + ((await pitanik.boundingBox())?.height ?? 0), {message: "the pin above the card"}).toBeLessThanOrEqual(halfBox.y);
+    await pitanikCard.getByRole("button", {name: "Proširi karticu"}).click();
+    await expect(pitanikCard.getByRole("button", {name: "Smanji karticu"})).toHaveAttribute("aria-expanded", "true");
+    const fullBox = await settledBox(pitanikCard);
+    expect(fullBox.height).toBeGreaterThan(halfBox.height + 40);
+    const controls = await filter.boundingBox();
+    expect(fullBox.y, "the pulled-up card stays under the controls").toBeGreaterThanOrEqual((controls?.y ?? 0) + (controls?.height ?? 0));
+    await pitanikCard.getByRole("button", {name: "Smanji karticu"}).click();
+    await expect(pitanikCard.getByRole("button", {name: "Proširi karticu"})).toHaveAttribute("aria-expanded", "false");
+    expect(Math.round((await settledBox(pitanikCard)).height)).toBe(Math.round(halfBox.height));
+
+    // a tap on the map away from the pins lets the place go
+    await page.mouse.click(8, 260);
+    await expect(pitanikCard).toHaveCount(0);
+
+    // Lige: only Pitanik, no card until it is tapped, and then the league's night and no tournament
     await filter.getByRole("radio", {name: "Lige"}).click();
     await expect(filter.getByRole("radio", {name: "Lige"})).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByRole("button", {name: "Caffe bar Pitanik, liga"})).toBeVisible();
+    await expect(pitanik).toBeVisible();
     await expect(page.getByRole("button", {name: new RegExp(`^${escape(name)}, `)})).toHaveCount(0);
-    const pitanikCard = page.getByRole("region", {name: "Caffe bar Pitanik"}).getByRole("list", {name: "Natjecanja ovdje"});
-    await expect(pitanikCard.getByRole("link", {name: new RegExp(`^${escape(world.leagues.current.name)}, .*, Igraš$`)}).first()).toHaveAttribute("href", `/league/${world.leagues.current.id}/standings`);
-    await expect(pitanikCard.getByRole("link", {name: new RegExp(`^${escape(world.tournaments.open.name)}, `)})).toHaveCount(0);
+    await expect(pitanikCard).toHaveCount(0);
+    await pitanik.click();
+    await expect(here.getByRole("link", {name: new RegExp(`^${escape(world.leagues.current.name)}, `)})).toHaveAttribute("href", `/league/${world.leagues.current.id}/standings`);
+    await expect(here.getByRole("link", {name: new RegExp(`^${escape(world.tournaments.open.name)}, `)})).toHaveCount(0);
 
-    // Turniri: both places, green; Pitanik's card lists its tournaments and no league night
+    // Turniri: both places, green, the map fitted to both again; the filter closed the card; Pitanik's lists its
+    // tournaments and no league night
     await filter.getByRole("radio", {name: "Turniri"}).click();
-    await expect(page.getByRole("button", {name: `${name}, turnir`})).toBeVisible();
+    await expect(pitanikCard).toHaveCount(0);
+    await expectInView(page.getByRole("button", {name: `${name}, turnir`}), filter);
+    await expectInView(page.getByRole("button", {name: "Caffe bar Pitanik, turnir"}), filter);
     await page.getByRole("button", {name: "Caffe bar Pitanik, turnir"}).click();
-    await expect(pitanikCard.getByRole("link", {name: new RegExp(`^${escape(world.tournaments.open.name)}, `)})).toHaveAttribute("href", `/turniri/${world.tournaments.open.id}`);
-    await expect(pitanikCard.getByRole("link", {name: new RegExp(`^${escape(world.leagues.current.name)}, `)})).toHaveCount(0);
+    await expect(here.getByRole("link", {name: new RegExp(`^${escape(world.tournaments.open.name)}, `)})).toHaveAttribute("href", `/turniri/${world.tournaments.open.id}`);
+    await expect(here.getByRole("link", {name: new RegExp(`^${escape(world.leagues.current.name)}, `)})).toHaveCount(0);
 
-    // the search: by name without the Croatian letters, by address; nothing found says so
+    // the search: by name without the Croatian letters, by address; nothing found says so. Typing lets the picked place
+    // go, even when it is still shown.
     await filter.getByRole("radio", {name: "Sve"}).click();
+    await ours.click();
+    await expect(card).toHaveCount(1);
     const search = page.getByRole("searchbox", {name: "Traži lokaciju"});
     await search.fill("cakovec");
     await expect(ours).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await expect(ours).toHaveAttribute("aria-pressed", "false");
     await expect(pitanik).toHaveCount(0);
     await search.fill("ilica 1,");
     await expect(pitanik).toBeVisible();
