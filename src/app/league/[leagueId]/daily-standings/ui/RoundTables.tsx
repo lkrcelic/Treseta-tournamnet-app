@@ -23,8 +23,10 @@ function TableAvatar({name, photo, bye, size}: {name: string; photo: string | nu
 }
 
 // Where a table card goes (Mobilni ekrani 14a–14g): the table's page (Pregled stola, or the admin's scorepad), or
-// for the player's own table still to be played straight into the game, with the pill saying so
-export type TableTarget = {href: string} | {cue: "Nastavi igru" | "Započni igru"; onClick: () => void};
+// for the player's own table still to be played straight into the game, with the pill saying so. badge: what the pill
+// says instead, where the card above already says Započni igru (Početna's Poredak i kola: "Vaš stol", PocS3bKoloA2);
+// the button still names the cue for screen readers
+export type TableTarget = {href: string} | {cue: "Nastavi igru" | "Započni igru"; onClick: () => void; badge?: string};
 
 // Phone: one card per table, both teams with their wins (and live match points while playing, each team's point
 // difference over the round once it is closed). Two targets on a card
@@ -34,7 +36,8 @@ export type TableTarget = {href: string} | {cue: "Nastavi igru" | "Započni igru
 // table link, and its "Slobodna runda" side no team link. Signed out (no targets): nothing opens.
 // The admin's phone (admin-mobile 19, 20): edit gives every card Uredi par and Ukloni stol, and "Dodaj stol s dvije
 // ekipe" above them (and no links). A table just added (fresh) is cream. draft: a round still in Skica kola, where
-// nothing has started, so no "Nije počelo".
+// nothing has started, so no "Nije počelo". heading: the Kolo's eyebrow and live count above the cards; Početna's
+// Poredak i kola has none (its pill names the Kolo, PocS3bKoloA2).
 export function PhoneRoundTables({
   title,
   rows,
@@ -43,6 +46,7 @@ export function PhoneRoundTables({
   edit,
   fresh,
   draft = false,
+  heading = true,
 }: {
   title: string;
   rows: TableRow[];
@@ -51,6 +55,7 @@ export function PhoneRoundTables({
   edit?: {onPair: (t: TableRow) => void; onRemove: (t: TableRow) => void; onAdd: () => void};
   fresh?: number | null;
   draft?: boolean;
+  heading?: boolean;
 }) {
   const live = rows.filter((r) => r.live).length;
   const action = {
@@ -67,10 +72,12 @@ export function PhoneRoundTables({
   } as const;
   return (
     <>
-      <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", p: "2px 4px", minHeight: 28}}>
-        <Eyebrow>{title}</Eyebrow>
-        {live > 0 && <LivePill>UŽIVO: {live}</LivePill>}
-      </Box>
+      {heading && (
+        <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", p: "2px 4px", minHeight: 28}}>
+          <Eyebrow>{title}</Eyebrow>
+          {live > 0 && <LivePill>UŽIVO: {live}</LivePill>}
+        </Box>
+      )}
       {edit && (
         <Box
           component="button"
@@ -86,6 +93,7 @@ export function PhoneRoundTables({
         {rows.map((t) => {
           const target = edit || t.bye ? undefined : tableTarget?.(t);
           const cue = target && "cue" in target ? target.cue : null;
+          const badge = target && "cue" in target ? target.badge ?? null : null;
           const notStarted = !t.started && !t.done && !t.bye;
           const status = t.bye ? "Slobodna runda" : t.done ? "Završeno" : notStarted && !draft ? "Nije počelo" : null;
           const label = `Stol ${t.table}${t.smoking ? ", pušački" : ""}: ${t.teamA} ${t.winsA}, ${t.teamB} ${t.winsB}${t.live ? ", uživo" : status ? `, ${status.toLowerCase()}` : ""}${t.done && t.diffA != null ? `, razlika ${formatChange(t.diffA)} : ${formatChange(t.diffB)}` : ""}`;
@@ -135,7 +143,14 @@ export function PhoneRoundTables({
                         {status}
                       </Box>
                     )}
-                    {cue ? (
+                    {badge ? (
+                      <>
+                        <Box component="span" sx={{height: 24, display: "flex", alignItems: "center", px: "8px", borderRadius: "12px", background: color.navy, color: color.white, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap"}}>
+                          {badge}
+                        </Box>
+                        <ChevronRightRoundedIcon sx={{fontSize: 22, color: color.navy, mr: "-4px"}} />
+                      </>
+                    ) : cue ? (
                       <Box
                         component="span"
                         sx={{height: 28, display: "flex", alignItems: "center", pl: "10px", pr: "4px", borderRadius: "14px", background: color.navy, color: color.white, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", "& svg": {fontSize: 18}}}

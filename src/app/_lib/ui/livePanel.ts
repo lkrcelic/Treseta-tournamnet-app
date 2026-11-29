@@ -25,3 +25,24 @@ export function tableCue(openTable: {roundId: number} | null, row: {id: number; 
   if (!openTable || openTable.roundId !== row.id || row.done) return null;
   return row.started ? "Nastavi igru" : "Započni igru";
 }
+
+// the pill a swipe across the panel opens: leftwards (dx < 0) the next, rightwards the one before; null for a swipe
+// shorter than 60 px, more up or down than sideways, or past either end (answer 5: a tap or a swipe switches)
+export function swipeTo(keys: number[], open: number, dx: number, dy: number): number | null {
+  if (Math.abs(dx) < 60 || Math.abs(dx) < 1.5 * Math.abs(dy)) return null;
+  const i = keys.indexOf(open) + (dx < 0 ? 1 : -1);
+  return i >= 0 && i < keys.length ? keys[i] : null;
+}
+
+// the Kolo a table on Početna's card says (DECISIONS 111): a league's comes with the table ("Kolo 1/3" of its place
+// tonight); a tournament's is its Kolo of the tournament's Kolos ("Kolo 2/5"); none without a Kolo number
+export function tableKolo(table: {kolo: [number, number] | null; roundNumber: number | null}, rounds: number): [number, number] | null {
+  return table.kolo ?? (table.roundNumber ? [table.roundNumber, rounds] : null);
+}
+
+// what a standings line shows in front of its place (PocS3cU, PocS3bF): the top three as medal colours, or as
+// trophies (Ukupni poredak), once a team has played; nothing before anyone has, or below the third place
+export function placeMark(rank: number, anyPlayed: boolean, trophies: boolean): "trophy" | "medal" | null {
+  if (!anyPlayed || rank > 3) return null;
+  return trophies ? "trophy" : "medal";
+}

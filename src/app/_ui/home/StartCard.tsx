@@ -1,18 +1,22 @@
 "use client";
 
 import {OpenTable} from "@/app/_hooks/useOpenTable";
-import {color, font, shadow, teamOnNavy} from "@/app/_styles/tokens";
+import useIsDesktop from "@/app/_hooks/useIsDesktop";
+import {color, font, shadow, teamOnNavy, tint} from "@/app/_styles/tokens";
 import {SmokingMark} from "@/app/_ui/smoking/SmokingParts";
 import {koloLabel} from "@/app/_ui/home/TonightCards";
-import {buttonBase, ellipsis, Spinner, TeamDot} from "@/app/_ui/sp";
+import {buttonBase, ellipsis, InitialsAvatar, Spinner, TeamDot} from "@/app/_ui/sp";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import {Box} from "@mui/material";
 
 // Započni igru: the player's table of the open round (table number, the smoking mark, both teams, and the score once
 // a match is running, when it reads Nastavi igru). A league's table says which of its place's Kola tonight it is
-// ("Kolo 1/3", LOCATIONS_PLAN.md, decision 20); the place itself isn't on it.
+// ("Kolo 1/3", LOCATIONS_PLAN.md, decision 20); the place itself isn't on it. On the phone it is the redesign's card
+// ("Belatronika — navigacija" PocS3bF, PocS3cU): the small STOL chip, each team with its initials, the white play
+// circle and a 30 px title; the computer keeps the card it had (dots, cream circle, 42 px).
 export function StartCard({table, starting, onStart, errorId}: {table: OpenTable; starting: boolean; onStart: () => void; errorId?: string}) {
   const live = table.score != null;
+  const desk = useIsDesktop();
   return (
     <Box
       component="button"
@@ -44,9 +48,20 @@ export function StartCard({table, starting, onStart, errorId}: {table: OpenTable
       }}
     >
       <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px"}}>
-        <Box sx={{display: "flex", flexDirection: "column", gap: "8px", minWidth: 0}}>
+        <Box sx={{display: "flex", flexDirection: "column", gap: desk ? "8px" : "18px", minWidth: 0}}>
           <Box sx={{display: "flex", alignItems: "center", gap: "8px"}}>
-            <Box component="span" sx={{height: 28, display: "flex", alignItems: "center", px: "10px", borderRadius: "9px", background: color.cream, color: color.navy, fontSize: 13, fontWeight: 800, letterSpacing: ".08em"}}>
+            <Box
+              component="span"
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                background: color.cream,
+                color: color.navy,
+                fontWeight: 800,
+                letterSpacing: ".08em",
+                ...(desk ? {height: 28, px: "10px", borderRadius: "9px", fontSize: 13} : {height: 24, px: "11px", borderRadius: "12px", fontSize: 11}),
+              }}
+            >
               STOL {table.table ?? "–"}
             </Box>
             {table.smoking && <SmokingMark variant="onNavy" />}
@@ -56,37 +71,42 @@ export function StartCard({table, starting, onStart, errorId}: {table: OpenTable
               </Box>
             )}
           </Box>
-          <Box sx={{display: "flex", flexDirection: "column", gap: "2px", minWidth: 0, fontSize: 17, fontWeight: 600, lineHeight: 1.2}}>
+          <Box sx={{display: "flex", flexDirection: "column", gap: desk ? "2px" : "16px", minWidth: 0, fontSize: 17, fontWeight: 600, lineHeight: 1.2}}>
             {[table.myTeam, table.opponent].map((name, k) => (
-              <TeamName key={k} name={name} side={k} conferences={table.conferences} />
+              <TeamName key={k} name={name} side={k} conferences={table.conferences} desk={desk} />
             ))}
           </Box>
         </Box>
         <Box
           component="span"
           aria-hidden
-          sx={{width: 52, height: 52, flex: "none", borderRadius: "50%", background: color.cream, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center"}}
+          sx={{width: desk ? 52 : 48, height: desk ? 52 : 48, flex: "none", borderRadius: "50%", background: desk ? color.cream : color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center"}}
         >
           {starting ? <Spinner size={22} /> : <PlayArrowRoundedIcon sx={{fontSize: 32}} />}
         </Box>
       </Box>
-      <Box component="span" sx={{fontFamily: font.display, fontSize: 42, fontWeight: 800, letterSpacing: "-.02em", lineHeight: 1, whiteSpace: "nowrap"}}>
+      <Box component="span" sx={{fontFamily: font.display, fontWeight: 800, whiteSpace: "nowrap", ...(desk ? {fontSize: 42, letterSpacing: "-.02em", lineHeight: 1} : {fontSize: 30, lineHeight: 1.02})}}>
         {live ? "Nastavi igru" : "Započni igru"}
       </Box>
     </Box>
   );
 }
 
-// side 0 is the player's own team. In a league with conferences the dot is the team's conference (with a white ring,
-// as those colors are dark), otherwise the side's color.
-function TeamName({name, side, conferences}: {name: string; side: number; conferences: OpenTable["conferences"]}) {
+// a team on the card, side 0 the player's own: the computer's dot, or the phone's initials in a cream circle with a
+// white ring. Treseta: in a league with conferences the dot is the team's conference (with a white ring, as those
+// colors are dark), on the computer in place of the side's color and on the phone beside the initials
+function TeamName({name, side, conferences, desk}: {name: string; side: number; conferences: OpenTable["conferences"]; desk: boolean}) {
   const conference = conferences?.[side];
+  const dot = conferences ? <TeamDot color={conference?.color ?? null} ring onNavy label={conference?.name} /> : null;
   return (
-    <Box component="span" sx={{display: "flex", alignItems: "center", gap: "8px", minWidth: 0}}>
-      {conferences ? (
-        <TeamDot color={conference?.color ?? null} ring onNavy label={conference?.name} />
+    <Box component="span" sx={{display: "flex", alignItems: "center", gap: desk ? "8px" : "14px", minWidth: 0}}>
+      {desk ? (
+        dot ?? <TeamDot color={teamOnNavy[side]} />
       ) : (
-        <TeamDot color={teamOnNavy[side]} />
+        <>
+          <InitialsAvatar name={name} size={26} sx={{fontSize: 10, fontWeight: 800, boxShadow: `0 0 0 2px ${tint.white[90]}`}} />
+          {dot}
+        </>
       )}
       <Box component="span" sx={ellipsis}>
         {name}
@@ -94,4 +114,3 @@ function TeamName({name, side, conferences}: {name: string; side: number; confer
     </Box>
   );
 }
-

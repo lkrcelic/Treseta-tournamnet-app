@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {mineFirst, openPill, placeKola, tableCue} from "@/app/_lib/ui/livePanel";
+import {mineFirst, openPill, placeKola, placeMark, swipeTo, tableCue, tableKolo} from "@/app/_lib/ui/livePanel";
 
 // Početna's Poredak i kola under status 3's box (REDESIGN_PLAN.md package 2b, DECISIONS 110): which Kola, which pill
 // opens, the player's table first, and the cue on it
@@ -43,4 +43,29 @@ test("Započni or Nastavi igru only on the player's open table while it isn't do
   assert.equal(tableCue(open, {id: 12, done: true, started: true}), null);
   assert.equal(tableCue(open, {id: 13, done: false, started: true}), null);
   assert.equal(tableCue(null, {id: 12, done: false, started: false}), null);
+});
+
+test("a swipe across the panel opens the next pill leftwards and the one before rightwards; a short, steep or past-the-end swipe does nothing", () => {
+  const keys = [-1, 0, 1, 2];
+  assert.equal(swipeTo(keys, 0, -80, 10), 1);
+  assert.equal(swipeTo(keys, 0, 80, 10), -1);
+  // too short, more down than sideways, past either end
+  assert.equal(swipeTo(keys, 0, -50, 0), null);
+  assert.equal(swipeTo(keys, 0, -80, 70), null);
+  assert.equal(swipeTo(keys, 2, -80, 0), null);
+  assert.equal(swipeTo(keys, -1, 80, 0), null);
+});
+
+test("a table's Kolo on the card: a league's as the table brings it, a tournament's of the tournament's Kolos, none without a number", () => {
+  assert.deepEqual(tableKolo({kolo: [1, 3], roundNumber: 7}, 5), [1, 3]);
+  assert.deepEqual(tableKolo({kolo: null, roundNumber: 1}, 3), [1, 3]);
+  assert.deepEqual(tableKolo({kolo: null, roundNumber: 2}, 5), [2, 5]);
+  assert.equal(tableKolo({kolo: null, roundNumber: null}, 3), null);
+});
+
+test("the top three of a standings list get medal colours, or trophies on Ukupni poredak, once a team has played", () => {
+  assert.deepEqual([1, 2, 3, 4].map((rank) => placeMark(rank, true, false)), ["medal", "medal", "medal", null]);
+  assert.deepEqual([1, 3, 4].map((rank) => placeMark(rank, true, true)), ["trophy", "trophy", null]);
+  // before anyone has played nobody is on a podium
+  assert.deepEqual([1, 2, 3].map((rank) => placeMark(rank, false, true)), [null, null, null]);
 });

@@ -3,6 +3,7 @@
 import {MyEntry, MyLastTable, TournamentCard, TournamentDetail} from "@/app/_interfaces/tournament";
 import {banDay} from "@/app/_lib/bans";
 import {nightLabel} from "@/app/_lib/nights";
+import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import useAuthStore from "@/app/_store/authStore";
 import {telHref, whatsappHref} from "@/app/_lib/phone";
 import {NO_SHOW_SKIP_MS} from "@/app/_lib/tournamentDay";
@@ -117,9 +118,21 @@ export const leaveButton = {
   "&:disabled": {opacity: 0.45},
 } as const;
 
-// Odlazimo under Započni igru on Početna (league and tournament): the cards' outlined cream button on navy, so the
-// team playing a table still sees how to leave; it asks first (title, text: what leaving means there)
-export function LeaveRow({title, text, onLeave}: {title: string; text: string; onLeave: () => Promise<void>}) {
+// Odlazimo's words (OdlModalA, OdlModalB): at a table the match is played to its end
+export const LEAVE_AT_TABLE = {
+  label: "Odlazimo nakon ovog kola",
+  title: "Odlazite nakon ovog kola?",
+  text: "Ovaj meč igrate do kraja, a u iduće kolo ne ulazite. Odigrana kola ostaju u poretku.",
+};
+export const LEAVE_BETWEEN = {label: "Odlazimo", title: "Odlazite?", text: "Ekipa ne ulazi u iduća kola večeras. Odigrana kola ostaju u poretku."};
+export const LEAVE_BETWEEN_TOURNAMENT = {label: "Odlazimo", title: "Odlazite?", text: "Ekipa ne ulazi u iduća kola turnira. Odigrana kola ostaju u poretku."};
+
+// Odlazimo under the table's card on Početna and Turniri (league and tournament), so the team playing a table still
+// sees how to leave; it asks first (title, text: what leaving means there). label: "Odlazimo nakon ovog kola" at a
+// table, "Odlazimo" between tables. On the phone the redesign's outlined button with a red ✕ under the card
+// ("Belatronika — navigacija" PocS3bF, OdlModalA/B); the computer keeps the navy button.
+export function LeaveRow({title, text, onLeave, label = "Odlazimo"}: {title: string; text: string; onLeave: () => Promise<void>; label?: string}) {
+  const desk = useIsDesktop();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,10 +149,37 @@ export function LeaveRow({title, text, onLeave}: {title: string; text: string; o
   };
   return (
     <>
-      <Box component="button" type="button" onClick={() => setOpen(true)} sx={{...leaveButton, flex: "none", height: 52, background: color.navy, boxShadow: shadow.card, "&:hover": {background: color.navy}}}>
-        <LogoutRoundedIcon aria-hidden />
-        Odlazimo
-      </Box>
+      {desk ? (
+        <Box component="button" type="button" onClick={() => setOpen(true)} sx={{...leaveButton, flex: "none", height: 52, background: color.navy, boxShadow: shadow.card, "&:hover": {background: color.navy}}}>
+          <LogoutRoundedIcon aria-hidden />
+          {label}
+        </Box>
+      ) : (
+        <Box
+          component="button"
+          type="button"
+          onClick={() => setOpen(true)}
+          sx={{
+            ...buttonBase,
+            flex: "none",
+            height: 52,
+            borderRadius: "16px",
+            boxShadow: `inset 0 0 0 1.5px ${tint.navy[22]}`,
+            color: color.muted,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "8px",
+            fontSize: 16,
+            fontWeight: 700,
+            "& svg": {fontSize: 20, color: color.red},
+            "&:active": {background: tint.navy[7]},
+          }}
+        >
+          <CloseRoundedIcon aria-hidden />
+          {label}
+        </Box>
+      )}
       <ConfirmSheet open={open} onClose={() => setOpen(false)} onConfirm={leave} title={title} text={text} action="Odlazimo" icon={<LogoutRoundedIcon />} busy={busy} error={error} />
     </>
   );

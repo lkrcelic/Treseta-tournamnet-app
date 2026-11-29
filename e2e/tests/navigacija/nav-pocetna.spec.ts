@@ -4,9 +4,18 @@
 // Turniri · Liga, the tiles, the Burza card and the sponsors are gone.
 import {expect, test} from "../../helpers/fixtures";
 import {ONBOARDED} from "../../helpers/db";
-import type {Page} from "@playwright/test";
+import type {Locator, Page} from "@playwright/test";
 
 // what no status has any more
+// a finger drawn sideways across the element by dx px (the touch events a phone sends)
+async function swipe(page: Page, el: Locator, dx: number) {
+  const box = (await el.boundingBox())!;
+  const x = box.x + box.width / 2 - dx / 2;
+  const y = box.y + Math.min(60, box.height / 2);
+  await el.dispatchEvent("touchstart", {touches: [{identifier: 1, clientX: x, clientY: y}], changedTouches: [{identifier: 1, clientX: x, clientY: y}]});
+  await el.dispatchEvent("touchend", {touches: [], changedTouches: [{identifier: 1, clientX: x + dx, clientY: y + 6}]});
+}
+
 async function expectNoOldParts(page: Page) {
   await expect(page.getByRole("tablist", {name: "Početna"})).toHaveCount(0);
   await expect(page.getByRole("navigation", {name: "Izbornik"})).toHaveCount(0);
@@ -113,22 +122,42 @@ test("a player with a table being played has status 3: the table on top, then Po
   const kolo = page.getByRole("tabpanel", {name: `Kolo ${table.round_number}`});
   const first = kolo.getByRole("listitem").first();
   await expect(first).toContainText(team.team_name);
+  // as on the canvas (PocS3cK7): the box on top says Nastavi igru, so the table's own pill says Vaš stol; the button
+  // still names what a tap does
+  await expect(first).toContainText("Vaš stol");
   await expect(first.getByRole("button", {name: /\. Nastavi igru$/})).toBeVisible();
+  // under the box Odlazimo nakon ovog kola, which asks first
+  await page.getByRole("button", {name: "Odlazimo nakon ovog kola"}).click();
+  const sheet = page.getByRole("dialog", {name: "Odlazite nakon ovog kola?"});
+  await expect(sheet).toContainText("Ovaj meč igrate do kraja, a u iduće kolo ne ulazite.");
+  await sheet.getByRole("button", {name: "Odustani"}).click();
+  await expect(sheet).toHaveCount(0);
   // every other table opens its Pregled stola
   const other = kolo.getByRole("link", {name: /Otvori stol$/}).first();
   await expect(other).toHaveAttribute("href", new RegExp(`^/league/${world.leagues.current.id}/daily-standings/table/\\d+$`));
   await healthy(page);
 
-  // the standings, with the player's team on top as Vaše mjesto
+  // the standings, with the player's team on top as Vaše mjesto; Ukupni poredak's top three are trophies (PocS3cU)
   for (const name of ["Ukupni poredak", "Dnevni poredak"]) {
     await pills.getByRole("tab", {name}).click();
     await expect(pills.getByRole("tab", {name})).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("region", {name: "Vaše mjesto"})).toContainText(team.team_name);
+    await expect(page.getByRole("list", {name}).getByRole("img", {name: "1. mjesto"})).toHaveCount(name === "Ukupni poredak" ? 1 : 0);
     await healthy(page);
   }
 
+  // a swipe across the panel opens the next pill leftwards and the one before rightwards (answer 5)
+  const all = pills.getByRole("tab");
+  await expect(pills.getByRole("tab", {selected: true})).toHaveText("Dnevni poredak");
+  await swipe(page, page.getByRole("tabpanel", {name: "Dnevni poredak"}), -200);
+  await expect(pills.getByRole("tab", {selected: true})).toHaveText((await all.nth(2).textContent())!);
+  await swipe(page, page.getByRole("tabpanel").first(), 200);
+  await expect(pills.getByRole("tab", {selected: true})).toHaveText("Dnevni poredak");
+
   // the player's own table goes on with the game from the panel: its match's board
   await pills.getByRole("tab", {name: `Kolo ${table.round_number}`}).click();
-  await first.getByRole("button", {name: /\. Nastavi igru$/}).click();
+  // tapped on its pill (top right): a team's name on the card is that team's own link
+  const go = first.getByRole("button", {name: /\. Nastavi igru$/});
+  await go.click({position: {x: (await go.boundingBox())!.width - 40, y: 20}});
   await expect(page).toHaveURL(new RegExp(`/ongoing-match/${world.tables.playerTonight.matchId}$`));
 });

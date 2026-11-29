@@ -17,6 +17,7 @@ import {homeCard} from "@/app/_lib/homeCard";
 import {leagueArrivalPhase} from "@/app/_lib/leagueArrival";
 import {dateTile, nightLabel, placeOfTeam} from "@/app/_lib/nights";
 import {homeState, nextCompetitions, nightForList, readsEvery30s, type HomeItem, type NextCompetition} from "@/app/_lib/ui/homeStatus";
+import {tableKolo} from "@/app/_lib/ui/livePanel";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import useAuthStore from "@/app/_store/authStore";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
@@ -29,8 +30,8 @@ import InstallSheet from "@/app/_ui/install/InstallSheet";
 import {PlayerHeader} from "@/app/_ui/shell/PlayerHeader";
 import {PlayerTabBar} from "@/app/_ui/shell/PlayerTabBar";
 import {buttonBase, Card, ellipsis, ErrorNote, Screen, SectionLabel} from "@/app/_ui/sp";
-import {type ArrivalAction, LeaveRow} from "@/app/_ui/tournaments/DayParts";
-import {NextTournamentCard, ResultsButton, TodayCard} from "@/app/_ui/tournaments/PlayerParts";
+import {type ArrivalAction, LEAVE_AT_TABLE, LEAVE_BETWEEN, LEAVE_BETWEEN_TOURNAMENT, LeaveRow} from "@/app/_ui/tournaments/DayParts";
+import {NextTournamentCard, TodayCard} from "@/app/_ui/tournaments/PlayerParts";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import {Box} from "@mui/material";
@@ -272,8 +273,7 @@ function LeagueLive({league, night, openTable, onChanged}: {league: MyLeague; ni
   const placeName = league && night && league.secondPlaces[night] ? placeOfTeam(league, night)?.name ?? null : null;
   const leave = here && (
     <LeaveRow
-      title="Odlazite?"
-      text="Ekipa ne ulazi u iduće novo kolo. Kola koja su već objavljena ostaju kakva jesu."
+      {...(openTable ? LEAVE_AT_TABLE : LEAVE_BETWEEN)}
       onLeave={async () => {
         await leagueArrivalAPI(here.league_id, here.team_id, "leave");
         onChanged();
@@ -313,38 +313,34 @@ function LeagueLive({league, night, openTable, onChanged}: {league: MyLeague; ni
   );
 }
 
-// A tournament being played: the player's table (Započni or Nastavi igru) with Poredak i rezultati and Odlazimo, or
-// the day's card between tables, as Početna · Turniri had them. TournamentLivePanel puts the standings and Kola under
-// it (package 2b).
+// A tournament being played: the player's table (Započni or Nastavi igru, its Kolo of the tournament's Kola) or the day's
+// card between tables, with Odlazimo under it for a team that plays (PocS3bF). No Poredak i rezultati here: the
+// standings and Kola are TournamentLivePanel's, under it (package 2b), as on the canvas.
 function TournamentLive({t, openTable, onChanged}: {t: TournamentCard; openTable: OpenTable | null; onChanged: () => void}) {
   const game = useStartGame({scope: "tournament"});
+  const atTable = openTable != null && openTable.tournamentId === t.id;
+  const plays = t.me?.status === "REGISTERED" && t.me.active && !t.me.excluded;
   return (
     <>
-      {openTable && openTable.tournamentId === t.id ? (
-        <>
-          <StartCard table={openTable} starting={game.starting} onStart={game.start} />
-          <ResultsButton t={t} />
-          {t.me?.status === "REGISTERED" && (
-            <LeaveRow
-              title="Odlazite s turnira?"
-              text="Ekipa postaje Neaktivna i ne igra sljedeća kola. Odigrana kola ostaju u poretku."
-              onLeave={async () => {
-                await arrivalAPI(t.id, "leave");
-                onChanged();
-              }}
-            />
-          )}
-        </>
+      {atTable ? (
+        <StartCard table={{...openTable, kolo: tableKolo(openTable, t.rounds)}} starting={game.starting} onStart={game.start} />
       ) : (
-        <>
-          <TodayCard t={t} />
-          <ResultsButton t={t} />
-        </>
+        <TodayCard t={t} />
+      )}
+      {plays && (
+        <LeaveRow
+          {...(atTable ? LEAVE_AT_TABLE : LEAVE_BETWEEN_TOURNAMENT)}
+          onLeave={async () => {
+            await arrivalAPI(t.id, "leave");
+            onChanged();
+          }}
+        />
       )}
       {game.error && <ErrorNote>{game.error}</ErrorNote>}
     </>
   );
 }
+
 
 // ---------- Sljedeća natjecanja ----------
 

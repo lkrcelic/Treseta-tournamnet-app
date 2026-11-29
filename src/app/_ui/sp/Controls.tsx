@@ -191,7 +191,8 @@ function useRovingKeys<K extends string | number>(items: TabItem<K>[], value: K,
   return {refs, onKeyDown};
 }
 
-// Scrollable pill tabs on phone (Tablica okupljanja / Round 1 / ...)
+// Scrollable pill tabs on phone (Tablica okupljanja / Round 1 / ...). size "small": Početna's Poredak i kola
+// ("Belatronika — navigacija" PocS3*): 36 px pills, 14 px text, the live dot before the name
 export function PillTabs<K extends string | number>({
   items,
   value,
@@ -199,6 +200,7 @@ export function PillTabs<K extends string | number>({
   label,
   sx,
   idPrefix,
+  size = "medium",
 }: {
   items: TabItem<K>[];
   value: K;
@@ -207,7 +209,9 @@ export function PillTabs<K extends string | number>({
   sx?: SxProps<Theme>;
   // gives the tabs ids and points them at `${idPrefix}-panel` (see tabPanelProps)
   idPrefix?: string;
+  size?: "medium" | "small";
 }) {
+  const small = size === "small";
   const {refs, onKeyDown} = useRovingKeys(items, value, onChange);
   // the picked tab scrolls into view, also when it was picked elsewhere (an address, a long name off the edge). Only the
   // strip scrolls, sideways: scrollIntoView would also scroll the page to a strip lower on it (Početna's Poredak i kola,
@@ -251,24 +255,25 @@ export function PillTabs<K extends string | number>({
             sx={{
               ...buttonBase,
               flex: "none",
-              height: 44,
-              px: "16px",
-              borderRadius: "22px",
+              height: small ? 36 : 44,
+              px: small && !on ? "14px" : "16px",
+              borderRadius: small ? "18px" : "22px",
               background: on ? color.navy : color.white,
               color: on ? color.white : color.ink,
-              fontSize: 15,
-              fontWeight: 600,
+              fontSize: small ? 14 : 15,
+              fontWeight: small && on ? 700 : 600,
               whiteSpace: "nowrap",
               display: "flex",
               alignItems: "center",
-              gap: "8px",
-              boxShadow: shadow.card,
+              gap: small ? "6px" : "8px",
+              boxShadow: small && on ? "none" : shadow.card,
               transition: "background 200ms ease, color 200ms ease",
             }}
           >
             {t.dot !== undefined && <TeamDot color={t.dot} ring={on} onNavy={on} />}
             {t.label}
-            {t.live && <LiveDot pulse={false} label="uživo" />}
+            {/* the small pills show the dot before the name; it stays after it for screen readers ("Kolo 3 uživo") */}
+            {t.live && <LiveDot pulse={false} label="uživo" size={small ? 7 : 8} sx={small ? {order: -1} : undefined} />}
           </Box>
         );
       })}

@@ -7,20 +7,24 @@ import {useTournamentResults} from "@/app/_hooks/useTournaments";
 import useEvery from "@/app/_hooks/useEvery";
 import useConferences from "@/app/_hooks/useConferences";
 import type {MyLeague} from "@/app/_interfaces/burza";
-import {splitPodium, standingsTeamHref, toStandingsRows, type StandingsRow} from "@/app/_lib/ui/standings";
+import {standingsTeamHref, toStandingsRows, type StandingsRow} from "@/app/_lib/ui/standings";
 import {toTableRows, type TableRow} from "@/app/_lib/ui/tables";
-import {mineFirst, openPill, placeKola, tableCue} from "@/app/_lib/ui/livePanel";
-import {color, shadow} from "@/app/_styles/tokens";
-import {Card, EmptyState, ErrorNote, LoadingRows, PillTabs, StandingsRows, tabPanelProps} from "@/app/_ui/sp";
+import {mineFirst, openPill, placeKola, placeMark, swipeTo, tableCue} from "@/app/_lib/ui/livePanel";
+import {TransitionLink} from "@/app/_lib/viewTransitions";
+import {color, font, shadow, tint} from "@/app/_styles/tokens";
+import {Card, ellipsis, EmptyState, ErrorNote, InitialsAvatar, LoadingRows, PillTabs, tabPanelProps} from "@/app/_ui/sp";
+import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import {PhoneRoundTables, type TableTarget} from "@/app/league/[leagueId]/daily-standings/ui/RoundTables";
 import {Box} from "@mui/material";
-import React, {useState} from "react";
+import React, {useRef, useState} from "react";
 
 // Status 3 of Početna, under the blue box ("Belatronika — navigacija" PocS3cU, PocS3cK7, PocS3bF, PocS3bKoloA2;
 // REDESIGN_PLAN.md package 2b): the competition's standings and Kola in place, chosen with pills. A league night has
 // Ukupni poredak · Dnevni poredak · Kolo 1 … (the night's Kola at the team's place), a tournament Poredak · Kolo 1 ….
 // The Kolo being played has the red dot and is open first; "Vaše mjesto" sits on top of a standings list while it
-// scrolls (the canvas's floating card). The pills switch on a tap: the canvas's animations were previews (answer 5).
+// scrolls (the canvas's floating card). The pills switch on a tap or a swipe across the panel: the canvas's
+// animations were previews (answer 5). As on the canvas: small pills, no Kolo heading over the tables (the pill names
+// it), the player's own table says Vaš stol, and the standings are one line a team (Standings below).
 // The data comes in again as on Dnevni poredak and Poredak i rezultati (every 30 s while played).
 
 // openTable: Početna's read of the player's table (the one its tick reads again, #85), for Započni / Nastavi igru on it
@@ -41,27 +45,28 @@ export function LeagueLivePanel({league, night, openTable}: {league: MyLeague; n
   const tab = picked ?? openPill(kola, live, -1);
 
   const items = [{key: -1, label: "Ukupni poredak"}, {key: 0, label: "Dnevni poredak"}, ...kola.map((n) => ({key: n, label: `Kolo ${n}`, live: live(n)}))];
+  const swipeProps = useSwipe(items, tab, setPicked);
   const rows = tab > 0 ? mineFirst(toTableRows(nightTables.filter((r) => r.round_number === tab), mine, conferences.of)) : [];
   const target = (t: TableRow): TableTarget => {
     const cue = tableCue(openTable, t);
-    return cue ? {cue, onClick: game.start} : {href: `/league/${league.league_id}/daily-standings/table/${t.id}`};
+    return cue ? {cue, onClick: game.start, badge: "Vaš stol"} : {href: `/league/${league.league_id}/daily-standings/table/${t.id}`};
   };
 
   let body: React.ReactNode;
-  if (tab === -1) body = <Standings label="Ukupni poredak" rows={season.standings ? toStandingsRows(season.standings, {myTeamNames: mine, conferenceOf: conferences.of}) : null} error={season.error} onRetry={season.reload} />;
+  if (tab === -1) body = <Standings label="Ukupni poredak" trophies rows={season.standings ? toStandingsRows(season.standings, {myTeamNames: mine, conferenceOf: conferences.of}) : null} error={season.error} onRetry={season.reload} />;
   else if (tab === 0) body = <Standings label="Dnevni poredak" rows={daily.data ? toStandingsRows(daily.data.standings, {myTeamNames: mine, conferenceOf: conferences.of}) : null} error={daily.error} onRetry={daily.reload} />;
   else
     body = (
       <>
         {game.error && <ErrorNote>{game.error}</ErrorNote>}
-        <PhoneRoundTables title={`Kolo ${tab}`} rows={rows} tableTarget={target} teamHref={(id) => `/teams/${id}`} />
+        <PhoneRoundTables title={`Kolo ${tab}`} heading={false} rows={rows} tableTarget={target} teamHref={(id) => `/teams/${id}`} />
       </>
     );
 
   return (
     <Box component="section" aria-label="Liga" sx={{flex: "none", display: "flex", flexDirection: "column", gap: "12px", mt: "4px"}}>
-      <PillTabs<number> items={items} value={tab} onChange={setPicked} label="Poredak i kola" idPrefix="pocetna-liga" />
-      <Box {...tabPanelProps("pocetna-liga", tab)} sx={{display: "flex", flexDirection: "column", gap: "10px"}}>
+      <PillTabs<number> items={items} value={tab} onChange={setPicked} label="Poredak i kola" idPrefix="pocetna-liga" size="small" />
+      <Box {...tabPanelProps("pocetna-liga", tab)} {...swipeProps} sx={{display: "flex", flexDirection: "column", gap: "10px"}}>
         {body}
       </Box>
     </Box>
@@ -78,23 +83,24 @@ export function TournamentLivePanel({id, openTable}: {id: number; openTable: Ope
   const myTeam = r?.my_team_id ?? null;
 
   const items = [{key: 0, label: "Poredak"}, ...kolos.map((k) => ({key: k.number, label: `Kolo ${k.number}`, live: k.number === r?.live_kolo}))];
+  const swipeProps = useSwipe(items, tab, setPicked);
   const kolo = kolos.find((k) => k.number === tab);
   const rows: TableRow[] = kolo ? mineFirst(toTableRows(kolo.tables).map((t) => ({...t, mine: myTeam != null && (t.teamAId === myTeam || t.teamBId === myTeam)}))) : [];
   const target = (t: TableRow): TableTarget => {
     const cue = tableCue(openTable, t);
-    return cue ? {cue, onClick: game.start} : {href: `/turniri/${id}/stol/${t.id}`};
+    return cue ? {cue, onClick: game.start, badge: "Vaš stol"} : {href: `/turniri/${id}/stol/${t.id}`};
   };
 
   return (
     <Box component="section" aria-label="Turnir" sx={{flex: "none", display: "flex", flexDirection: "column", gap: "12px", mt: "4px"}}>
-      <PillTabs<number> items={items} value={tab} onChange={setPicked} label="Poredak i kola" idPrefix="pocetna-turnir" />
-      <Box {...tabPanelProps("pocetna-turnir", tab)} sx={{display: "flex", flexDirection: "column", gap: "10px"}}>
+      <PillTabs<number> items={items} value={tab} onChange={setPicked} label="Poredak i kola" idPrefix="pocetna-turnir" size="small" />
+      <Box {...tabPanelProps("pocetna-turnir", tab)} {...swipeProps} sx={{display: "flex", flexDirection: "column", gap: "10px"}}>
         {tab === 0 || !kolo ? (
           <Standings label="Poredak turnira" rows={r ? toStandingsRows(r.standings, {highlightTeamId: myTeam}) : null} error={error} onRetry={reload} />
         ) : (
           <>
             {game.error && <ErrorNote>{game.error}</ErrorNote>}
-            <PhoneRoundTables title={`Kolo ${tab}`} rows={rows} tableTarget={target} teamHref={(tid) => `/teams/${tid}`} />
+            <PhoneRoundTables title={`Kolo ${tab}`} heading={false} rows={rows} tableTarget={target} teamHref={(tid) => `/teams/${tid}`} />
           </>
         )}
       </Box>
@@ -102,9 +108,36 @@ export function TournamentLivePanel({id, openTable}: {id: number; openTable: Ope
   );
 }
 
-// A standings list with the top three as trophies (as Ukupni poredak's podium) and, while it scrolls, "Vaše mjesto" on
-// top: the player's team's row (PocS3bF)
-function Standings({label, rows, error, onRetry}: {label: string; rows: StandingsRow[] | null; error: string | null; onRetry: () => void}) {
+// A swipe across the panel opens the pill next to the open one (swipeTo)
+function useSwipe(items: {key: number}[], tab: number, open: (k: number) => void) {
+  // where the touch started; a ref, so a refresh between the touch's start and end doesn't lose it
+  const from = useRef<{x: number; y: number} | null>(null);
+  return {
+    onTouchStart: (e: React.TouchEvent) => {
+      const t = e.touches[0];
+      from.current = t ? {x: t.clientX, y: t.clientY} : null;
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const t = e.changedTouches[0];
+      const start = from.current;
+      from.current = null;
+      if (!start || !t) return;
+      const to = swipeTo(
+        items.map((it) => it.key),
+        tab,
+        t.clientX - start.x,
+        t.clientY - start.y
+      );
+      if (to != null) open(to);
+    },
+  };
+}
+
+// A standings list as the canvas draws it (PocS3cU, PocS3bF): one line a team, the place (the top three in medal
+// colours, or as trophies on Ukupni poredak: trophies), the team's photo or initials, its name, the point
+// difference and the points; no column labels. "Vaše mjesto" floats on top while the list scrolls: the player's
+// team's line in cream with the navy bar.
+function Standings({label, rows, error, onRetry, trophies = false}: {label: string; rows: StandingsRow[] | null; error: string | null; onRetry: () => void; trophies?: boolean}) {
   if (!rows) {
     return error ? (
       <ErrorNote onRetry={onRetry}>{error}</ErrorNote>
@@ -122,17 +155,78 @@ function Standings({label, rows, error, onRetry}: {label: string; rows: Standing
     );
   }
   const mine = rows.find((r) => r.highlight) ?? null;
-  const {podium, rest} = splitPodium(rows);
+  const played = rows.some((r) => r.played > 0);
   return (
     <>
       {mine && (
-        <Card component="section" aria-label="Vaše mjesto" sx={{position: "sticky", top: "calc(8px + env(safe-area-inset-top))", zIndex: 4, p: 0, overflow: "hidden", boxShadow: shadow.cardHover, outline: `2px solid ${color.navy}`}}>
-          <StandingsRows rows={[mine]} rowHref={standingsTeamHref} />
-        </Card>
+        <Box
+          component="section"
+          aria-label="Vaše mjesto"
+          sx={{position: "sticky", top: "calc(8px + env(safe-area-inset-top))", zIndex: 4, flex: "none", borderRadius: "16px", overflow: "hidden", background: color.cream2, boxShadow: shadow.floatingRow}}
+        >
+          <Line r={mine} own medal={false} trophy={false} />
+        </Box>
       )}
-      <Card aria-label={label} sx={{p: 0, overflow: "hidden"}}>
-        <StandingsRows rows={podium.length ? rest : rows} podium={podium.length ? podium : undefined} head rowHref={standingsTeamHref} />
+      <Card component="ol" aria-label={label} sx={{p: 0, m: 0, listStyle: "none", overflow: "hidden"}}>
+        {rows.map((r) => {
+          const mark = placeMark(r.rank, played, trophies);
+          return (
+            <Box component="li" key={r.key} sx={{"& + &": {borderTop: `1px solid ${tint.navy[8]}`}}}>
+              <Line r={r} own={false} medal={mark === "medal"} trophy={mark === "trophy"} />
+            </Box>
+          );
+        })}
       </Card>
     </>
+  );
+}
+
+// One team's line: the team's page when it has one
+function Line({r, own, medal, trophy}: {r: StandingsRow; own: boolean; medal: boolean; trophy: boolean}) {
+  const href = standingsTeamHref(r);
+  const mineRow = own || r.highlight;
+  return (
+    <Box
+      component={href ? TransitionLink : "div"}
+      href={href ?? undefined}
+      sx={{
+        height: 48,
+        display: "grid",
+        gridTemplateColumns: "58px minmax(0,1fr) 52px 30px",
+        alignItems: "center",
+        gap: "10px",
+        p: "0 16px 0 12px",
+        color: color.ink,
+        textDecoration: "none",
+        WebkitTapHighlightColor: "transparent",
+        ...(mineRow && {background: color.cream2, boxShadow: shadow.mineBar}),
+        "&:active": {background: mineRow ? color.cream2 : tint.navy[4]},
+      }}
+    >
+      <Box component="span" sx={{display: "flex", alignItems: "center", gap: "8px"}}>
+        {trophy ? (
+          <Box component="span" role="img" aria-label={`${r.rank}. mjesto`} sx={{width: 22, display: "flex", justifyContent: "center", color: color.medal[r.rank - 1], "& svg": {fontSize: 22}}}>
+            <EmojiEventsRoundedIcon />
+          </Box>
+        ) : (
+          <Box
+            component="span"
+            sx={{width: 22, display: "flex", justifyContent: "center", fontFamily: font.display, fontSize: 17, fontWeight: 800, letterSpacing: "-.02em", color: medal ? color.medal[r.rank - 1] : color.navy, fontVariantNumeric: "tabular-nums"}}
+          >
+            {r.rank}
+          </Box>
+        )}
+        <InitialsAvatar name={r.name} src={r.photo} size={28} variant="paper" sx={{fontSize: 11, boxShadow: `inset 0 0 0 1px ${tint.navy[12]}`}} />
+      </Box>
+      <Box component="span" sx={{fontSize: 15, fontWeight: own ? 800 : 700, ...ellipsis}}>
+        {r.name}
+      </Box>
+      <Box component="span" sx={{textAlign: "right", fontSize: 14, fontWeight: 700, color: color.navy, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap"}}>
+        {r.diff}
+      </Box>
+      <Box component="span" sx={{textAlign: "right", fontFamily: font.display, fontSize: 20, fontWeight: 800, fontVariantNumeric: "tabular-nums"}}>
+        {r.points}
+      </Box>
+    </Box>
   );
 }
