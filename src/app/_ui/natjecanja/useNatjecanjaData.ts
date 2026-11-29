@@ -26,7 +26,16 @@ export default function useNatjecanjaData({places: wantPlaces = false}: {places?
   const leagueList = useMemo(() => leagueRead ?? [], [leagueRead]);
   const {nights, failed, reload: reloadNights} = useLeagueNights(leagueList.map((l) => l.id));
   const night = schedule?.today ?? leagueNightString();
-  const myPlaces = useMyNightPlaces(signedIn && wantPlaces, night);
+  // the leagues whose night tonight is played out: their place comes with the next read of the places, which waits
+  // for the nights (so it isn't read once before they come and again after)
+  const overTonight = leagueList
+    .filter((l) => nights[l.id]?.some((n) => n.date === night && n.over))
+    .map((l) => l.id)
+    .join(",");
+  const nightsIn = leagueList.every((l) => nights[l.id] !== undefined || failed.includes(l.id));
+  // the leagues answered (or failed: then there are no nights to wait for)
+  const leaguesIn = leagueRead != null || leaguesError;
+  const myPlaces = useMyNightPlaces(signedIn && wantPlaces && leaguesIn && nightsIn, `${night}|${overTonight}`);
   const leagueTable = useOpenTable("league");
   const tournamentTable = useOpenTable("tournament");
   const today = leagueDateString();
@@ -45,6 +54,7 @@ export default function useNatjecanjaData({places: wantPlaces = false}: {places?
             place: nightPlace(n, mine),
             ...nightPlaceIds(n, mine),
             rounds: n.rounds,
+            over: n.over,
             myPlace: myPlaces.places?.get(`${l.id}|${n.date}`) ?? null,
           })),
         };
@@ -52,7 +62,6 @@ export default function useNatjecanjaData({places: wantPlaces = false}: {places?
     [leagueList, nights, schedule, myPlaces.places]
   );
 
-  const nightsIn = leagueList.every((l) => nights[l.id] !== undefined || failed.includes(l.id));
   const loading =
     (!tournaments && !tournamentsError) ||
     (!leagueRead && !leaguesError) ||
@@ -109,12 +118,12 @@ function useLeagueNights(ids: number[]): {nights: Record<number, LeagueNightRow[
 }
 
 // the player's place on each past league night they played, by "league|date": read the first time it is wanted while
-// mounted (not again on every visit to Završeno: past nights don't change) and again when the night moves on (at
-// 08:00 last night joins Završeno), and kept for the session per player, so a later visit shows the last answer at
-// once while it is read again
+// mounted (not again on every visit to Završeno: past nights don't change) and again when what is over changes
+// (`over`: the night, which moves on at 08:00, and the leagues whose night tonight is played out), and kept for the
+// session per player, so a later visit shows the last answer at once while it is read again
 let placesCache: {userId: number; places: Map<string, number>} | null = null;
 
-function useMyNightPlaces(wanted: boolean, night: string): {places: Map<string, number> | null; error: string | null; reload: () => void} {
+function useMyNightPlaces(wanted: boolean, over: string): {places: Map<string, number> | null; error: string | null; reload: () => void} {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   // who is signed in now: an answer for someone before them is dropped
   const current = useRef(userId);
@@ -134,7 +143,7 @@ function useMyNightPlaces(wanted: boolean, night: string): {places: Map<string, 
   }, []);
   useEffect(() => {
     if (!wanted || userId == null) return;
-    const key = `${userId}|${nonce}|${night}`;
+    const key = `${userId}|${nonce}|${over}`;
     if (asked.current === key) return;
     asked.current = key;
     setError(null);
@@ -146,6 +155,6 @@ function useMyNightPlaces(wanted: boolean, night: string): {places: Map<string, 
         if (alive.current) setPlaces(map);
       })
       .catch((e) => alive.current && current.current === userId && setError(e instanceof Error ? e.message : "Mjesta po večerima nisu se učitala."));
-  }, [wanted, userId, nonce, night]);
+  }, [wanted, userId, nonce, over]);
   return {places: places && placesCache?.userId === userId ? places : null, error, reload};
 }

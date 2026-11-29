@@ -2,6 +2,7 @@ import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import {leagueNightString} from "@/app/_lib/dates";
 import {prisma} from "@/app/_lib/prisma";
 import {getLeagueStandingsOfNights} from "@/app/_lib/service/league/getStandingsByDate";
+import {tonightOverLeagues} from "@/app/_lib/service/league/nights";
 import type {MyNightPlace} from "@/app/_interfaces/burza";
 import type {Viewer} from "@/app/_lib/players/privacy";
 
@@ -12,7 +13,8 @@ const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 // at two places, as the Rezultati row opens it). Who played a table is its lineup (RoundPlayer), or the team's roster
 // when it has none (ratedPlayerIds, as the player's Zadnje večeri): a player who left a team keeps its nights, one who
 // joined later doesn't get them, a substitute gets the team they sat in for. A night the team came to and didn't play a
-// Kolo of isn't one. Tonight's night is Uživo's, so only the nights before it. All the nights' tables in one read.
+// Kolo of isn't one. Tonight's night only once it is played out (tonightOverLeagues: before that it is Uživo's). All
+// the nights' tables in one read.
 export async function myNightPlaces(viewer: Viewer): Promise<MyNightPlace[]> {
   const tonight = leagueNightString();
   // each past published table the player sat at and finished, with the team they sat in for (as Zadnje večeri: no bye
@@ -26,7 +28,7 @@ export async function myNightPlaces(viewer: Viewer): Promise<MyNightPlace[]> {
         AND r.open = false
         AND r.team1_id <> ${BYE_TEAM_ID}
         AND r.team2_id <> ${BYE_TEAM_ID}
-        AND r.round_date < ${tonight}::DATE
+        AND r.round_date <= ${tonight}::DATE
         AND (r.id IN (SELECT round_id FROM "RoundPlayer" WHERE player_id = ${viewer.id})
           OR r.team1_id IN (SELECT team_id FROM "TeamPlayer" WHERE player_id = ${viewer.id})
           OR r.team2_id IN (SELECT team_id FROM "TeamPlayer" WHERE player_id = ${viewer.id}))
@@ -44,7 +46,10 @@ export async function myNightPlaces(viewer: Viewer): Promise<MyNightPlace[]> {
     if (!had || row.tables > had.tables || (row.tables === had.tables && row.team_id < had.team_id)) teamOf.set(key, row);
   }
 
-  const picked = Array.from(teamOf.values());
+  // tonight's only where the night is played out
+  const tonightLeagues = Array.from(new Set(Array.from(teamOf.values()).filter((p) => p.night === tonight).map((p) => p.league_id)));
+  const over = await tonightOverLeagues(tonightLeagues, tonight);
+  const picked = Array.from(teamOf.values()).filter((p) => p.night < tonight || over.has(p.league_id));
   const tables = await getLeagueStandingsOfNights(picked.map(({league_id, night}) => ({league_id, night})));
   const places: MyNightPlace[] = [];
   for (const p of picked) {

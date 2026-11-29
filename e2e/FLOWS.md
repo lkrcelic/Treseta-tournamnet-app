@@ -187,6 +187,7 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Natjecanja · Završeno: Rezultati, Otkazano, večer lige s brojem okupljanja i svojim Dnevnim poretkom; Natrag s turnira vraća na Završeno | igrač | `tests/navigacija/nav-natjecanja.spec.ts` › Natjecanja · Završeno: najnovije prvo… |
 | Natjecanja · Završeno: mjesto ekipe na večeri lige koju je igrala (iz Dnevnog poretka), Rezultati na večeri koju nije | igrač | `tests/navigacija/nav-natjecanja.spec.ts` › Natjecanja · Završeno: večer lige koju je ekipa igrala… |
 | Natjecanja · Uživo: kolo lige objavljeno dok je kartica otvorena dođe na čitanju od 30 s | igrač | `tests/navigacija/nav-natjecanja-uzivo.spec.ts` › Natjecanja · Uživo: kolo lige objavljeno dok je kartica otvorena… |
+| Natjecanja · Uživo: večer lige koja odigra svoj Broj kola prelazi u Završeno s mjestom ekipe, bez čekanja 08:00 | igrač | `tests/navigacija/nav-natjecanja-uzivo.spec.ts` › Natjecanja · Uživo: večer lige koja odigra svoj Broj kola… |
 | Natjecanja · Završeno: konačno mjesto ekipe na turniru koji je odigrala | igrač | `tests/navigacija/nav-natjecanja-zavrseno.spec.ts` › Natjecanja · Završeno: turnir koji je ekipa odigrala do kraja… |
 | Natjecanja kao gost: bez Igraš, Tvoje traži prijavu | gost | `tests/navigacija/nav-natjecanja.spec.ts` › Natjecanja kao gost… |
 | Zajednica: Igrači, Ekipe, Rejting i Karta za igrača, gost samo Kartu koju otvara bez prijave | igrač, gost | `tests/navigacija/nav-zajednica.spec.ts` › Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu… |

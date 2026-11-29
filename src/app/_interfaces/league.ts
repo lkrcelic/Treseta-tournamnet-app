@@ -150,6 +150,9 @@ export const MOVE_TO_PAST_ERROR = "Večer se može premjestiti samo na današnji
 // Okupljanje. rounds_per_night: its own Broj kola (null: the league's); planned_rounds: how many rounds it plays, its own
 // or the league's. location: its own place (null: the league's); place: where it is played, its own or the league's
 // (null: nowhere set). second_location: its Druga lokacija, played at the same time (null: a one-place night).
+// over: the night is over: an earlier night with a Kolo by its date, tonight's (until 08:00) once played out: every
+// place has played the night's Broj kola, every table closed and no Kolo beyond it still on (Bela's DECISIONS 104,
+// 115); a coming night, or tonight still on, not.
 export type LeagueNightRow = {
   date: string;
   played: boolean;
@@ -163,6 +166,7 @@ export type LeagueNightRow = {
   location: NightLocation | null;
   place: NightLocation | null;
   second_location: NightLocation | null;
+  over: boolean;
 };
 
 export const LeagueTeamAddRequestValidation = z.object({

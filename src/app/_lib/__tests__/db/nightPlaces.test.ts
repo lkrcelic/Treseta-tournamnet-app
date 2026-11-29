@@ -19,7 +19,7 @@ import {addPlayerToTeam} from "@/app/_lib/service/team/addPlayer";
 //   A's Kolo 2 there, against D, was left open.
 // Two weeks ago A beat C, with O in C's lineup; team "0" came and got no table (in Dnevni poredak with zeros, ahead of
 //   C by name: C 3rd). Then L joined A through the app (its finished tables keep A alone as their lineup).
-// Last week A beat B, S sitting in for B; C didn't play; a draft C–B is no game. Tonight C plays again (Uživo's).
+// Last week A beat B, S sitting in for B; C didn't play; a draft C–B is no game. Tonight C is at a table (Uživo's).
 
 const tag = `np${Date.now()}`;
 const tonight = leagueNight();
@@ -96,7 +96,9 @@ before(async () => {
   const lastWeekAB = await table(lastWeek, "A", "B");
   await lineup(lastWeekAB, "B", ["B", "S"]);
   await table(lastWeek, "C", "B", {status: "DRAFT", stol: 2});
-  await table(tonight, "C", "B");
+  // tonight's table is still being played: the night is Uživo's (played out, it would come with the places:
+  // tonightOver.test.ts)
+  await table(tonight, "C", "B", {open: true});
   // X's account is off: not in Igrači
   await prisma.player.update({where: {id: players.X}, data: {active: false}});
 });

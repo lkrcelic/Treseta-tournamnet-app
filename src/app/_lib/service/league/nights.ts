@@ -1,5 +1,6 @@
 import {LeagueNightAdd, LeagueNightRow, LeagueNightUpdate, MAX_NIGHTS_ERROR, MOVE_TO_PAST_ERROR, NIGHT_TAKEN, PAST_NIGHT_ERROR, secondPlaceError} from "@/app/_interfaces/league";
-import {leagueDateString} from "@/app/_lib/dates";
+import {leagueDateString, leagueNightString} from "@/app/_lib/dates";
+import {tonightOver} from "@/app/_lib/leagueArrival";
 import {effectiveLocation, effectiveTime, LOCATION_SELECT, locationOf, MAX_NIGHTS, secondLocationOf} from "@/app/_lib/nights";
 import {locationRefused} from "@/app/_lib/service/location/locations";
 import {prisma} from "@/app/_lib/prisma";
@@ -38,6 +39,83 @@ function checkSecondPlace(first: number | null, leagueFirst: number | null, seco
   if (error) throw new InvalidResultError(error);
 }
 
+type TonightTable = {league_id: number; round_number: number | null; open: boolean; location_slot: number | null};
+
+// Tonight's published tables of these leagues, as tonightOver reads them
+async function tonightTables(leagueIds: number[], tonight: string): Promise<TonightTable[]> {
+  return prisma.$queryRaw<TonightTable[]>`
+      SELECT lr.league_id, r.round_number, r.open, r.location_slot
+      FROM "LeagueRound" lr
+               JOIN "Round" r ON r.id = lr.round_id
+      WHERE lr.league_id IN (${Prisma.join(leagueIds)})
+        AND r.round_date = ${tonight}::DATE
+        AND r.status = 'PUBLISHED'`;
+}
+
+// The places of tonight's two-place nights that have something tonight: a team Podjela put there, or a table of any
+// status (a Skica too), by league
+async function slotsInUse(leagueIds: number[], tonight: string): Promise<Map<number, Set<number>>> {
+  const used = new Map<number, Set<number>>();
+  if (leagueIds.length === 0) return used;
+  const rows = await prisma.$queryRaw<{league_id: number; slot: number}[]>`
+      SELECT league_id, slot
+      FROM "LeagueNightTeam"
+      WHERE league_id IN (${Prisma.join(leagueIds)})
+        AND night = ${tonight}::DATE
+      UNION
+      SELECT lr.league_id, r.location_slot AS slot
+      FROM "LeagueRound" lr
+               JOIN "Round" r ON r.id = lr.round_id
+      WHERE lr.league_id IN (${Prisma.join(leagueIds)})
+        AND r.round_date = ${tonight}::DATE
+        AND r.location_slot IS NOT NULL`;
+  for (const r of rows) {
+    const league = Number(r.league_id);
+    if (!used.has(league)) used.set(league, new Set());
+    used.get(league)!.add(Number(r.slot));
+  }
+  return used;
+}
+
+type TonightNight = {rounds_per_night: number | null; two_places: boolean};
+
+// A league's night tonight is played out (Bela's DECISIONS 104, tonightOver): every place has played the night's Broj
+// kola (Treseta: both places play the same, BELA_SYNC.md · Lokacije), every table of it closed, and no Kolo beyond it is
+// still on. A place of a two-place night with nothing at all tonight (no team placed there and no table, not even a
+// Skica: Podjela put every team at the other) plays nothing, so the night ends with the place that plays (Bela's
+// DECISIONS 115). night: tonight's row (null: none); leagueRounds: the league's Broj kola; used: the places in use
+// tonight (slotsInUse), for a two-place night.
+function playedOut(tables: TonightTable[], night: TonightNight | null, leagueRounds: number, used: Set<number> | undefined): boolean {
+  const row = night && {planned_rounds: night.rounds_per_night ?? leagueRounds, two_places: night.two_places};
+  if (row?.two_places) {
+    const playing = [1, 2].filter((slot) => tables.some((t) => t.location_slot === slot) || used?.has(slot));
+    if (playing.length === 1) return tonightOver(tables, row, playing[0]);
+  }
+  return tonightOver(tables, row, null);
+}
+
+// The leagues (of those given) whose night tonight is played out (playedOut). Before 08:00 that ends the night for
+// Natjecanja (Uživo → Završeno) as Potvrda dolaska already ends it; at 08:00 the date does.
+export async function tonightOverLeagues(leagueIds: number[], tonight: string = leagueNightString()): Promise<Set<number>> {
+  const over = new Set<number>();
+  if (leagueIds.length === 0) return over;
+  const [tables, leagues] = await Promise.all([
+    tonightTables(leagueIds, tonight),
+    prisma.league.findMany({
+      where: {league_id: {in: leagueIds}},
+      select: {league_id: true, rounds_per_night: true, nights: {where: {night: nightValue(tonight)}, select: {rounds_per_night: true, second_location_id: true}}},
+    }),
+  ]);
+  const twoPlaces = leagues.filter((l) => l.nights[0]?.second_location_id != null).map((l) => l.league_id);
+  const used = await slotsInUse(twoPlaces, tonight);
+  for (const l of leagues) {
+    const n = l.nights[0];
+    const own = tables.filter((t) => Number(t.league_id) === l.league_id);
+    if (playedOut(own, n ? {...n, two_places: n.second_location_id != null} : null, l.rounds_per_night, used.get(l.league_id))) over.add(l.league_id);
+  }
+  return over;
+}
+
 // How many rounds each night of a league has published, by "YYYY-MM-DD" (a night with only a draft isn't played yet)
 async function publishedRounds(leagueId: number): Promise<Map<string, number>> {
   const rows = await prisma.$queryRaw<{night: Date; rounds: number}[]>`
@@ -66,6 +144,18 @@ export async function listLeagueNights(leagueId: number): Promise<LeagueNightRow
   });
   if (!league) return null;
   const published = await publishedRounds(leagueId);
+  // tonight's night, once a Kolo is out: is it played out? (its tables only: the night and the league are read above)
+  const tonight = leagueNightString();
+  const tonightRow = league.nights.find((n) => isoDate(n.night) === tonight) ?? null;
+  const twoPlacesTonight = tonightRow?.secondLocation != null;
+  const overTonight =
+    (published.get(tonight) ?? 0) > 0 &&
+    playedOut(
+      await tonightTables([leagueId], tonight),
+      tonightRow && {...tonightRow, two_places: twoPlacesTonight},
+      league.rounds_per_night,
+      twoPlacesTonight ? (await slotsInUse([leagueId], tonight)).get(leagueId) : undefined
+    );
   return league.nights.map((n) => {
     const date = isoDate(n.night);
     const rounds = published.get(date) ?? 0;
@@ -82,6 +172,8 @@ export async function listLeagueNights(leagueId: number): Promise<LeagueNightRow
       location: locationOf(n),
       place: effectiveLocation(n, league),
       second_location: secondLocationOf(n),
+      // an earlier night with a Kolo is over by its date, tonight's once played out
+      over: date < tonight ? rounds > 0 : date === tonight && overTonight,
     };
   });
 }
@@ -213,6 +305,8 @@ export async function updateLeagueNight(leagueId: number, date: string, change: 
       location: locationOf(updated),
       place: effectiveLocation(updated, updated.league),
       second_location: secondLocationOf(updated),
+      // only a night not played yet changes here
+      over: false,
     };
   });
 }

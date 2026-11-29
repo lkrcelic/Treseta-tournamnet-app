@@ -32,8 +32,9 @@ export type NatTournament = {
 };
 
 // a league night: time and place as it is played (its own or the league's; placeId: that place, for Karta); rounds: the
-// Kolos published that night; myPlace: the player's team's place on it, once played (GET /api/schedule/places)
-export type NatNight = {date: string; time: string | null; place: string | null; placeId?: number | null; otherPlaceId?: number | null; rounds: number; myPlace?: number | null};
+// Kolos published that night; myPlace: the player's team's place on it, once played (GET /api/schedule/places); over:
+// the night is over (the nights read's `over`: tonight's once played out, DECISIONS 115)
+export type NatNight = {date: string; time: string | null; place: string | null; placeId?: number | null; otherPlaceId?: number | null; rounds: number; myPlace?: number | null; over?: boolean};
 
 export type NatLeague = {
   league_id: number;
@@ -178,11 +179,12 @@ export function nightPlace(row: {date: string; place: {name: string} | null}, mi
   return row.place?.name ?? null;
 }
 
-// A league night: Uživo tonight once a Kolo is out (until 08:00); Završeno once past and played; Sljedeće when it is
-// still to come and has its time and its place (answer 22; tonight before its first Kolo too). A past night without
-// a Kolo, or a coming one without a time or a place, is in none.
+// A league night: Uživo tonight once a Kolo is out, until it is played out (every place its Broj kola, the user 29.11.,
+// as a tournament leaves when its last Kolo is played) or 08:00 comes; Završeno once played out or past and played;
+// Sljedeće when it is still to come and has its time and its place (answer 22; tonight before its first Kolo too). A
+// past night without a Kolo, or a coming one without a time or a place, is in none.
 export function tabOfNight(n: NatNight, night: string): NatTab | null {
-  if (n.date === night && n.rounds > 0) return "uzivo";
+  if (n.date === night && n.rounds > 0) return n.over ? "zavrseno" : "uzivo";
   if (n.date < night) return n.rounds > 0 ? "zavrseno" : null;
   return n.time && n.place ? "sljedece" : null;
 }

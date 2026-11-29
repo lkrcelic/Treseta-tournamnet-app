@@ -152,6 +152,22 @@ test("Završeno: a league night the player's team played says its place that nig
   assert.deepEqual(rows("sljedece", {leagues: [league({mine: true, nights: [night("2026-12-02", {myPlace: 2})]})]})[0].chip, {kind: "igras"});
 });
 
+test("tonight's league night leaves Uživo for Završeno once played out, before 08:00 (the user, 29.11.), with its place", () => {
+  assert.equal(tabOfNight(night(TODAY, {rounds: 3, over: true}), TODAY), "zavrseno");
+  assert.equal(tabOfNight(night(TODAY, {rounds: 3, over: false}), TODAY), "uzivo");
+  const leagues = [league({league_id: 3, mine: true, nights: [night("2026-11-21", {rounds: 3}), night(TODAY, {rounds: 3, over: true, myPlace: 2})]})];
+  assert.deepEqual(rows("uzivo", {leagues}), []);
+  const done = rows("zavrseno", {leagues});
+  assert.deepEqual(
+    done.map((r) => [r.key, r.chip, r.sub, r.live]),
+    [
+      [`l3-${TODAY}`, {kind: "mjesto", place: 2}, "2. okupljanje · Lanterna", false],
+      ["l3-2026-11-21", {kind: "rezultati"}, "1. okupljanje · Lanterna", false],
+    ]
+  );
+  assert.equal(done[0].href, `/league/3/daily-standings?date=${TODAY}`);
+});
+
 test("the place's pill has a medal for the first three places only: gold, silver, bronze", () => {
   assert.deepEqual([1, 2, 3, 4, 12].map(placeMedal), [0, 1, 2, null, null]);
   assert.equal(chipLabel({kind: "mjesto", place: 12}).text, "12. mjesto");
