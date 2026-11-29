@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {chipLabel, natjecanjaGroups, natjecanjaRows, nightPlace, nightPlaceIds, tabOfNight, tabOfTournament, type NatLeague, type NatTournament} from "@/app/_lib/ui/natjecanja";
+import {chipLabel, natjecanjaGroups, natjecanjaRows, nightPlace, nightPlaceIds, placeMedal, tabOfNight, tabOfTournament, type NatLeague, type NatTournament} from "@/app/_lib/ui/natjecanja";
 
 // Natjecanja (REDESIGN_PLAN.md package 3): one list of tournaments and league nights, four tabs, by month
 
@@ -133,7 +133,28 @@ test("Završeno: newest first, the team's place or Rezultati, Otkazano; a league
   assert.equal(second.href, "/league/3/daily-standings?date=2026-11-12");
   assert.equal(list.find((r) => r.key === "t1")?.sub, "Kartaš · 16 ekipa");
   assert.equal(list.find((r) => r.key === "t3")?.sub, "Kartaš");
-  assert.deepEqual(chipLabel({kind: "mjesto", place: 3}), {text: "3.", aria: "Vaše mjesto: 3."});
+  assert.deepEqual(chipLabel({kind: "mjesto", place: 3}), {text: "3. mjesto", aria: "Vaše mjesto: 3."});
+});
+
+test("Završeno: a league night the player's team played says its place that night, one it didn't play Rezultati (the user, 29.11.)", () => {
+  const list = rows("zavrseno", {
+    leagues: [league({league_id: 3, mine: true, nights: [night("2026-11-05", {rounds: 3, myPlace: 5}), night("2026-11-12", {rounds: 3, myPlace: null}), night("2026-11-19", {rounds: 3, myPlace: 1})]})],
+  });
+  assert.deepEqual(
+    list.map((r) => [r.key, r.chip]),
+    [
+      ["l3-2026-11-19", {kind: "mjesto", place: 1}],
+      ["l3-2026-11-12", {kind: "rezultati"}],
+      ["l3-2026-11-05", {kind: "mjesto", place: 5}],
+    ]
+  );
+  // only a played night: a coming one with a place read (it can't have one) is still Sljedeće's, with no place
+  assert.deepEqual(rows("sljedece", {leagues: [league({mine: true, nights: [night("2026-12-02", {myPlace: 2})]})]})[0].chip, {kind: "igras"});
+});
+
+test("the place's pill has a medal for the first three places only: gold, silver, bronze", () => {
+  assert.deepEqual([1, 2, 3, 4, 12].map(placeMedal), [0, 1, 2, null, null]);
+  assert.equal(chipLabel({kind: "mjesto", place: 12}).text, "12. mjesto");
 });
 
 test("the rows go into months in their order (Studeni, Prosinac)", () => {

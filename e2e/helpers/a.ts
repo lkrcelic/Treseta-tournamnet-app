@@ -21,7 +21,8 @@
 //
 // What each role should see comes from the app's own words: permissions.ts (DECISIONS #86: an organizer runs their
 // own tournaments, makes and edits teams, sees the Igrači directory, and nothing of the league), the pages' comments
-// (Sponzori, Ekipe and Igrači send whoever may not to Početna, DECISIONS #46; an admin screen on the phone tells
+// (Sponzori sends whoever may not to Početna, DECISIONS #46, and so do Ekipe and Igrači on the computer, while a
+// player's phone reads them, DECISIONS 114; an admin screen on the phone tells
 // anyone who doesn't manage it "Ovo se uređuje na računalu.", #36; a table is the admin's scorepad, Pregled stola
 // for anyone else and the game for its own players, #60), publicPaths.ts (what a guest may open) and middleware.ts (a
 // guest is sent to Prijava, which comes back with ?next=).
@@ -507,10 +508,11 @@ export const PAGES: Row[] = [
   {route: "/round/lineup/[roundId]", path: (ids) => `/round/lineup/${ids.otherTable}`, all: says(NOT_YOUR_ROUND), admin: h("Tko igra ovu rundu?")},
 
   // players and teams: a player's own pages for everyone logged in; the directories (Igrači, Ekipe) for whoever may
-  // see them (an organizer too, DECISIONS #86), on the computer opened on the first in the list; players to Početna (#46)
-  {route: "/players", path: () => "/players", player: "home", all: per(h("Igrači"), at("the first player", () => /^\/players\/\d+$/, h("Igrači")))},
+  // see them (an organizer too, DECISIONS #86), on the computer opened on the first in the list; a player's phone gets
+  // them to read (Zajednica, DECISIONS 114), a player's computer goes to Početna (#46)
+  {route: "/players", path: () => "/players", player: per(h("Igrači"), "home"), all: per(h("Igrači"), at("the first player", () => /^\/players\/\d+$/, h("Igrači")))},
   {route: "/players/[playerId]", path: (ids) => `/players/${ids.player.id}`, all: h((ids) => ids.player.name)},
-  {route: "/teams", path: () => "/teams", player: "home", all: per(h("Ekipe"), at("the first team", () => /^\/teams\/\d+$/, h("Ekipe")))},
+  {route: "/teams", path: () => "/teams", player: per(h("Ekipe"), "home"), all: per(h("Ekipe"), at("the first team", () => /^\/teams\/\d+$/, h("Ekipe")))},
   {route: "/teams/[teamId]", path: (ids) => `/teams/${ids.team.id}`, all: h((ids) => ids.team.name)},
   {route: "/profile", path: () => "/profile", player: h("player"), organizer: h("organizer"), admin: h("admin")},
   {route: "/raspored", path: () => "/raspored", all: h("Raspored")},

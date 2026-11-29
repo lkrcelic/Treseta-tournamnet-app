@@ -203,6 +203,7 @@ const ROWS: Row[] = [
   // the round the player plays now; the organizer and the admin play at no table tonight
   {method: "GET", route: "/api/rounds/open", guard: "user", allowed: refused(404, "Trenutno nemaš otvorenu rundu."), as: {player: status(200)}},
   {method: "GET", route: "/api/schedule", guard: "user", allowed: status(200)},
+  {method: "GET", route: "/api/schedule/places", guard: "user", allowed: status(200)},
   {method: "GET", route: "/api/ratings", guard: "user", allowed: status(200)},
   {method: "GET", route: "/api/ratings/[playerId]", params: (i) => ({playerId: i.partner}), guard: "user", allowed: status(200)},
 
@@ -362,6 +363,7 @@ const ROWS: Row[] = [
   {method: "PATCH", route: "/api/admin/players/[id]", params: (i) => ({id: i.partner}), body: INVALID, guard: "admin", allowed: status(400)},
   {method: "DELETE", route: "/api/admin/players/[id]", note: "a player who isn't there", params: () => ({id: NONE}), guard: "admin", allowed: refused(404, "Igrač ne postoji.")},
   {method: "PATCH", route: "/api/admin/players/[id]/active", params: (i) => ({id: i.partner}), body: INVALID, guard: "admin", allowed: status(400)},
+  {method: "GET", route: "/api/players", guard: "user", allowed: status(200)},
   {method: "GET", route: "/api/players/search", query: "q=an", guard: "user", allowed: status(200)},
   {method: "GET", route: "/api/players/[id]", params: (i) => ({id: i.partner}), guard: "user", allowed: status(200)},
   {method: "PATCH", route: "/api/players/[id]", note: "one's own profile", params: (_, me) => ({id: me}), body: INVALID, guard: "user", allowed: status(400)},

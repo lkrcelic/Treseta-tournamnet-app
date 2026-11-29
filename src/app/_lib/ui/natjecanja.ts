@@ -32,8 +32,8 @@ export type NatTournament = {
 };
 
 // a league night: time and place as it is played (its own or the league's; placeId: that place, for Karta); rounds: the
-// Kolos published that night
-export type NatNight = {date: string; time: string | null; place: string | null; placeId?: number | null; otherPlaceId?: number | null; rounds: number};
+// Kolos published that night; myPlace: the player's team's place on it, once played (GET /api/schedule/places)
+export type NatNight = {date: string; time: string | null; place: string | null; placeId?: number | null; otherPlaceId?: number | null; rounds: number; myPlace?: number | null};
 
 export type NatLeague = {
   league_id: number;
@@ -131,7 +131,7 @@ export function natjecanjaRows(input: {
         time: n.time,
         name: l.name,
         sub: where === "zavrseno" ? join([`${gathered}. okupljanje`, n.place]) : where === "uzivo" ? join([n.place]) : join([n.time, n.place]),
-        chip: where === "uzivo" ? (l.mine && leagueStol != null ? {kind: "stol", table: leagueStol} : l.mine ? {kind: "igras"} : {kind: "prati"}) : where === "zavrseno" ? {kind: "rezultati"} : l.mine ? {kind: "igras"} : null,
+        chip: where === "uzivo" ? (l.mine && leagueStol != null ? {kind: "stol", table: leagueStol} : l.mine ? {kind: "igras"} : {kind: "prati"}) : where === "zavrseno" ? endChip(n) : l.mine ? {kind: "igras"} : null,
         // TEMPORARY until the league sign-up flow is designed (answer 21): a league opens its standings, no Prijavi.
         // Tonight's and a past night open that night's Dnevni poredak.
         href: where === "uzivo" ? `/league/${l.league_id}/daily-standings` : where === "zavrseno" ? `/league/${l.league_id}/daily-standings?date=${n.date}` : `/league/${l.league_id}/standings`,
@@ -143,6 +143,11 @@ export function natjecanjaRows(input: {
   // what is to come nearest first; what is played and what is over newest first
   const asc = tab === "sljedece" || tab === "tvoje";
   return rows.sort((a, b) => (asc ? 1 : -1) * (a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? "") || a.name.localeCompare(b.name, "hr")));
+}
+
+// a played night: the team's place when it played that night (the user, 29.11.), otherwise Rezultati
+function endChip(n: NatNight): NatChip {
+  return n.myPlace != null && n.myPlace > 0 ? {kind: "mjesto", place: n.myPlace} : {kind: "rezultati"};
 }
 
 // Sljedeće: still to come (a tournament not started, its day today or later, the day lasting until 08:00 as
@@ -221,6 +226,12 @@ export function natjecanjaGroups(rows: NatRow[], tab: NatTab, night: string): Na
   return groups;
 }
 
+// The place's pill has a medal for the first three places (the user, 29.11.: "medal if I was top 3"), gold, silver or
+// bronze; null from the fourth on
+export function placeMedal(place: number): 0 | 1 | 2 | null {
+  return place >= 1 && place <= 3 ? ((place - 1) as 0 | 1 | 2) : null;
+}
+
 // What a state says, for its pill and for screen readers
 export function chipLabel(c: NatChip): {text: string; aria: string} {
   switch (c.kind) {
@@ -237,7 +248,7 @@ export function chipLabel(c: NatChip): {text: string; aria: string} {
     case "prati":
       return {text: "Prati", aria: "Prati uživo"};
     case "mjesto":
-      return {text: `${c.place}.`, aria: `Vaše mjesto: ${c.place}.`};
+      return {text: `${c.place}. mjesto`, aria: `Vaše mjesto: ${c.place}.`};
     case "rezultati":
       return {text: "Rezultati", aria: "Rezultati"};
     case "otkazano":

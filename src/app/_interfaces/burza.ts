@@ -155,3 +155,6 @@ export type MyLeagueTonight = {
 };
 
 export type MySchedule = {today: string; leagues: MyLeague[]};
+
+// the player's team's place on a past league night it played (GET /api/schedule/places, Natjecanja · Završeno)
+export type MyNightPlace = {league_id: number; date: string; place: number};

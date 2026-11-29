@@ -2,13 +2,15 @@
 
 import useAdminPlayers from "@/app/_hooks/useAdminPlayers";
 import {useRestoredState, useScrollMemory} from "@/app/_hooks/useBackRestore";
+import useNavStack from "@/app/_hooks/useNavStack";
+import usePlayerDirectory from "@/app/_hooks/usePlayerDirectory";
 import useTeams from "@/app/_hooks/useTeams";
 import {DIRECTORY_PAGE, filterPlayers, filterTeams, joinedLabel, PLAYER_SORTS, PlayerSort, sortPlayers} from "@/app/_lib/ui/directory";
 import {teamInitial} from "@/app/_lib/ui/profiles";
 import {count, NOUN, NounForms} from "@/app/_lib/ui/text";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {buttonBase, ellipsis, EmptyState, ErrorState, IconCircleButton, InitialsAvatar, LoadingRows, LoadMoreButton, Screen, SearchInput, Segmented, SuccessNote} from "@/app/_ui/sp";
+import {buttonBase, ellipsis, EmptyState, ErrorState, IconCircleButton, InitialsAvatar, LoadingRows, LoadMoreButton, PageBar, Screen, SearchInput, Segmented, SuccessNote} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import LinkRoundedIcon from "@mui/icons-material/LinkRounded";
@@ -20,9 +22,12 @@ import {AdminTabBar, AdminTab} from "./AdminTabBar";
 type Row = {id: number; href: string; name: string; letters?: string; src?: string | null; sub: string; tag?: "admin" | "inactive"};
 
 // Ekipe and Igrači on the admin's phone (admin-mobile 31, 34): every team or player with a search, 12 at a time
-// ("Učitaj još"), each opening its page. The search and the scroll come back with Back.
+// ("Učitaj još"), each opening its page. The search and the scroll come back with Back. A player's phone (Zajednica,
+// the user 29.11.) gets the same list to read: the top row (Natrag · title · Početna) instead of the admin's header
+// and bottom bar, and no action.
 function DirectoryPhone({
   tab,
+  player = false,
   eyebrow,
   title,
   memory,
@@ -38,6 +43,7 @@ function DirectoryPhone({
   controls,
 }: {
   tab: AdminTab;
+  player?: boolean;
   eyebrow: string;
   title: string;
   memory: string;
@@ -49,11 +55,12 @@ function DirectoryPhone({
   onRetry: () => void;
   noun: NounForms;
   empty: (searching: boolean) => string;
-  action: React.ReactNode;
+  action?: React.ReactNode;
   notice?: React.ReactNode;
   // under the search (the Igrači order); a change starts again from the first page, at the top
   controls?: (resetPages: () => void) => React.ReactNode;
 }) {
+  const nav = useNavStack(title, "/zajednica");
   const [query, setQuery] = useRestoredState(`${memory}-query`, "");
   const [pages, setPages] = useRestoredState(`${memory}-pages`, 1);
   const scroller = useScrollMemory(memory);
@@ -70,15 +77,19 @@ function DirectoryPhone({
 
   return (
     <Screen fill gap={14}>
-      <Box component="header" sx={{flex: "none", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "12px", px: "4px"}}>
-        <Box sx={{display: "flex", flexDirection: "column", gap: "6px", minWidth: 0}}>
-          <Box sx={{fontSize: 13, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.navy}}>{eyebrow}</Box>
-          <Box component="h1" sx={{m: 0, fontFamily: font.display, fontSize: 32, fontWeight: 800, lineHeight: 1.05, letterSpacing: "-.02em"}}>
-            {title}
+      {player ? (
+        <PageBar title={title} nav={nav} />
+      ) : (
+        <Box component="header" sx={{flex: "none", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "12px", px: "4px"}}>
+          <Box sx={{display: "flex", flexDirection: "column", gap: "6px", minWidth: 0}}>
+            <Box sx={{fontSize: 13, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.navy}}>{eyebrow}</Box>
+            <Box component="h1" sx={{m: 0, fontFamily: font.display, fontSize: 32, fontWeight: 800, lineHeight: 1.05, letterSpacing: "-.02em"}}>
+              {title}
+            </Box>
           </Box>
+          {action}
         </Box>
-        {action}
-      </Box>
+      )}
       <SearchInput
         variant="white"
         height={52}
@@ -141,14 +152,13 @@ function DirectoryPhone({
           </Box>
         )}
       </Box>
-      <AdminTabBar active={tab} />
+      {!player && <AdminTabBar active={tab} />}
     </Screen>
   );
 }
 
-// Ekipe (31): "2 igrača · Liga Utorak, Liga Četvrtak", + makes a new team
-export function TeamsDirectoryPhone() {
-  const router = useTransitionRouter();
+// a team's row: "2 igrača · Liga Utorak, Liga Četvrtak"
+function useTeamRows() {
   const {list, error, reload} = useTeams();
   const rows = (query: string): Row[] | null =>
     list
@@ -161,6 +171,13 @@ export function TeamsDirectoryPhone() {
           sub: `${count(t.players.length, NOUN.igrač)} · ${t.leagues.length ? t.leagues.map((l) => l.name).join(", ") : "bez lige"}`,
         }))
       : null;
+  return {rows, error, reload};
+}
+
+// Ekipe (31), + makes a new team
+export function TeamsDirectoryPhone() {
+  const router = useTransitionRouter();
+  const {rows, error, reload} = useTeamRows();
   return (
     <DirectoryPhone
       tab="ekipe"
@@ -257,6 +274,62 @@ export function PlayersDirectoryPhone() {
         />
       )}
       notice={notice && <SuccessNote>{notice}</SuccessNote>}
+    />
+  );
+}
+
+// Ekipe as a player reads it (Zajednica): every team, each opening its page; nothing to add or change
+export function TeamsListPhone() {
+  const {rows, error, reload} = useTeamRows();
+  return (
+    <DirectoryPhone
+      tab="ekipe"
+      player
+      eyebrow="Sve lige"
+      title="Ekipe"
+      memory="player-teams"
+      placeholder="Traži ekipu ili igrača"
+      rows={rows}
+      error={error}
+      errorTitle="Ekipe se nisu učitale"
+      onRetry={reload}
+      noun={NOUN.ekipa}
+      empty={(searching) => (searching ? "Nijedna ekipa ne odgovara pretrazi." : "Još nema ekipa.")}
+    />
+  );
+}
+
+// Igrači as a player reads them (Zajednica): the active players, "Dalmatinci · rejting 1712", each opening their page
+export function PlayersListPhone() {
+  const {list, error, reload} = usePlayerDirectory();
+  const rows = useMemo(
+    () =>
+      (query: string): Row[] | null =>
+        list
+          ? filterPlayers(list, query).map((p) => ({
+              id: p.id,
+              href: `/players/${p.id}`,
+              name: p.name,
+              src: p.photo_url,
+              sub: [p.teams.map((t) => t.team_name).join(", ") || `@${p.username}`, p.rating != null ? `rejting ${p.rating}` : null].filter(Boolean).join(" · "),
+            }))
+          : null,
+    [list]
+  );
+  return (
+    <DirectoryPhone
+      tab="igraci"
+      player
+      eyebrow="Svi igrači"
+      title="Igrači"
+      memory="player-players"
+      placeholder="Traži igrača"
+      rows={rows}
+      error={error}
+      errorTitle="Igrači se nisu učitali"
+      onRetry={reload}
+      noun={NOUN.igrač}
+      empty={(searching) => (searching ? "Nijedan igrač ne odgovara pretrazi." : "Još nema igrača.")}
     />
   );
 }

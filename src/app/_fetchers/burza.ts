@@ -1,5 +1,5 @@
 import {apiFetch, responseErrorMessage} from "@/app/_fetchers/errorMessage";
-import {BurzaAvailability, BurzaCreateRequest, BurzaList, BurzaPost, MyBurzaList, MyBurzaPost, MySchedule} from "@/app/_interfaces/burza";
+import {BurzaAvailability, BurzaCreateRequest, BurzaList, BurzaPost, MyBurzaList, MyBurzaPost, MyNightPlace, MySchedule} from "@/app/_interfaces/burza";
 
 // The open ads (public)
 export async function getBurzaAPI(): Promise<BurzaPost[]> {
@@ -64,5 +64,12 @@ export async function getAvailabilityAPI(): Promise<BurzaAvailability> {
 export async function getMyScheduleAPI(): Promise<MySchedule> {
   const response = await apiFetch("/api/schedule", {cache: "no-store"});
   if (!response.ok) throw new Error(await responseErrorMessage(response, "Raspored se nije učitao."));
+  return response.json();
+}
+
+// The player's team's place on each past league night it played
+export async function getMyNightPlacesAPI(): Promise<MyNightPlace[]> {
+  const response = await apiFetch("/api/schedule/places", {cache: "no-store"});
+  if (!response.ok) throw new Error(await responseErrorMessage(response, "Mjesta po večerima nisu se učitala."));
   return response.json();
 }

@@ -110,12 +110,13 @@ test("Natjecanja · Završeno: najnovije prvo, mjesto ekipe ili Rezultati, Otkaz
   await expect(panel.getByRole("link", {name: new RegExp(`^${escape(world.tournaments.cancelled.name)}, `)})).toHaveAccessibleName(/, Otkazano$/);
 
   // the league's last night before tonight: which gathering of the league it was (the nights it gathered, a Kolo each),
-  // Rezultati, its Dnevni poredak
+  // the team's place that night or Rezultati, its Dnevni poredak
   const league = world.leagues.current;
   const played = await db.round.findMany({where: {leagueRounds: {some: {league_id: league.id}}, round_date: {lt: new Date(tonight)}}, select: {round_date: true}, distinct: ["round_date"], orderBy: {round_date: "desc"}});
   const last = played[0].round_date!.toISOString().slice(0, 10);
-  const row = panel.getByRole("link", {name: new RegExp(`^${escape(league.name)}, .*, ${played.length}\\. okupljanje · .*, Rezultati$`)});
+  const row = panel.getByRole("link", {name: new RegExp(`^${escape(league.name)}, .*, ${played.length}\\. okupljanje · `)});
   await expect(row).toHaveAttribute("href", `/league/${league.id}/daily-standings?date=${last}`);
+  await expect(row).toHaveAccessibleName(await nightEnd(page, league.id, last, team));
   await healthy(page);
 
   // a row opens its page, and Natrag comes back to Završeno
@@ -125,6 +126,60 @@ test("Natjecanja · Završeno: najnovije prvo, mjesto ekipe ili Rezultati, Otkaz
   await expect(page).toHaveURL(/\/natjecanja\?prikaz=zavrseno$/);
   await expect(page.getByRole("tablist", {name: "Prikaz natjecanja"}).getByRole("tab", {selected: true})).toHaveText("Završeno");
 });
+
+test("Natjecanja · Završeno: večer lige koju je ekipa igrala kaže njeno mjesto te večeri iz Dnevnog poretka, a večer lige koju nije igrala Rezultati", async ({as, app, db, world, healthy}) => {
+  const page = await as("player");
+  const {tonight} = loadWorld(app);
+  const team = world.accounts.player.teams[0];
+  const day = (d: Date | null) => d!.toISOString().slice(0, 10);
+  // a league's past nights, oldest first (a row says which gathering it was), and those the team sat at a table of
+  const pastNights = async (leagueId: number) => {
+    const rounds = await db.round.findMany({where: {leagueRounds: {some: {league_id: leagueId}}, status: "PUBLISHED", round_date: {lt: new Date(tonight)}}, select: {round_date: true, team1_id: true, team2_id: true}});
+    const all = Array.from(new Set(rounds.map((r) => day(r.round_date)))).sort();
+    const ours = all.filter((d) => rounds.some((r) => day(r.round_date) === d && (r.team1_id === team || r.team2_id === team)));
+    return {all, ours};
+  };
+  await page.goto("/natjecanja?prikaz=zavrseno");
+  const panel = page.getByRole("tabpanel");
+  const rowOf = (league: {name: string}, all: string[], date: string) =>
+    panel.getByRole("link", {name: new RegExp(`^${escape(league.name)}, .*, ${all.indexOf(date) + 1}\\. okupljanje\\b`)});
+
+  // the newest night of the current league the team played: its place that night
+  const current = world.leagues.current;
+  const mine = await pastNights(current.id);
+  expect(mine.ours.length, "the seed's team played past nights of the league").toBeGreaterThan(0);
+  const played = mine.ours[mine.ours.length - 1];
+  const placed = await nightEnd(page, current.id, played, team);
+  expect(placed.source, "the team played that night: it has a place").toContain("Vaše mjesto");
+  await expect(rowOf(current, mine.all, played)).toHaveAccessibleName(placed);
+  await expect(rowOf(current, mine.all, played)).toHaveAttribute("href", `/league/${current.id}/daily-standings?date=${played}`);
+
+  // a league's night the team didn't play (the seed's team plays every night of its own league; the E2E leagues don't
+  // have it): Rezultati
+  let other: {league: {id: number; name: string}; all: string[]; date: string} | null = null;
+  for (const league of [world.leagues.arrival, world.leagues.scorepad, world.leagues.newRound]) {
+    const nights = await pastNights(league.id);
+    const date = nights.all.filter((d) => !nights.ours.includes(d)).pop();
+    if (date) {
+      other = {league, all: nights.all, date};
+      break;
+    }
+  }
+  expect(other, "a past league night without the team").not.toBeNull();
+  expect((await nightEnd(page, other!.league.id, other!.date, team)).source).toContain("Rezultati");
+  await expect(rowOf(other!.league, other!.all, other!.date)).toHaveAccessibleName(/, Rezultati$/);
+  await healthy(page);
+});
+
+// what a past night's row ends with for the team: its place as that night's Dnevni poredak lists it (read as the player),
+// or Rezultati when it didn't play a Kolo of it
+async function nightEnd(page: import("@playwright/test").Page, leagueId: number, date: string, team: number): Promise<RegExp> {
+  const res = await page.request.get(`/api/leagues/${leagueId}/daily-standings?date=${date}`);
+  expect(res.status()).toBe(200);
+  const rows = (await res.json()) as {team_id: number; rounds_played: unknown}[];
+  const at = rows.findIndex((r) => Number(r.team_id) === team);
+  return at >= 0 && Number(rows[at].rounds_played) > 0 ? new RegExp(`, Vaše mjesto: ${at + 1}\\.$`) : /, Rezultati$/;
+}
 
 test("Natjecanja kao gost: Sljedeće bez Igraš, a Tvoje traži prijavu", async ({as, world, healthy}) => {
   const page = await as("guest");

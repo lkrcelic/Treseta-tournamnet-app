@@ -2,7 +2,7 @@
 
 import useEvery from "@/app/_hooks/useEvery";
 import {dateTile, nightLabel} from "@/app/_lib/nights";
-import {chipLabel, NAT_TABS, natjecanjaGroups, natjecanjaRows, type NatChip, type NatRow, type NatTab} from "@/app/_lib/ui/natjecanja";
+import {chipLabel, NAT_TABS, natjecanjaGroups, natjecanjaRows, placeMedal, type NatChip, type NatRow, type NatTab} from "@/app/_lib/ui/natjecanja";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, tint} from "@/app/_styles/tokens";
 import {buttonBase, Card, EmptyState, ErrorNote, LoadingRows, PillTabs, tabPanelProps} from "@/app/_ui/sp";
@@ -29,7 +29,8 @@ export default function NatjecanjaList() {
   const params = useSearchParams();
   const asked = params.get("prikaz");
   const tab: NatTab = NAT_TABS.some((t) => t.key === asked) ? (asked as NatTab) : "sljedece";
-  const {input, loading, signedIn, errors, reload} = useNatjecanjaData();
+  // Završeno also reads the player's place on each past league night they played
+  const {input, loading, signedIn, errors, reload} = useNatjecanjaData({places: tab === "zavrseno"});
 
   const live = natjecanjaRows({...input, tab: "uzivo"});
   const rows = tab === "uzivo" ? live : natjecanjaRows({...input, tab});
@@ -177,10 +178,12 @@ function Chip({chip, text}: {chip: NatChip; text: string}) {
         return {fg: color.muted, line: color.hairline, icon: <LockOutlinedIcon />};
       case "prati":
         return {fg: color.red, line: color.red, icon: <Box component="span" sx={{width: 8, height: 8, borderRadius: "4px", background: color.red, mx: "2px"}} />};
-      case "mjesto":
-        return chip.place === 1
-          ? {fg: color.ochre, line: color.ochreLine, icon: <MilitaryTechOutlinedIcon />}
-          : {fg: color.navy, line: color.navy, icon: <MilitaryTechOutlinedIcon />};
+      case "mjesto": {
+        // a medal for the first three places, in its colour (gold, silver, bronze); none from the fourth on
+        const medal = placeMedal(chip.place);
+        if (medal == null) return {fg: color.navy, line: color.navy, icon: null};
+        return {fg: medal === 0 ? color.ochre : color.navy, line: medal === 0 ? color.ochreLine : color.navy, icon: <MilitaryTechOutlinedIcon sx={{color: color.medal[medal]}} />};
+      }
       case "rezultati":
         return {fg: color.muted, line: color.hairline, icon: <LeaderboardOutlinedIcon />};
       case "otkazano":
@@ -193,7 +196,7 @@ function Chip({chip, text}: {chip: NatChip; text: string}) {
       aria-hidden
       sx={{
         height: 26,
-        p: "0 9px 0 7px",
+        p: look.icon ? "0 9px 0 7px" : "0 10px",
         borderRadius: "13px",
         display: "flex",
         alignItems: "center",

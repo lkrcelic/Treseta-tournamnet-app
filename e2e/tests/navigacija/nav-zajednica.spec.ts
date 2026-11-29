@@ -7,32 +7,89 @@ import {day, expect, removeTournament, test} from "../../helpers/c3";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-test("Zajednica: igrač ima Rejting i Kartu, Igrači i Ekipe ima tko ih smije otvoriti (organizator), a gost otvara Kartu bez prijave", async ({as, healthy}) => {
+test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, koju otvara bez prijave", async ({as, healthy}) => {
   const page = await as("player");
   await page.goto("/zajednica");
   const rows = page.getByRole("navigation", {name: "Zajednica"});
+  await expect(rows.getByRole("link", {name: /^Igrači/})).toHaveAttribute("href", "/players");
+  await expect(rows.getByRole("link", {name: /^Ekipe/})).toHaveAttribute("href", "/teams");
   await expect(rows.getByRole("link", {name: /^Rejting/})).toHaveAttribute("href", "/ratings");
   await expect(rows.getByRole("link", {name: /^Karta/})).toHaveAttribute("href", "/zajednica/karta");
-  await expect(rows.getByRole("link", {name: /^Igrači/})).toHaveCount(0);
-  await expect(rows.getByRole("link", {name: /^Ekipe/})).toHaveCount(0);
   await healthy(page);
 
-  const organizer = await as("organizer");
-  await organizer.goto("/zajednica");
-  const theirs = organizer.getByRole("navigation", {name: "Zajednica"});
-  await expect(theirs.getByRole("link", {name: /^Igrači/})).toHaveAttribute("href", "/players");
-  await expect(theirs.getByRole("link", {name: /^Ekipe/})).toHaveAttribute("href", "/teams");
-  await healthy(organizer);
-
-  // a guest: no Rejting; Karta opens without a login (a public page)
+  // a guest: no Igrači, Ekipe or Rejting (their pages need a login); Karta opens without one (a public page)
   const guest = await as("guest");
   await guest.goto("/zajednica");
   const hub = guest.getByRole("navigation", {name: "Zajednica"});
-  await expect(hub.getByRole("link", {name: /^Rejting/})).toHaveCount(0);
+  await expect(hub.getByRole("link", {name: /^Karta/})).toBeVisible();
+  for (const name of [/^Igrači/, /^Ekipe/, /^Rejting/]) await expect(hub.getByRole("link", {name})).toHaveCount(0);
   await hub.getByRole("link", {name: /^Karta/}).click();
   await expect(guest).toHaveURL(/\/zajednica\/karta$/);
   await expect(guest.getByRole("button", {name: /^Caffe bar Pitanik, /})).toBeVisible();
   await healthy(guest);
+});
+
+test("Igrači i Ekipe na igračevom mobitelu: popis za čitanje bez uređivanja, traženje, red otvara igrača ili ekipu, Natrag vraća na popis s traženjem", async ({as, api, db, world, healthy}) => {
+  // someone else with a team, found by their last name
+  const other = await db.player.findFirstOrThrow({
+    where: {id: {notIn: [world.accounts.player.id, world.accounts.partner.id]}, active: true, deleted_at: null, player_role: "PLAYER", last_name: {not: ""}, teamPlayers: {some: {}}},
+    orderBy: {id: "asc"},
+    select: {id: true, first_name: true, last_name: true, teamPlayers: {select: {team: {select: {team_id: true, team_name: true}}}}},
+  });
+  const name = `${other.first_name} ${other.last_name}`;
+  const team = other.teamPlayers[0].team;
+
+  // what a row of the list carries, and nothing else (no email, phone, birth date, role or account date); no account
+  // that is off; the photo only where the viewer may see it (the player's own is for teammates: the partner sees it,
+  // a player without a team doesn't)
+  type Row = Record<string, unknown> & {id: number; photo_url: string | null};
+  const listAs = async (who: string) => {
+    const res = await (await api(who)).get("/api/players");
+    expect(res.status()).toBe(200);
+    return (await res.json()) as Row[];
+  };
+  const listed = await listAs("noTeam");
+  const keys = ["active", "first_name", "id", "last_name", "name", "photo_url", "rating", "teams", "username"];
+  expect(Array.from(new Set(listed.map((p) => Object.keys(p).sort().join(","))))).toEqual([keys.join(",")]);
+  expect(listed.some((p) => p.id === other.id)).toBe(true);
+  expect(listed.some((p) => p.id === world.accounts.inactive.id), "an account that is off").toBe(false);
+  expect(listed.find((p) => p.id === world.accounts.player.id)?.photo_url, "not a teammate").toBeNull();
+  expect((await listAs("partner")).find((p) => p.id === world.accounts.player.id)?.photo_url, "a teammate").toMatch(/^\/api\/players\/\d+\/photo/);
+
+  const page = await as("player");
+  await page.goto("/zajednica");
+  await page.getByRole("navigation", {name: "Zajednica"}).getByRole("link", {name: /^Igrači/}).click();
+  await expect(page).toHaveURL(/\/players$/);
+  await expect(page.getByRole("heading", {level: 1, name: "Igrači"})).toBeVisible();
+  // nothing of the admin's: no Pozovi igrača, no order switch, no tags
+  await expect(page.getByRole("button", {name: /^Pozovi igrača/})).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", {name: "Poredak igrača"})).toHaveCount(0);
+  const search = page.getByRole("searchbox", {name: "Traži igrača"});
+  const list = page.getByRole("list", {name: "Igrači"});
+  // the admin is a player in the list, without the admin's list's Admin tag
+  await search.fill("Adminić");
+  await expect(list.getByRole("link", {name: /^Ana Adminić/})).toBeVisible();
+  await expect(list.getByText("Admin", {exact: true})).toHaveCount(0);
+  await search.fill(other.last_name);
+  await expect(list.getByRole("link", {name: new RegExp(`^${escape(name)}`)}).first()).toHaveAttribute("href", `/players/${other.id}`);
+  await healthy(page);
+  await list.getByRole("link", {name: new RegExp(`^${escape(name)}`)}).first().click();
+  await expect(page).toHaveURL(new RegExp(`/players/${other.id}$`));
+  await page.getByRole("button", {name: /^Natrag/}).click();
+  await expect(page).toHaveURL(/\/players$/);
+  await expect(page.getByRole("searchbox", {name: "Traži igrača"})).toHaveValue(other.last_name);
+
+  // Ekipe: no Nova ekipa; a team opens its page
+  await page.goto("/zajednica");
+  await page.getByRole("navigation", {name: "Zajednica"}).getByRole("link", {name: /^Ekipe/}).click();
+  await expect(page).toHaveURL(/\/teams$/);
+  await expect(page.getByRole("heading", {level: 1, name: "Ekipe"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Nova ekipa"})).toHaveCount(0);
+  await page.getByRole("searchbox", {name: "Traži ekipu ili igrača"}).fill(team.team_name);
+  const teams = page.getByRole("list", {name: "Ekipe"});
+  await teams.getByRole("link", {name: new RegExp(`^${escape(team.team_name)}`)}).first().click();
+  await expect(page).toHaveURL(new RegExp(`/teams/${team.team_id}$`));
+  await healthy(page);
 });
 
 test("Karta: Lige ostavlja mjesta s večeri lige koja dolazi, Turniri ona s turnirom; kartica mjesta nabraja što ondje dolazi; traženje radi i bez č", async ({as, db, admin, tournaments, world, healthy}) => {

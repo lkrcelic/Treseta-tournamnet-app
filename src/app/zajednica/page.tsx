@@ -1,7 +1,6 @@
 "use client";
 
 import {KindPicker} from "@/app/burza/ui/BurzaParts";
-import useCan from "@/app/_hooks/useCan";
 import {useMyRating} from "@/app/_hooks/useRatings";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import useAuthStore from "@/app/_store/authStore";
@@ -19,14 +18,11 @@ import React, {useState} from "react";
 
 // Zajednica, the player's fourth tab on the phone ("Belatronika — navigacija" ZajE, REDESIGN_PLAN.md package 4): only a
 // way to the community's pages, nothing counted (answer 12). Burza igrača as the main card, then the rows: Igrači and
-// Ekipe (the directories, today an admin's and an organizer's: what their pages check, DECISIONS 113), Rejting (a signed-in
-// player's) and Karta (everyone). Public. The computer goes to its Burza igrača.
+// Ekipe (to read, for a signed-in player: DECISIONS 114), Rejting (a signed-in player's) and Karta (everyone). Public.
+// The computer goes to its Burza igrača.
 export default function ZajednicaPage() {
   const router = useTransitionRouter();
   const signedIn = useAuthStore((s) => s.user != null);
-  // the rows the pages behind them let in: Igrači checks player.directory, Ekipe team.edit (teams/page.tsx)
-  const players = useCan("player.directory");
-  const teams = useCan("team.edit");
   const [picking, setPicking] = useState(false);
 
   return (
@@ -50,8 +46,8 @@ export default function ZajednicaPage() {
       </Box>
 
       <Card component="nav" aria-label="Zajednica" sx={{p: 0, overflow: "hidden"}}>
-        {players && <Row href="/players" icon={<PersonOutlineRoundedIcon />} title="Igrači" sub="Imenik igrača" />}
-        {teams && <Row href="/teams" icon={<GroupsOutlinedIcon />} title="Ekipe" sub="Sve ekipe i njihovi igrači" />}
+        {signedIn && <Row href="/players" icon={<PersonOutlineRoundedIcon />} title="Igrači" sub="Imenik igrača" />}
+        {signedIn && <Row href="/teams" icon={<GroupsOutlinedIcon />} title="Ekipe" sub="Sve ekipe i njihovi igrači" />}
         {signedIn && <RatingRow />}
         <Row href="/zajednica/karta" icon={<PlaceOutlinedIcon />} title="Karta" sub="Gdje se igraju lige i turniri" />
       </Card>
