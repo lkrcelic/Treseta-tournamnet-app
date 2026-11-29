@@ -1,6 +1,6 @@
 "use client";
 
-import {QuietCard} from "@/app/_ui/home/TonightCards";
+import {chipSx, QuietCard, WaitingCard} from "@/app/_ui/home/TonightCards";
 import {MyMatch, MyResult, TournamentCard, TournamentDetail, TournamentEntryView, TournamentPrizeView, TournamentWinner} from "@/app/_interfaces/tournament";
 import useAuthStore from "@/app/_store/authStore";
 import useGuestSheet from "@/app/_store/guestSheetStore";
@@ -651,37 +651,38 @@ export function NextTournamentCard({t, arrival, invite = false}: {t: TournamentC
 
 // On the day, between the player's tables (S4 without a table to play): the tournament, the team and what comes next
 export function TodayCard({t}: {t: TournamentCard}) {
+  // Sljedeći stol of the league (WaitingCard): STOL ? and the Kolo on top, the tournament and the team, then the line
   return (
-    <Box
-      component={TransitionLink}
+    <WaitingCard
+      label={`Turnir danas: ${t.name}`}
       href={tournamentHref(t.id)}
-      aria-label={`Turnir danas: ${t.name}`}
-      sx={{flex: "none", borderRadius: "24px", background: color.navy, color: color.white, p: "18px", display: "flex", flexDirection: "column", gap: "8px", boxShadow: shadow.hero, textDecoration: "none"}}
-    >
-      <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px"}}>
-        <Box component="span" sx={{...eyebrowSx, color: color.cream}}>
-          Turnir danas
-        </Box>
-        {t.live_kolo && (
-          <Box component="span" sx={{display: "flex", alignItems: "center", gap: "6px", fontSize: 13, fontWeight: 700, color: color.white}}>
-            <LiveDot size={7} />
-            Kolo {t.live_kolo}
+      line={todayLine(t)}
+      top={
+        <>
+          <Box sx={{display: "flex", alignItems: "center", gap: "8px"}}>
+            <Box component="span" sx={chipSx}>
+              STOL ?
+            </Box>
+            {t.live_kolo && (
+              <Box component="span" sx={{display: "flex", alignItems: "center", gap: "6px", fontSize: 13, fontWeight: 700, color: color.cream, whiteSpace: "nowrap"}}>
+                <LiveDot size={7} />
+                Kolo {t.live_kolo}
+              </Box>
+            )}
           </Box>
-        )}
-      </Box>
-      <Box sx={{fontFamily: font.display, fontSize: 28, fontWeight: 800, lineHeight: 1.05, overflowWrap: "anywhere"}}>{t.name}</Box>
-      {t.me && (
-        <Box component="span" sx={{fontSize: 15}}>
-          Tvoja ekipa ·{" "}
-          <Box component="strong" sx={{fontWeight: 700}}>
-            {t.me.team_name}
+          <Box sx={{display: "flex", flexDirection: "column", gap: "2px", minWidth: 0, lineHeight: 1.2}}>
+            <Box component="span" sx={{...ellipsis, fontSize: 17, fontWeight: 600}}>
+              {t.me ? t.me.team_name : t.name}
+            </Box>
+            {t.me && (
+              <Box component="span" sx={{...ellipsis, fontSize: 13, color: color.cream}}>
+                {t.name}
+              </Box>
+            )}
           </Box>
-        </Box>
-      )}
-      <Box component="span" sx={{fontSize: 14, lineHeight: 1.45, color: color.cream}}>
-        {todayLine(t)}
-      </Box>
-    </Box>
+        </>
+      }
+    />
   );
 }
 
@@ -694,7 +695,7 @@ function todayLine(t: TournamentCard): string {
   if (me?.status === "WAITING") return `Na listi čekanja · ${me.position}. Ulazite čim se mjesto oslobodi.`;
   if (me && !me.active) return "Ekipa ne igra: niste potvrdili dolazak ili ste otišli. Na stranici turnira možete uskočiti.";
   if (me?.plays_from) return `Igrate od Kola ${me.plays_from}. Stol se pojavi kad organizator objavi kolo.`;
-  return t.live_kolo ? `Vaš stol u Kolu ${t.live_kolo} je odigran. Sljedeće kolo kreće kad svi stolovi završe.` : "Sljedeće kolo uskoro: stol će se pojaviti ovdje.";
+  return t.live_kolo ? `Vaš stol u Kolu ${t.live_kolo} je odigran. Sljedeće kolo kreće kad svi stolovi završe.` : "Sljedeće kolo uskoro.";
 }
 
 // No tournament coming: what the Turniri tab says instead of the card
