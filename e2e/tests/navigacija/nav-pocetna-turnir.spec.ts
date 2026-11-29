@@ -15,7 +15,7 @@ async function teamInNoLeague(db: Db): Promise<Entry> {
   return team!;
 }
 
-test("a tournament ahead: Prijavljeni with the team, Pozovi društvo copies its link without leaving Početna, and the card opens it", async ({as, db, admin, tournaments, healthy}) => {
+test("turnir koji dolazi: Prijavljeni s ekipom, Pozovi društvo kopira poveznicu bez izlaska s Početne, a kartica otvara turnir", async ({as, db, admin, tournaments, healthy}) => {
   const team = await teamInNoLeague(db);
   const t = await tournaments.make({name: "Kup na Početnoj", date: day(5)});
   await addTeams(admin, t.id, [team]);
@@ -42,7 +42,7 @@ test("a tournament ahead: Prijavljeni with the team, Pozovi društvo copies its 
   await expect(page).toHaveURL(new RegExp(`/turniri/${t.id}$`));
 });
 
-test("on the tournament's day its card has Potvrda dolaska and no Pozovi društvo", async ({as, db, admin, tournaments, healthy}) => {
+test("na dan turnira njegova kartica ima Potvrdu dolaska i nema Pozovi društvo", async ({as, db, admin, tournaments, healthy}) => {
   const team = await teamInNoLeague(db);
   const t = await tournaments.make({name: "Kup danas na Početnoj", date: day()});
   await addTeams(admin, t.id, [team]);

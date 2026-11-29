@@ -6,7 +6,7 @@ import {escape} from "../../helpers/c3";
 import {expect, pickTeams, test} from "../../helpers/c1";
 import {publishTable} from "../../helpers/scorepad";
 
-test("a Kolo published while Početna is open shows the team's table on its next 30 s read, with Poredak i kola under it", async ({as, db, night, healthy}) => {
+test("kolo objavljeno dok je Početna otvorena pokaže stol ekipe na sljedećem čitanju od 30 s, s Poredak i kola ispod", async ({as, db, night, healthy}) => {
   const {home, away, phone} = await pickTeams(db, night.league.id);
   const page = await as(phone);
   await page.clock.install();

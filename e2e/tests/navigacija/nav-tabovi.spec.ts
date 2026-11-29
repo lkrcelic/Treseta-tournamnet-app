@@ -29,7 +29,7 @@ async function expectHeader(page: Page, title: string) {
   await expect(page.getByRole("button", {name: "Moj profil"})).toBeVisible();
 }
 
-test("a player goes through the four tabs, each opening its screen with the tabs' header", async ({as, healthy}) => {
+test("igrač prolazi kroz četiri kartice, a svaka otvara svoj zaslon sa zaglavljem kartica", async ({as, healthy}) => {
   const page = await as("player");
   await page.goto("/");
   await expectBar(page, "Početna");
@@ -104,7 +104,7 @@ test("a player goes through the four tabs, each opening its screen with the tabs
   await expectBar(page, "Početna");
 });
 
-test("a page opened from a link has Back, its title and Home; with nothing to go back to, Back goes to its parent", async ({as, healthy}) => {
+test("stranica otvorena poveznicom ima Natrag, svoj naslov i Početnu; kad nema kamo natrag, Natrag vodi na nadređenu stranicu", async ({as, healthy}) => {
   const page = await as("player");
   const parents = [
     ["/ratings", "Rejting", /\/$/],
@@ -128,7 +128,7 @@ test("a page opened from a link has Back, its title and Home; with nothing to go
   await expectBar(page, "Početna");
 });
 
-test("every page under the tabs has Natrag, its title and Početna in one row on top (package 1b)", async ({as, world, healthy}) => {
+test("svaka stranica ispod kartica ima Natrag, svoj naslov i Početnu u jednom redu gore (paket 1b)", async ({as, world, healthy}) => {
   const page = await as("player");
   const me = world.accounts.player;
   const tournament = Object.values(world.tournaments)[0];
@@ -164,7 +164,7 @@ test("every page under the tabs has Natrag, its title and Početna in one row on
   }
 });
 
-test("a guest has the same bar and Prijava in the header, every tab opens without a login, and nothing asks for Rejting", async ({as, healthy}) => {
+test("gost ima istu traku i Prijavu u zaglavlju, svaka kartica se otvara bez prijave i ništa ne traži Rejting", async ({as, healthy}) => {
   const page = await as("guest");
   // nothing of a guest's tabs asks for what needs a login (Rejting: a 401 and a session check each time)
   const ratings: string[] = [];
@@ -195,7 +195,7 @@ test("a guest has the same bar and Prijava in the header, every tab opens withou
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("an admin's phone keeps its own bar; Prikaz igrača has the player's bar, and Admin goes back from every tab", async ({as, healthy}) => {
+test("adminov mobitel zadržava svoju traku; Prikaz igrača ima traku igrača, a Admin vraća s bilo koje kartice", async ({as, healthy}) => {
   const page = await as("admin");
   await page.goto("/");
   await expect(page.getByRole("navigation", {name: "Admin"})).toBeVisible();

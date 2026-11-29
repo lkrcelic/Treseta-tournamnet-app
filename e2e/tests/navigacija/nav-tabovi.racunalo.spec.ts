@@ -2,7 +2,7 @@
 // player's bottom bar, and the tabs' addresses take it to its own page for the same thing.
 import {expect, test} from "../../helpers/fixtures";
 
-test("the computer has no player's bottom bar, and the tabs' addresses go to Turniri, Početna and Burza igrača", async ({as, healthy}) => {
+test("računalo nema igračevu donju traku, a adrese kartica vode na Turnire, Početnu i Burzu igrača", async ({as, healthy}) => {
   for (const who of ["player", "guest"] as const) {
     const page = await as(who);
     await page.goto("/");
@@ -18,7 +18,7 @@ test("the computer has no player's bottom bar, and the tabs' addresses go to Tur
   }
 });
 
-test("the computer keeps its own top of the tournament pages: the stacked bar and the big title, not the phone's row", async ({as, healthy}) => {
+test("računalo zadržava svoj vrh stranica turnira: traku i veliki naslov, a ne red s mobitela", async ({as, healthy}) => {
   const page = await as("player");
   for (const [path, title, size] of [["/turniri", "Turniri", "34px"], ["/turniri/zavrseni", "Završeni turniri", "30px"], ["/turniri/nadolazeci", "Nadolazeći turniri", "30px"]] as const) {
     await page.goto(path);

@@ -23,7 +23,7 @@ async function expectNoOldParts(page: Page) {
   await expect(page.getByRole("region", {name: /[Ss]ponzor/})).toHaveCount(0);
 }
 
-test("a guest's Početna is status 1: Trešeta blok, Lige i turniri and the next competitions, with Sva to Natjecanja", async ({as, db, world, healthy}) => {
+test("gostova Početna je stanje 1: Trešeta blok, Lige i turniri i sljedeća natjecanja, sa Sva na Natjecanja", async ({as, db, world, healthy}) => {
   const page = await as("guest");
   await page.goto("/");
   await expect(page.getByRole("region", {name: "Lige i turniri"})).toBeVisible();
@@ -68,7 +68,7 @@ test("a guest's Početna is status 1: Trešeta blok, Lige i turniri and the next
   await expect(page).toHaveURL(/\/blok$/);
 });
 
-test("a player signed up for tonight's league night, before its first Kolo, has status 2: tonight's card with Potvrda dolaska and no Pozovi društvo, and the next competitions", async ({as, db, world, healthy}) => {
+test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola stanje 2: večerašnju karticu s Potvrdom dolaska bez Pozovi društvo, i sljedeća natjecanja", async ({as, db, world, healthy}) => {
   // a player of a team in the seed's Tu smo league (tonight, Potvrda dolaska open, no Kolo yet) who plays nothing live
   const live = world.tournaments.live.id;
   const player = await db.player.findFirstOrThrow({
@@ -100,7 +100,7 @@ test("a player signed up for tonight's league night, before its first Kolo, has 
   await expect(page).toHaveURL(new RegExp(`/raspored\\?league=${world.leagues.arrival.id}$`));
 });
 
-test("a player with a table being played has status 3: the table on top, then Poredak i kola open on the Kolo played, with Vaše mjesto on the standings", async ({as, db, world, healthy}) => {
+test("igrač čiji se stol igra ima stanje 3: stol na vrhu, pa Poredak i kola otvoreni na kolu koje se igra, s Vašim mjestom na poretku", async ({as, db, world, healthy}) => {
   // the seed's player plays tonight in the current league, its table already started
   const page = await as("player");
   const team = await db.team.findUniqueOrThrow({where: {team_id: world.accounts.player.teams[0]}});
