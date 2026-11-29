@@ -4,11 +4,12 @@ import {getMapLocationsAPI} from "@/app/_fetchers/locations";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import useNavStack from "@/app/_hooks/useNavStack";
 import type {MapLocation} from "@/app/_interfaces/location";
-import {kartaView, sheetAfterDrag, sheetHeights, type KartaFilter, type SheetState} from "@/app/_lib/ui/karta";
-import {natjecanjaRows, type NatRow} from "@/app/_lib/ui/natjecanja";
+import useEvery from "@/app/_hooks/useEvery";
+import {kartaView, placeRows, sheetAfterDrag, sheetHeights, type KartaFilter, type SheetState} from "@/app/_lib/ui/karta";
+import {NAT_TABS, natjecanjaGroups, natjecanjaRows, type NatGroup, type NatTab} from "@/app/_lib/ui/natjecanja";
 import {color, font, shadow} from "@/app/_styles/tokens";
-import {buttonBase, EmptyState, ErrorNote, LoadingRows, visuallyHidden} from "@/app/_ui/sp";
-import {NatRowLink} from "@/app/_ui/natjecanja/NatjecanjaList";
+import {buttonBase, EmptyState, ErrorNote, PillTabs, tabPanelProps, visuallyHidden} from "@/app/_ui/sp";
+import {NatEmpty, NatGroupsCard} from "@/app/_ui/natjecanja/NatjecanjaList";
 import useNatjecanjaData from "@/app/_ui/natjecanja/useNatjecanjaData";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
@@ -26,28 +27,37 @@ const FILTERS: {key: KartaFilter; label: string}[] = [
 
 // Karta, from Zajednica (REDESIGN_PLAN.md package 4, canvas ZajKarta, DECISIONS 113, 116): the places on a map, Sve · Lige
 // · Turniri and a search. It opens on every place with none picked; a tapped pin opens the place's card from the bottom
-// (what is coming there, Natjecanja's rows and states, and Otvori u Kartama), which its handle pulls up and down. A place
-// is on it when its Google Maps link gave coordinates. Public; phone only (the computer goes to Burza).
+// (Natjecanja's tabs and list for that place, and Otvori u Kartama), which its handle pulls up and down. A place is on
+// it when its Google Maps link gave coordinates. Public; phone only (the computer goes to Burza).
 export default function KartaPage() {
   const isDesktop = useIsDesktop();
   const router = useRouter();
   const nav = useNavStack("Karta", "/zajednica");
   const {places, error: placesError, reload: reloadPlaces} = useMapLocations();
-  const data = useNatjecanjaData();
+  const [picked, setPicked] = useState<number | null>(null);
+  // the card's tab, as Natjecanja's; Završeno also reads the player's place on each past league night they played
+  const [tab, setTab] = useState<NatTab>("sljedece");
+  const data = useNatjecanjaData({places: tab === "zavrseno" && picked != null});
   const [filter, setFilter] = useState<KartaFilter>("sve");
   const [barRef, bar] = useBox();
   const [mainRef, screen] = useBox();
   const [typed, setTyped] = useState("");
-  const [picked, setPicked] = useState<number | null>(null);
   const [sheetHeight, setSheetHeight] = useState(0);
 
   useEffect(() => {
     if (isDesktop) router.replace("/burza");
   }, [isDesktop, router]);
 
-  // what is coming at each place: Natjecanja's Sljedeće rows (kartaView: the filter, the search, the card)
+  // what is coming or played now at each place (Natjecanja's Sljedeće and Uživo): the pins' colours and Lige · Turniri
+  const live = useMemo(() => natjecanjaRows({...data.input, tab: "uzivo"}), [data.input]);
   const coming = useMemo(() => natjecanjaRows({...data.input, tab: "sljedece"}), [data.input]);
-  const {pins, current, rows} = kartaView(places ?? [], coming, filter, typed, picked);
+  const {pins, current} = kartaView(places ?? [], coming, live, filter, typed, picked);
+  // the card: the tab's rows at the picked place, by month, as Natjecanja draws them
+  const tabRows = useMemo(() => (tab === "uzivo" ? live : natjecanjaRows({...data.input, tab})), [data.input, live, tab]);
+  const groups = current ? natjecanjaGroups(placeRows(tabRows, current.location_id, filter), tab, data.input.night) : [];
+  const liveHere = current != null && placeRows(live, current.location_id, filter).length > 0;
+  // Uživo reads everything again every 30 s, as on Natjecanja
+  useEvery(tab === "uzivo" && current ? 30_000 : undefined, data.reload);
   // the filter or the search shows the whole map again, with no place picked
   const pickFilter = (f: KartaFilter) => {
     setFilter(f);
@@ -136,21 +146,41 @@ export default function KartaPage() {
         </Box>
       )}
       {current && (
-        <PlaceSheet key={current.location_id} place={current} rows={rows} loading={data.loading} errors={data.errors} screen={screen?.height ?? 0} top={top} onHeight={setSheetHeight} onClose={() => setPicked(null)} />
+        <PlaceSheet
+          key={current.location_id}
+          place={current}
+          tab={tab}
+          onTab={setTab}
+          groups={groups}
+          liveHere={liveHere}
+          loading={data.loading}
+          signedIn={data.signedIn}
+          errors={data.errors}
+          screen={screen?.height ?? 0}
+          top={top}
+          onHeight={setSheetHeight}
+          onClose={() => setPicked(null)}
+        />
       )}
     </Box>
   );
 }
 
-// The picked place's card (a bottom sheet): a grey handle on top says it moves. It opens at half the screen at most; the
-// handle and the name above the list pull it up to just under the controls (the list then scrolls) or down, and well
-// below its half it closes and lets the place go. A tap on the handle moves it between the two; Escape or Zatvori (for
-// a screen reader) closes it. onHeight: how much of the map it covers once it settles at half (the map keeps the pin
-// and its credit above it), 0 when pulled up to full.
+// The picked place's card (a bottom sheet): a grey handle on top says it moves. Under the name, Natjecanja's tabs and
+// its list by month for this place (the user, 29.11.: "mora biti isto" as Natjecanja; every league night on its own
+// date, finished and cancelled under Završeno). It opens at half the screen at most; the handle and the name pull it up
+// to just under the controls or down; only the list between the tabs and Otvori u Kartama scrolls, and well below its
+// half it closes and lets the place go. A tap on the handle moves it between the two; Escape or Zatvori (for a screen
+// reader) closes it. onHeight: how much of the map it covers once it settles at half (the map keeps the pin and its
+// credit above it), 0 when pulled up to full.
 function PlaceSheet({
   place,
-  rows,
+  tab,
+  onTab,
+  groups,
+  liveHere,
   loading,
+  signedIn,
   errors,
   screen,
   top,
@@ -158,8 +188,12 @@ function PlaceSheet({
   onClose,
 }: {
   place: MapLocation;
-  rows: NatRow[];
+  tab: NatTab;
+  onTab: (t: NatTab) => void;
+  groups: NatGroup[];
+  liveHere: boolean;
   loading: boolean;
+  signedIn: boolean;
   errors: ReturnType<typeof useNatjecanjaData>["errors"];
   screen: number;
   top: number;
@@ -169,13 +203,19 @@ function PlaceSheet({
   const [state, setState] = useState<SheetState>("half");
   const [drag, setDrag] = useState<number | null>(null);
   const [gripRef, gripBox] = useBox();
+  const [tabsRef, tabsBox] = useBox();
   const [bodyRef, bodyBox] = useBox();
+  const [footRef, footBox] = useBox();
   const grip = useRef<{y: number; from: number; moved: boolean} | null>(null);
-  const measured = gripBox != null && bodyBox != null && screen > 0;
-  const {half, full} = sheetHeights((gripBox?.height ?? 0) + (bodyBox?.height ?? 0), screen, top + 12);
+  const measured = gripBox != null && tabsBox != null && bodyBox != null && footBox != null && screen > 0;
+  const {half, full} = sheetHeights((gripBox?.height ?? 0) + (tabsBox?.height ?? 0) + (bodyBox?.height ?? 0) + (footBox?.height ?? 0), screen, top + 12);
   const grows = full > half;
   // a card that shrank to half or less (its rows came) is half, whatever it was pulled to
   const at: SheetState = grows ? state : "half";
+  // and stays half: a later, longer tab doesn't spring it back up
+  useEffect(() => {
+    if (!grows && state === "full") setState("half");
+  }, [grows, state]);
   const settled = at === "full" ? full : half;
   const height = drag ?? settled;
 
@@ -270,8 +310,13 @@ function PlaceSheet({
           </Box>
         )}
       </Box>
-      <Box sx={{flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain"}}>
-        <Box ref={bodyRef} sx={{display: "flex", flexDirection: "column", gap: "10px", p: "0 20px calc(20px + env(safe-area-inset-bottom))"}}>
+      {/* Natjecanja's tabs, fixed under the name */}
+      <Box ref={tabsRef} sx={{flex: "none", p: "0 20px 10px"}}>
+        <PillTabs<NatTab> items={NAT_TABS.map((t) => ({...t, live: t.key === "uzivo" && liveHere}))} value={tab} onChange={onTab} label="Natjecanja ovdje" idPrefix="karta-natjecanja" size="list" />
+      </Box>
+      {/* a new tab starts at its top (keyed by it), not where the last one was scrolled to */}
+      <Box key={tab} sx={{flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain"}}>
+        <Box ref={bodyRef} {...tabPanelProps("karta-natjecanja", tab)} sx={{display: "flex", flexDirection: "column", gap: "10px", p: "2px 20px 6px"}}>
           {Object.entries(errors).map(
             ([which, e]) =>
               e && (
@@ -280,34 +325,25 @@ function PlaceSheet({
                 </ErrorNote>
               )
           )}
-          {loading ? (
-            <LoadingRows rows={2} />
-          ) : rows.length ? (
-            <Box component="ul" aria-label="Natjecanja ovdje" sx={{listStyle: "none", m: "0 -20px", p: 0, "& > li:first-of-type": {borderTop: 0}}}>
-              {rows.map((r) => (
-                <NatRowLink key={r.key} r={r} />
-              ))}
-            </Box>
-          ) : (
-            <Box component="p" sx={{m: 0, fontSize: 15, color: color.muted}}>
-              Ovdje zasad ništa nije na rasporedu.
-            </Box>
-          )}
-          {place.url && (
-            <Box
-              component="a"
-              href={place.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              sx={{...buttonBase, flex: "none", height: 56, mt: "4px", borderRadius: "28px", background: color.navy, color: color.white, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 17, fontWeight: 700, textDecoration: "none", "& svg": {fontSize: 22}}}
-            >
-              <PlaceOutlinedIcon aria-hidden />
-              Otvori u Kartama
-            </Box>
-          )}
-          <Box component="button" type="button" onClick={onClose} sx={visuallyHidden}>
-            Zatvori karticu
+          <NatGroupsCard groups={groups} loading={loading} rows={2} empty={<NatEmpty tab={tab} signedIn={signedIn} back="/zajednica/karta" here />} />
+        </Box>
+      </Box>
+      {/* fixed under the list: only the competitions scroll (the user, 29.11.) */}
+      <Box ref={footRef} sx={{flex: "none", p: "10px 20px calc(16px + env(safe-area-inset-bottom))"}}>
+        {place.url && (
+          <Box
+            component="a"
+            href={place.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            sx={{...buttonBase, height: 56, borderRadius: "28px", background: color.navy, color: color.white, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 17, fontWeight: 700, textDecoration: "none", "& svg": {fontSize: 22}}}
+          >
+            <PlaceOutlinedIcon aria-hidden />
+            Otvori u Kartama
           </Box>
+        )}
+        <Box component="button" type="button" onClick={onClose} sx={visuallyHidden}>
+          Zatvori karticu
         </Box>
       </Box>
     </Box>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {kartaView, matchesSearch, sheetAfterDrag, sheetHeights} from "@/app/_lib/ui/karta";
+import {kartaView, matchesSearch, placeRows, sheetAfterDrag, sheetHeights} from "@/app/_lib/ui/karta";
 
 // Karta (REDESIGN_PLAN.md package 4, DECISIONS 113, 116): what the map shows and how the place's card moves
 
@@ -12,16 +12,16 @@ test("a search matches the name or the address in any case, with or without č, 
   assert.equal(matchesSearch("Caffe bar Pitanik", "  "), true);
 });
 
-const row = (key: string, kind: "league" | "tournament", placeId: number, date = "2026-12-02", leagueId: number | null = kind === "league" ? 3 : null) => ({key, kind, placeId, otherPlaceId: null, leagueId, date});
+const row = (key: string, kind: "league" | "tournament", placeId: number, otherPlaceId: number | null = null) => ({key, kind, placeId, otherPlaceId});
 
-test("Karta: Lige and Turniri keep the places with that kind coming; a pin's colour; no place is picked until a pin is tapped, and the card lists only the filter's kind", () => {
+test("Karta: Lige and Turniri keep the places with that kind coming or played now; a pin's colour; no place is picked until a pin is tapped, and a pick the filter or the search hides is none", () => {
   const places = [
     {location_id: 1, name: "A prazno", address: null, lat: 45.8, lng: 15.9},
     {location_id: 2, name: "Kartaš", address: "Ilica 1", lat: 45.81, lng: 15.97},
     {location_id: 3, name: "Čakovec klub", address: null, lat: 46.38, lng: 16.43},
   ];
-  const rows = [row("l", "league", 2), row("t", "tournament", 2), row("t3", "tournament", 3)];
-  const all = kartaView(places, rows, "sve", "", null);
+  const active = [row("l", "league", 2), row("t", "tournament", 2), row("t3", "tournament", 3)];
+  const all = kartaView(places, active, [], "sve", "", null);
   assert.deepEqual(
     all.pins.map((p) => [p.id, p.kind]),
     [
@@ -32,40 +32,36 @@ test("Karta: Lige and Turniri keep the places with that kind coming; a pin's col
   );
   // the map opens with no place picked (the user, 29.11.), so no card
   assert.equal(all.current, null);
-  assert.deepEqual(all.rows, []);
-  const picked = kartaView(places, rows, "sve", "", 2);
-  assert.equal(picked.current?.location_id, 2);
-  assert.deepEqual(picked.rows.map((r) => r.key), ["l", "t"]);
-  const lige = kartaView(places, rows, "lige", "", 2);
-  assert.deepEqual(lige.pins.map((p) => p.id), [2]);
-  assert.deepEqual(lige.rows.map((r) => r.key), ["l"]);
-  const turniri = kartaView(places, rows, "turniri", "", 2);
-  assert.deepEqual(turniri.pins.map((p) => [p.id, p.kind]), [
+  assert.equal(kartaView(places, active, [], "sve", "", 2).current?.location_id, 2);
+  assert.deepEqual(kartaView(places, active, [], "lige", "", null).pins.map((p) => p.id), [2]);
+  assert.deepEqual(kartaView(places, active, [], "turniri", "", null).pins.map((p) => [p.id, p.kind]), [
     [2, "tournament"],
     [3, "tournament"],
   ]);
-  assert.deepEqual(turniri.rows.map((r) => r.key), ["t"]);
   // a picked place the filter hides has no card
-  assert.equal(kartaView(places, rows, "lige", "", 3).current, null);
+  assert.equal(kartaView(places, active, [], "lige", "", 3).current, null);
   // a search by name or address, with or without č; a pick the search hides has no card
-  assert.deepEqual(kartaView(places, rows, "sve", "cakovec", null).pins.map((p) => p.id), [3]);
-  assert.deepEqual(kartaView(places, rows, "sve", "ilica", null).pins.map((p) => p.id), [2]);
-  assert.equal(kartaView(places, rows, "sve", "ilica", 3).current, null);
-  assert.deepEqual(kartaView(places, rows, "sve", "nema", null).pins, []);
+  assert.deepEqual(kartaView(places, active, [], "sve", "cakovec", null).pins.map((p) => p.id), [3]);
+  assert.deepEqual(kartaView(places, active, [], "sve", "ilica", null).pins.map((p) => p.id), [2]);
+  assert.equal(kartaView(places, active, [], "sve", "ilica", 3).current, null);
+  assert.deepEqual(kartaView(places, active, [], "sve", "nema", null).pins, []);
 });
 
-test("Karta: a place's card lists every tournament and of each league only its next night", () => {
-  const places = [{location_id: 2, name: "Kartaš", address: null, lat: 45.81, lng: 15.97}];
-  const rows = [
-    row("l3-12-09", "league", 2, "2026-12-09"),
-    row("l3-12-02", "league", 2, "2026-12-02"),
-    row("l4-12-05", "league", 2, "2026-12-05", 4),
-    row("l4-12-12", "league", 2, "2026-12-12", 4),
-    row("t1", "tournament", 2, "2026-12-05"),
-    row("t2", "tournament", 2, "2026-12-19"),
+test("Karta: a place where something is played now (Uživo) has its colour and stays under Lige or Turniri, though nothing more is coming there", () => {
+  const places = [
+    {location_id: 1, name: "Turnir sada", address: null, lat: 45.8, lng: 15.9},
+    {location_id: 2, name: "Liga večeras", address: null, lat: 45.81, lng: 15.97},
   ];
-  assert.deepEqual(kartaView(places, rows, "sve", "", 2).rows.map((r) => r.key), ["l3-12-02", "l4-12-05", "t1", "t2"]);
-  assert.deepEqual(kartaView(places, rows, "lige", "", 2).rows.map((r) => r.key), ["l3-12-02", "l4-12-05"]);
+  const live = [row("t", "tournament", 1), row("l", "league", 2)];
+  assert.deepEqual(kartaView(places, [], live, "sve", "", null).pins.map((p) => [p.id, p.kind]), [
+    [1, "tournament"],
+    [2, "league"],
+  ]);
+  assert.deepEqual(kartaView(places, [], live, "turniri", "", null).pins.map((p) => p.id), [1]);
+  assert.deepEqual(kartaView(places, [], live, "lige", "", null).pins.map((p) => p.id), [2]);
+  // nothing coming and nothing played: grey, and under neither
+  assert.deepEqual(kartaView(places, [], [], "sve", "", null).pins.map((p) => p.kind), ["none", "none"]);
+  assert.deepEqual(kartaView(places, [], [], "turniri", "", null).pins, []);
 });
 
 test("Karta: a league night at two places is on both, unless the viewer's team is placed at one", () => {
@@ -73,8 +69,17 @@ test("Karta: a league night at two places is on both, unless the viewer's team i
     {location_id: 1, name: "Prvo", address: null, lat: 45.8, lng: 15.9},
     {location_id: 2, name: "Drugo", address: null, lat: 45.81, lng: 15.97},
   ];
-  const both = kartaView(places, [{kind: "league" as const, placeId: 1, otherPlaceId: 2, leagueId: 3, date: "2026-12-02"}], "lige", "", null);
-  assert.deepEqual(both.pins.map((p) => p.id), [1, 2]);
+  assert.deepEqual(kartaView(places, [row("l", "league", 1, 2)], [], "lige", "", null).pins.map((p) => p.id), [1, 2]);
+  assert.deepEqual(kartaView(places, [row("l", "league", 2)], [], "lige", "", null).pins.map((p) => p.id), [2]);
+});
+
+test("Karta: a place's card has the tab's rows at that place, every league night on its own and every tournament, under Lige and Turniri only that kind", () => {
+  const rows = [row("l3-12-02", "league", 2), row("l3-12-09", "league", 2), row("t1", "tournament", 2), row("t9", "tournament", 9), row("l4-12-05", "league", 9, 2)];
+  // every night of a league, in the order Natjecanja gives them (each gathering has its own date: the user, 29.11.)
+  assert.deepEqual(placeRows(rows, 2, "sve").map((r) => r.key), ["l3-12-02", "l3-12-09", "t1", "l4-12-05"]);
+  assert.deepEqual(placeRows(rows, 2, "lige").map((r) => r.key), ["l3-12-02", "l3-12-09", "l4-12-05"]);
+  assert.deepEqual(placeRows(rows, 2, "turniri").map((r) => r.key), ["t1"]);
+  assert.deepEqual(placeRows(rows, 7, "sve"), []);
 });
 
 test("the place's card: half the screen at most as it opens, up to just under the controls when pulled up, as tall as its content when shorter", () => {

@@ -2,7 +2,7 @@
 
 import useEvery from "@/app/_hooks/useEvery";
 import {dateTile, nightLabel} from "@/app/_lib/nights";
-import {chipLabel, NAT_TABS, natjecanjaGroups, natjecanjaRows, placeMedal, type NatChip, type NatRow, type NatTab} from "@/app/_lib/ui/natjecanja";
+import {chipLabel, NAT_TABS, natjecanjaGroups, natjecanjaRows, placeMedal, type NatChip, type NatGroup, type NatRow, type NatTab} from "@/app/_lib/ui/natjecanja";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, tint} from "@/app/_styles/tokens";
 import {buttonBase, Card, EmptyState, ErrorNote, LoadingRows, PillTabs, tabPanelProps} from "@/app/_ui/sp";
@@ -52,44 +52,51 @@ export default function NatjecanjaList() {
               </ErrorNote>
             )
         )}
-        {loading ? (
-          <Card>
-            <LoadingRows rows={5} />
-          </Card>
-        ) : groups.length === 0 ? (
-          <Card>
-            <Empty tab={tab} signedIn={signedIn} />
-          </Card>
-        ) : (
-          <Card sx={{p: 0, overflow: "hidden", borderRadius: "20px"}}>
-            {groups.map((g, i) => (
-              <Box component="section" key={g.key} aria-label={g.label}>
-                <Box
-                  component="h2"
-                  sx={{m: 0, p: "10px 16px 6px", fontSize: 12, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted, background: color.paper2, borderTop: i ? `1px solid ${tint.navy[8]}` : "none"}}
-                >
-                  {g.label}
-                </Box>
-                <Box component="ul" sx={{listStyle: "none", m: 0, p: 0}}>
-                  {g.rows.map((r) => (
-                    <NatRowLink key={r.key} r={r} />
-                  ))}
-                </Box>
-              </Box>
-            ))}
-          </Card>
-        )}
+        <NatGroupsCard groups={groups} loading={loading} empty={<NatEmpty tab={tab} signedIn={signedIn} back="/natjecanja?prikaz=tvoje" />} />
       </Box>
     </>
   );
 }
 
-// what an empty tab says
-function Empty({tab, signedIn}: {tab: NatTab; signedIn: boolean}) {
+// The list under the tabs (N1*): a card of month sections, each a header and its rows; loading rows while it reads, or
+// what an empty tab says. Karta's place card draws its rows with it too (DECISIONS 116), so both look the same.
+export function NatGroupsCard({groups, loading, empty, rows = 5}: {groups: NatGroup[]; loading: boolean; empty: React.ReactNode; rows?: number}) {
+  if (loading) {
+    return (
+      <Card>
+        <LoadingRows rows={rows} />
+      </Card>
+    );
+  }
+  if (groups.length === 0) return <Card>{empty}</Card>;
+  return (
+    <Card sx={{p: 0, overflow: "hidden", borderRadius: "20px"}}>
+      {groups.map((g, i) => (
+        <Box component="section" key={g.key} aria-label={g.label}>
+          <Box
+            component="h2"
+            sx={{m: 0, p: "10px 16px 6px", fontSize: 12, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted, background: color.paper2, borderTop: i ? `1px solid ${tint.navy[8]}` : "none"}}
+          >
+            {g.label}
+          </Box>
+          <Box component="ul" sx={{listStyle: "none", m: 0, p: 0}}>
+            {g.rows.map((r) => (
+              <NatRowLink key={r.key} r={r} />
+            ))}
+          </Box>
+        </Box>
+      ))}
+    </Card>
+  );
+}
+
+// What an empty tab says. back: where Prijavi se returns to, for Tvoje without a login (Natjecanja's Tvoje, or Karta).
+// here: on one place's card (Karta), where Tvoje speaks of that place only
+export function NatEmpty({tab, signedIn, back, here = false}: {tab: NatTab; signedIn: boolean; back: string; here?: boolean}) {
   if (tab === "tvoje" && !signedIn) {
     return (
       <EmptyState>
-        <Box component={TransitionLink} href="/login?next=%2Fnatjecanja%3Fprikaz%3Dtvoje" sx={{color: color.navy, fontWeight: 700}}>
+        <Box component={TransitionLink} href={`/login?next=${encodeURIComponent(back)}`} sx={{color: color.navy, fontWeight: 700}}>
           Prijavi se
         </Box>{" "}
         da vidiš natjecanja u kojima igraš.
@@ -97,7 +104,7 @@ function Empty({tab, signedIn}: {tab: NatTab; signedIn: boolean}) {
     );
   }
   const text = {
-    tvoje: "Nisi prijavljen ni na jedno natjecanje koje dolazi.",
+    tvoje: here ? "Ovdje nisi prijavljen ni na jedno natjecanje koje dolazi." : "Nisi prijavljen ni na jedno natjecanje koje dolazi.",
     sljedece: "Nema natjecanja na rasporedu.",
     uzivo: "Trenutno se ništa ne igra.",
     zavrseno: "Još nema završenih natjecanja.",

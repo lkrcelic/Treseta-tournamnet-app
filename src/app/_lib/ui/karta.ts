@@ -18,35 +18,37 @@ export function matchesSearch(text: string, typed: string): boolean {
 export type KartaFilter = "sve" | "lige" | "turniri";
 export type KartaPlace = {location_id: number; name: string; address: string | null; lat: number; lng: number};
 // what Karta needs of a Natjecanja row (NatRow)
-export type KartaRow = {kind: "tournament" | "league"; placeId: number | null; otherPlaceId: number | null; leagueId: number | null; date: string};
+export type KartaRow = {kind: "tournament" | "league"; placeId: number | null; otherPlaceId: number | null};
 export type KartaPin = {id: number; name: string; lat: number; lng: number; kind: "league" | "tournament" | "none"};
 
-// The pins for a filter and a search, the picked place and its card's rows. A place's rows are what is coming there
-// (Natjecanja's Sljedeće; a night at two places is at both). Lige keeps the places with a league night coming, Turniri
-// those with a tournament; a pin is navy for a league night, green for a tournament only, grey for nothing coming
-// (under Lige and Turniri, that kind's colour). Nothing is picked until a pin is tapped (the user, 29.11.: the map opens
-// on every place, no pin on); a picked place the filter or the search hides has no card. The card lists every
-// tournament and, of each league, only its next night (Sljedeće lists them all); under Lige and Turniri only that kind.
-export function kartaView<P extends KartaPlace, R extends KartaRow>(places: P[], rows: R[], filter: KartaFilter, typed: string, picked: number | null): {pins: KartaPin[]; current: P | null; rows: R[]} {
-  const byPlace = new Map<number, R[]>();
-  for (const r of rows) {
-    for (const id of [r.placeId, r.otherPlaceId]) if (id != null) byPlace.set(id, [...(byPlace.get(id) ?? []), r]);
-  }
-  const has = (id: number, kind: R["kind"]) => (byPlace.get(id) ?? []).some((r) => r.kind === kind);
-  const shown = places.filter((p) => (filter === "lige" ? has(p.location_id, "league") : filter === "turniri" ? has(p.location_id, "tournament") : true) && matchesSearch(`${p.name} ${p.address ?? ""}`, typed));
+const atPlace = (r: KartaRow, id: number) => r.placeId === id || r.otherPlaceId === id;
+const KIND: Record<Exclude<KartaFilter, "sve">, KartaRow["kind"]> = {lige: "league", turniri: "tournament"};
+
+// The pins for a filter and a search, and the picked place. A place counts what is coming there (Natjecanja's Sljedeće)
+// and what is played there now (Uživo), a night at two places at both: Lige keeps the places with a league night,
+// Turniri those with a tournament; a pin is navy for a league night, green for a tournament only, grey for neither
+// (under Lige and Turniri, that kind's colour), so a place playing tonight isn't grey. Nothing is picked until a pin is
+// tapped (the user, 29.11.: the map opens on every place, no pin on); a picked place the filter or the search hides is
+// none.
+export function kartaView<P extends KartaPlace>(places: P[], coming: KartaRow[], live: KartaRow[], filter: KartaFilter, typed: string, picked: number | null): {pins: KartaPin[]; current: P | null} {
+  const active = [...coming, ...live];
+  const has = (id: number, kind: KartaRow["kind"]) => active.some((r) => r.kind === kind && atPlace(r, id));
+  const shown = places.filter((p) => (filter === "sve" || has(p.location_id, KIND[filter])) && matchesSearch(`${p.name} ${p.address ?? ""}`, typed));
   const pins = shown.map((p) => ({
     id: p.location_id,
     name: p.name,
     lat: p.lat,
     lng: p.lng,
-    kind: (filter === "lige" ? "league" : filter === "turniri" ? "tournament" : has(p.location_id, "league") ? "league" : has(p.location_id, "tournament") ? "tournament" : "none") as KartaPin["kind"],
+    kind: (filter !== "sve" ? KIND[filter] : has(p.location_id, "league") ? "league" : has(p.location_id, "tournament") ? "tournament" : "none") as KartaPin["kind"],
   }));
-  const current = picked == null ? null : shown.find((p) => p.location_id === picked) ?? null;
-  const own = (current ? byPlace.get(current.location_id) ?? [] : []).filter((r) => filter === "sve" || r.kind === (filter === "lige" ? "league" : "tournament"));
-  // a league's next night: the earliest of its rows here
-  const next = new Map<number, R>();
-  for (const r of own) if (r.kind === "league" && r.leagueId != null && (!next.has(r.leagueId) || r.date < next.get(r.leagueId)!.date)) next.set(r.leagueId, r);
-  return {pins, current, rows: own.filter((r) => r.kind !== "league" || r.leagueId == null || next.get(r.leagueId) === r)};
+  return {pins, current: picked == null ? null : shown.find((p) => p.location_id === picked) ?? null};
+}
+
+// The place card's rows for one of Natjecanja's tabs (DECISIONS 116: the card shows what Natjecanja shows, by its
+// tabs, every league night on its own date, finished and cancelled ones under Završeno): the tab's rows at this place,
+// under Lige and Turniri only that kind
+export function placeRows<R extends KartaRow>(rows: R[], placeId: number, filter: KartaFilter): R[] {
+  return rows.filter((r) => atPlace(r, placeId) && (filter === "sve" || r.kind === KIND[filter]));
 }
 
 // ---------- the card (a bottom sheet) ----------

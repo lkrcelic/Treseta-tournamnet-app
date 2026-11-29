@@ -65,8 +65,6 @@ export type NatRow = {
   // place when the viewer's team isn't placed at one of the two (the night is at both)
   placeId: number | null;
   otherPlaceId: number | null;
-  // a league night's league (Karta's card lists only its next night), null for a tournament
-  leagueId: number | null;
   date: string;
   time: string | null;
   name: string;
@@ -107,7 +105,6 @@ export function natjecanjaRows(input: {
       kind: "tournament",
       placeId: t.location.id ?? null,
       otherPlaceId: null,
-      leagueId: null,
       date: t.date,
       time: t.start_time,
       name: t.name,
@@ -131,7 +128,6 @@ export function natjecanjaRows(input: {
         kind: "league",
         placeId: n.placeId ?? null,
         otherPlaceId: n.otherPlaceId ?? null,
-        leagueId: l.league_id,
         date: n.date,
         time: n.time,
         name: l.name,
