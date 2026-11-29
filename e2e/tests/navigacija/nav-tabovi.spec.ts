@@ -1,6 +1,6 @@
 // The player's bottom bar on the phone ("Belatronika — navigacija", REDESIGN_PLAN.md package 1): Početna, Natjecanja,
 // Blok and Zajednica, the open one marked, each with the header of the tabs (the title, Rejting and Moj profil; a guest
-// has Prijava instead, "1a-gost"). Until their packages, Natjecanja holds the tournaments, Blok is a teaser that saves
+// has Prijava instead, "1a-gost"). Natjecanja is package 3's list (nav-natjecanja.spec.ts), Blok is a teaser that saves
 // nothing (answer 10) and Zajednica only leads to Burza igrača and Rejting, counting nothing (answer 12). An admin's
 // phone keeps its own bar; in Prikaz igrača the player's bar is there, with Admin to go back.
 import {expect, test} from "../../helpers/fixtures";
@@ -37,11 +37,11 @@ test("igrač prolazi kroz četiri kartice, a svaka otvara svoj zaslon sa zaglavl
   await expectHeader(page, "Trešeta Liga");
   await healthy(page);
 
-  // until package 3 Natjecanja holds the tournaments, as Početna · Turniri does
+  // Natjecanja: package 3's list of leagues and tournaments, open on Sljedeće
   await tab(page, "Natjecanja").click();
   await expect(page).toHaveURL(/\/natjecanja$/);
   await expectHeader(page, "Natjecanja");
-  await expect(page.getByRole("link", {name: /^Završeni turniri/})).toBeVisible();
+  await expect(page.getByRole("tablist", {name: "Prikaz natjecanja"}).getByRole("tab", {selected: true})).toHaveText("Sljedeće");
   await expectBar(page, "Natjecanja");
   await healthy(page);
 

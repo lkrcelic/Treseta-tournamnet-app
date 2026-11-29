@@ -83,6 +83,8 @@ export const color = {
   white: "#FFFFFF", // cards; text and icons on navy, green and red
   logoPlate: "#15181F", // the dark plate under a light sponsor logo without a background
   gold: "#D4A82C", // a count that needs the admin (Podjela's teams without a place)
+  ochre: "#93590F", // Natjecanja's Čekanje and a first place: the word and its icon (the canvas's #A86A14, darkened to 4.5:1 on white)
+  ochreLine: "#D9A441", // and its outline
   medal: ["#B8901C", "#8A9099", "#A0643A"],
   medalBg: ["rgba(212,168,44,.26)", "rgba(160,166,176,.26)", "rgba(176,112,64,.24)"],
   // lines and borders (navy alphas)
