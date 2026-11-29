@@ -20,7 +20,7 @@ export type NatTournament = {
   name: string;
   date: string;
   start_time: string | null;
-  location: {name: string | null};
+  location: {id?: number | null; name: string | null};
   phase: "upcoming" | "active" | "finished" | "cancelled";
   teams: number;
   max_teams: number | null;
@@ -31,8 +31,9 @@ export type NatTournament = {
   my_place: number | null;
 };
 
-// a league night: time and place as it is played (its own or the league's); rounds: the Kolos published that night
-export type NatNight = {date: string; time: string | null; place: string | null; rounds: number};
+// a league night: time and place as it is played (its own or the league's; placeId: that place, for Karta); rounds: the
+// Kolos published that night
+export type NatNight = {date: string; time: string | null; place: string | null; placeId?: number | null; otherPlaceId?: number | null; rounds: number};
 
 export type NatLeague = {
   league_id: number;
@@ -59,6 +60,10 @@ export type NatChip =
 export type NatRow = {
   key: string;
   kind: "tournament" | "league";
+  // the place it is at (Karta's card lists a place's rows), null when unknown; otherPlaceId: a league night's second
+  // place when the viewer's team isn't placed at one of the two (the night is at both)
+  placeId: number | null;
+  otherPlaceId: number | null;
   date: string;
   time: string | null;
   name: string;
@@ -97,6 +102,8 @@ export function natjecanjaRows(input: {
     rows.push({
       key: `t${t.id}`,
       kind: "tournament",
+      placeId: t.location.id ?? null,
+      otherPlaceId: null,
       date: t.date,
       time: t.start_time,
       name: t.name,
@@ -118,6 +125,8 @@ export function natjecanjaRows(input: {
       rows.push({
         key: `l${l.league_id}-${n.date}`,
         kind: "league",
+        placeId: n.placeId ?? null,
+        otherPlaceId: n.otherPlaceId ?? null,
         date: n.date,
         time: n.time,
         name: l.name,
@@ -143,6 +152,18 @@ export function tabOfTournament(t: Pick<NatTournament, "phase" | "date">, night:
   if (t.phase === "active") return "uzivo";
   if (t.phase === "finished" || t.phase === "cancelled") return "zavrseno";
   return t.date >= night ? "sljedece" : null;
+}
+
+// The places a night is at, for Karta: the player's team's once Podjela has placed it (the second, or the first);
+// otherwise the night's place and, on a night at two places, the second one too
+export function nightPlaceIds(
+  row: {date: string; place: {id?: number} | null; second_location: {id?: number} | null},
+  mine: {slots: Record<string, number>; secondPlaces: Record<string, {id?: number}>} | null
+): {placeId: number | null; otherPlaceId: number | null} {
+  const slot = mine?.slots[row.date];
+  if (mine && slot === 2 && mine.secondPlaces[row.date]) return {placeId: mine.secondPlaces[row.date].id ?? null, otherPlaceId: null};
+  if (mine && slot === 1) return {placeId: row.place?.id ?? null, otherPlaceId: null};
+  return {placeId: row.place?.id ?? null, otherPlaceId: row.second_location?.id ?? null};
 }
 
 // A night's place as the list shows it: the player's team on a night at two places plays at its own once Podjela has

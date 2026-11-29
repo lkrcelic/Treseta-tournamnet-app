@@ -54,8 +54,13 @@ export type LocationView = {
   name: string;
   address: string | null;
   url: string | null;
+  // its link gave coordinates, so it is on Karta (Zajednica)
+  on_map: boolean;
   uses: LocationUse;
 };
+
+// A place on Karta (Zajednica, REDESIGN_PLAN.md package 4)
+export type MapLocation = {location_id: number; name: string; address: string | null; url: string | null; lat: number; lng: number};
 
 // "2 lige · 14 večeri · 1 turnir"; empty when nothing uses it
 export function locationUseLabel(u: LocationUse): string {

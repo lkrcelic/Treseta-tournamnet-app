@@ -114,6 +114,12 @@ export default function LocationsPhone() {
                       <Box component="span" sx={{fontSize: 12.5, color: color.muted, ...ellipsis}}>
                         {l.address || "Bez adrese"}
                       </Box>
+                      {/* Karta (Zajednica) shows a place whose link gives its coordinates (REDESIGN_PLAN.md package 4) */}
+                      {!l.on_map && (
+                        <Box component="span" sx={{fontSize: 12.5, color: color.red, ...ellipsis}}>
+                          Nije na Karti: {l.url ? "poveznica nije dala koordinate" : "nema poveznice na Google Maps"}
+                        </Box>
+                      )}
                       <Box component="span" sx={{fontSize: 12.5, color: inUse(l.uses) ? color.ink2 : color.muted, ...ellipsis}}>
                         {usageLine(l)}
                       </Box>

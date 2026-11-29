@@ -19,10 +19,11 @@ export function isPublicTournamentPath(path: string): boolean {
 }
 
 // The player's tabs on the phone besides Početna (REDESIGN_PLAN.md, package 1): Natjecanja, Blok and Zajednica, each
-// on its own (/natjecanja, /blok, /zajednica). A guest has the same bottom bar ("1a-gost"), so they open without a login;
-// what a page under them needs (a league, publishing an ad) still asks for one
+// on its own (/natjecanja, /blok, /zajednica), and Zajednica's Karta (/zajednica/karta, package 4). A guest has the
+// same bottom bar ("1a-gost"), so they open without a login; what a page under them needs (a league, publishing an
+// ad) still asks for one
 export function isPublicTabPath(path: string): boolean {
-  return /^\/(natjecanja|blok|zajednica)\/?$/.test(path);
+  return /^\/(natjecanja|blok|zajednica|zajednica\/karta)\/?$/.test(path);
 }
 
 // Pages that work without logging in (the client's session check doesn't send these to /login): Početna (a guest's,

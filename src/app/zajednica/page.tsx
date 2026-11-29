@@ -1,6 +1,7 @@
 "use client";
 
 import {KindPicker} from "@/app/burza/ui/BurzaParts";
+import useCan from "@/app/_hooks/useCan";
 import {useMyRating} from "@/app/_hooks/useRatings";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import useAuthStore from "@/app/_store/authStore";
@@ -9,17 +10,23 @@ import {PlayerTabPage} from "@/app/_ui/shell/PlayerTabPage";
 import {buttonBase, Card} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import LeaderboardRoundedIcon from "@mui/icons-material/LeaderboardRounded";
+import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import {Box} from "@mui/material";
 import React, {useState} from "react";
 
-// Zajednica, the player's fourth tab on the phone ("Belatronika — navigacija" E): only a way to the community's pages,
-// nothing counted for now (REDESIGN_PLAN.md, answer 12). Burza igrača as the main card, then the rows. Package 4 adds
-// Igrači, Ekipe and Karta to the rows. Public; Rejting is a player's (a guest has the Burza card). The computer goes
-// to its Burza igrača.
+// Zajednica, the player's fourth tab on the phone ("Belatronika — navigacija" ZajE, REDESIGN_PLAN.md package 4): only a
+// way to the community's pages, nothing counted (answer 12). Burza igrača as the main card, then the rows: Igrači and
+// Ekipe (the directories, today an admin's and an organizer's: what their pages check, DECISIONS 113), Rejting (a signed-in
+// player's) and Karta (everyone). Public. The computer goes to its Burza igrača.
 export default function ZajednicaPage() {
   const router = useTransitionRouter();
   const signedIn = useAuthStore((s) => s.user != null);
+  // the rows the pages behind them let in: Igrači checks player.directory, Ekipe team.edit (teams/page.tsx)
+  const players = useCan("player.directory");
+  const teams = useCan("team.edit");
   const [picking, setPicking] = useState(false);
 
   return (
@@ -42,11 +49,12 @@ export default function ZajednicaPage() {
         </Box>
       </Box>
 
-      {signedIn && (
-        <Card component="nav" aria-label="Zajednica" sx={{p: 0, overflow: "hidden"}}>
-          <RatingRow />
-        </Card>
-      )}
+      <Card component="nav" aria-label="Zajednica" sx={{p: 0, overflow: "hidden"}}>
+        {players && <Row href="/players" icon={<PersonOutlineRoundedIcon />} title="Igrači" sub="Imenik igrača" />}
+        {teams && <Row href="/teams" icon={<GroupsOutlinedIcon />} title="Ekipe" sub="Sve ekipe i njihovi igrači" />}
+        {signedIn && <RatingRow />}
+        <Row href="/zajednica/karta" icon={<PlaceOutlinedIcon />} title="Karta" sub="Gdje se igraju lige i turniri" />
+      </Card>
 
       <KindPicker
         open={picking}

@@ -391,6 +391,10 @@ model Location {
   name        String   @db.VarChar(100)
   address     String?  @db.VarChar(200)
   url         String?  @db.VarChar(500) // a Google Maps share link
+  // where it is on Karta (Zajednica), read from url when the place is saved (REDESIGN_PLAN.md package 4); null: the
+  // link gives none (no link, or one without coordinates that couldn't be followed), and the place isn't on Karta
+  lat         Float?
+  lng         Float?
   created_at  DateTime @default(now())
 
   leagues      League[]      @relation("LeagueLocation")

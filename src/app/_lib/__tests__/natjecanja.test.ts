@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {chipLabel, natjecanjaGroups, natjecanjaRows, nightPlace, tabOfNight, tabOfTournament, type NatLeague, type NatTournament} from "@/app/_lib/ui/natjecanja";
+import {chipLabel, natjecanjaGroups, natjecanjaRows, nightPlace, nightPlaceIds, tabOfNight, tabOfTournament, type NatLeague, type NatTournament} from "@/app/_lib/ui/natjecanja";
 
 // Natjecanja (REDESIGN_PLAN.md package 3): one list of tournaments and league nights, four tabs, by month
 
@@ -216,4 +216,29 @@ test("the months carry the year when it isn't this one; Uživo goes by day: Dana
       ["Jučer", ["t1"]],
     ]
   );
+});
+
+test("each row carries the place it is at, for Karta's card (a tournament's place, a night's place)", () => {
+  const list = rows("sljedece", {
+    tournaments: [t({id: 1, location: {id: 5, name: "Kartaš"}}), t({id: 2, location: {id: null, name: null}})],
+    leagues: [league({league_id: 3, nights: [{...night("2026-12-02"), placeId: 9}]})],
+  });
+  assert.deepEqual(
+    list.map((r) => [r.key, r.placeId]),
+    [
+      ["t1", 5],
+      ["t2", null],
+      ["l3-2026-12-02", 9],
+    ]
+  );
+});
+
+test("a night's places for Karta: the player's team placed at the second or the first is there only; otherwise the night is at both", () => {
+  const row = {date: "2026-12-02", place: {id: 1}, second_location: {id: 2}};
+  const placed = (slot: number) => ({slots: {"2026-12-02": slot}, secondPlaces: {"2026-12-02": {id: 2}}});
+  assert.deepEqual(nightPlaceIds(row, placed(2)), {placeId: 2, otherPlaceId: null});
+  assert.deepEqual(nightPlaceIds(row, placed(1)), {placeId: 1, otherPlaceId: null});
+  assert.deepEqual(nightPlaceIds(row, {slots: {}, secondPlaces: {}}), {placeId: 1, otherPlaceId: 2});
+  assert.deepEqual(nightPlaceIds(row, null), {placeId: 1, otherPlaceId: 2});
+  assert.deepEqual(nightPlaceIds({date: "2026-12-02", place: {id: 1}, second_location: null}, null), {placeId: 1, otherPlaceId: null});
 });

@@ -1,5 +1,5 @@
 import {apiFetch, responseErrorMessage} from "@/app/_fetchers/errorMessage";
-import {LocationView} from "@/app/_interfaces/location";
+import {LocationView, MapLocation} from "@/app/_interfaces/location";
 
 // Lokacije: the shared list of places (LOCATIONS_PLAN.md)
 
@@ -10,6 +10,13 @@ const json = (body: unknown): RequestInit => ({headers: {"Content-Type": "applic
 export async function getLocationsAPI(): Promise<LocationView[]> {
   const response = await apiFetch("/api/locations", {cache: "no-store"});
   if (!response.ok) throw new Error(await responseErrorMessage(response, "Lokacije se nisu učitale."));
+  return response.json();
+}
+
+// Karta (Zajednica): the places with coordinates; public
+export async function getMapLocationsAPI(): Promise<MapLocation[]> {
+  const response = await apiFetch("/api/locations/map", {cache: "no-store"});
+  if (!response.ok) throw new Error(await responseErrorMessage(response, "Karta se nije učitala."));
   return response.json();
 }
 

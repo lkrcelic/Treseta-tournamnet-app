@@ -389,6 +389,8 @@ const ROWS: Row[] = [
   // admin's (location.manage) ----------
   {method: "GET", route: "/api/locations", guard: {can: "location.create"}, allowed: status(200)},
   {method: "POST", route: "/api/locations", body: INVALID, guard: {can: "location.create"}, allowed: status(400)},
+  // Karta (Zajednica): the places with coordinates, for anyone
+  {method: "GET", route: "/api/locations/map", guard: "public", allowed: status(200)},
   {method: "PATCH", route: "/api/locations/[id]", params: (i) => ({id: i.placeInUse}), body: INVALID, guard: {can: "location.manage"}, allowed: status(400)},
   // a place a league and the tournaments use can't go (the place nothing uses would be deleted for the admin)
   {method: "DELETE", route: "/api/locations/[id]", note: "a place in use", params: (i) => ({id: i.placeInUse}), guard: {can: "location.manage"}, allowed: refused(400, "Lokacija se koristi, pa se ne može obrisati.")},

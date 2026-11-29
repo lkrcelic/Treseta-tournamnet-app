@@ -106,12 +106,12 @@ test("the open paths need no login, every other page does", () => {
   }
 });
 
-test("the player's tabs (Natjecanja, Blok, Zajednica) open without a login, as Početna does; a longer or prefixed path doesn't", () => {
-  for (const path of ["/natjecanja", "/blok", "/zajednica", "/natjecanja/", "/blok/", "/zajednica/"]) {
+test("the player's tabs (Natjecanja, Blok, Zajednica) and Zajednica's Karta open without a login, as Početna does; a longer or prefixed path doesn't", () => {
+  for (const path of ["/natjecanja", "/blok", "/zajednica", "/natjecanja/", "/blok/", "/zajednica/", "/zajednica/karta", "/zajednica/karta/"]) {
     assert.equal(isOpenPath(path), true, path);
     assert.equal(isPublicPagePath(path), true, path);
   }
-  for (const path of ["/natjecanja/7", "/blokovi", "/natjecanjax", "/zajednicax", "/x/blok"]) {
+  for (const path of ["/natjecanja/7", "/blokovi", "/natjecanjax", "/zajednicax", "/x/blok", "/zajednica/kartax", "/zajednica/karta/1", "/karta"]) {
     assert.equal(isOpenPath(path), false, path);
     assert.equal(isPublicPagePath(path), false, path);
   }
