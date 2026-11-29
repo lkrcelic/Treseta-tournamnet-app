@@ -108,6 +108,9 @@ test("Meč 1 and Meč 2 won on the phone end the Kolo, and Dnevni poredak, Ukupn
   await expect(page.getByRole("heading", {name: "Kraj kola"})).toBeVisible();
   await expect(page.getByRole("main")).toContainText(new RegExp(`${escape(home.name)}\\s*2 pobjede\\s*${escape(away.name)}\\s*0 pobjeda`));
   await expect(page.getByRole("list", {name: "Mečevi"}).getByRole("listitem")).toHaveText([/^Meč 1\s*41\s*14$/, /^Meč 2\s*41\s*25$/]);
+  // the phone's Kraj kola ends with Gotovo (its top row has Početna; Bela's DECISIONS 108), not a second "Početni zaslon"
+  await expect(page.getByRole("button", {name: "Gotovo"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Početni zaslon"})).toHaveCount(0);
   await healthy(page);
 
   // the table is closed 2 : 0 for home, both matches home's, by 27 + 16 = 43 points

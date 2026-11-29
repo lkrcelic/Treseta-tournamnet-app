@@ -10,12 +10,13 @@ import useStartGame from "@/app/_hooks/useStartGame";
 import useEvery from "@/app/_hooks/useEvery";
 import {useTournaments} from "@/app/_hooks/useTournaments";
 import type {MyLeague} from "@/app/_interfaces/burza";
+import type {LeagueNightRow} from "@/app/_interfaces/league";
 import type {TournamentCard} from "@/app/_interfaces/tournament";
-import {leagueDateString} from "@/app/_lib/dates";
+import {leagueDateString, leagueNightString} from "@/app/_lib/dates";
 import {homeCard} from "@/app/_lib/homeCard";
 import {leagueArrivalPhase} from "@/app/_lib/leagueArrival";
-import {nightLabel, placeOfTeam} from "@/app/_lib/nights";
-import {homeState, nextCompetitions, type HomeItem, type NextCompetition} from "@/app/_lib/ui/homeStatus";
+import {dateTile, nightLabel, placeOfTeam} from "@/app/_lib/nights";
+import {homeState, nextCompetitions, nightForList, readsEvery30s, type HomeItem, type NextCompetition} from "@/app/_lib/ui/homeStatus";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import useAuthStore from "@/app/_store/authStore";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
@@ -44,23 +45,30 @@ import React, {useEffect, useMemo, useRef, useState} from "react";
 // "Prikaz igrača", with Admin in the header (PlayerHeader). No sponsors on the phone any more (answer 3).
 export default function PhoneHome() {
   const signedIn = useAuthStore((s) => s.user != null);
-  const today = leagueDateString();
   const {schedule, error: scheduleError, reload: reloadSchedule} = useMySchedule();
+  // the calendar day for tournaments, the league night (until 08:00, DECISIONS 104) for leagues
+  const today = leagueDateString();
+  const night = schedule?.today ?? leagueNightString();
   const {tournaments, error: tournamentsError, reload: reloadTournaments, refresh: refreshTournaments} = useTournaments();
   const leagueTable = useOpenTable("league");
   const tournamentTable = useOpenTable("tournament");
-  // a tournament played today comes in again every 30 s, and the player's table with it (#85)
-  useEvery(30_000, () => {
-    refreshTournaments();
-    tournamentTable.reload();
-  });
 
   const state = homeState<MyLeague, TournamentCard>({
     signedIn,
     today,
+    night,
     leagues: schedule?.leagues ?? [],
     tournaments: tournaments ?? [],
     openTable: leagueTable.table ? "league" : tournamentTable.table ? "tournament" : null,
+  });
+  // while one of the player's competitions is today (or played), everything Početna reads comes in again every 30 s:
+  // the tournaments, the leagues' evenings and the player's tables (#85), so a published Kolo turns it to status 3 and
+  // brings its table up; on other days nothing is read again
+  useEvery(signedIn && readsEvery30s(state, today, night) ? 30_000 : undefined, () => {
+    refreshTournaments();
+    reloadSchedule();
+    leagueTable.reload();
+    tournamentTable.reload();
   });
   // the guest has nothing to wait for; a player waits for both lists before choosing a status, so it doesn't jump
   const loading = signedIn && ((!schedule && !scheduleError) || (!tournaments && !tournamentsError) || leagueTable.loading || tournamentTable.loading);
@@ -85,7 +93,7 @@ export default function PhoneHome() {
           </>
         )
       ) : state.status === 2 ? (
-        <Cards items={state.cards} today={schedule?.today ?? today} onLeagueChanged={reloadSchedule} onTournamentChanged={reloadTournaments} />
+        <Cards items={state.cards} today={night} onLeagueChanged={reloadSchedule} onTournamentChanged={reloadTournaments} />
       ) : (
         <Welcome />
       )}
@@ -99,7 +107,7 @@ export default function PhoneHome() {
           {scheduleError ?? tournamentsError}
         </ErrorNote>
       )}
-      {!loading && state.status !== 3 && <NextList tournaments={tournaments ?? []} mineLeagues={(schedule?.leagues ?? []).map((l) => l.league_id)} today={today} />}
+      {!loading && state.status !== 3 && <NextList tournaments={tournaments ?? []} mineLeagues={(schedule?.leagues ?? []).map((l) => l.league_id)} today={today} night={night} />}
       <InstallSheet />
       <PlayerTabBar active="pocetna" />
     </Screen>
@@ -141,7 +149,7 @@ function Welcome() {
             Lige i turniri
           </Box>
           <Box component="span" sx={{fontSize: 13, color: color.muted}}>
-            Igraj za rejting. Prijavi ekipu na turnir ili ligu ispod.
+            Igraj za rejting na turnirima i u ligama.
           </Box>
         </Box>
       </Card>
@@ -343,14 +351,19 @@ function TournamentLive({t, openTable, onChanged}: {t: TournamentCard; openTable
 // Under the cards (answers 30, 33): tournaments with open sign-ups the player isn't in (Prijavi) and every coming night
 // with its time and place of the leagues the player isn't in, nearest first, three at most. A league's row opens its standings for now: there is no
 // league sign-up yet (answer 21; TEMPORARY until the league sign-up flow is designed). Sva opens Natjecanja.
-function NextList({tournaments, mineLeagues, today}: {tournaments: TournamentCard[]; mineLeagues: number[]; today: string}) {
+function NextList({tournaments, mineLeagues, today, night}: {tournaments: TournamentCard[]; mineLeagues: number[]; today: string; night: string}) {
   const leagues = useLeagues();
-  const others = useMemo(() => leagues.filter((l) => !mineLeagues.includes(l.id)).map((l) => ({league_id: l.id, league_name: l.name})), [leagues, mineLeagues]);
+  // a league whose last night is past has nothing to list
+  const others = useMemo(
+    () => leagues.filter((l) => !mineLeagues.includes(l.id) && !(l.lastNight && l.lastNight < night)).map((l) => ({league_id: l.id, league_name: l.name})),
+    [leagues, mineLeagues, night],
+  );
   const nights = useOtherNights(others.map((l) => l.league_id));
   const list = nextCompetitions({
     today,
+    night,
     tournaments,
-    otherLeagues: others.map((l) => ({league_id: l.league_id, nights: (nights[l.league_id] ?? []).map((n) => ({date: n.date, time: n.time, place: n.location != null}))})),
+    otherLeagues: others.map((l) => ({league_id: l.league_id, nights: (nights[l.league_id] ?? []).map(nightForList)})),
   });
   if (list.length === 0) return null;
   return (
@@ -364,7 +377,7 @@ function NextList({tournaments, mineLeagues, today}: {tournaments: TournamentCar
       <Card component="ul" sx={{listStyle: "none", m: 0, p: 0, overflow: "hidden"}}>
         {list.map((c) => {
           const row = rowOf(c, tournaments, others, nights);
-          return row && <NextRow key={c.kind === "tournament" ? `t${c.id}` : `l${c.league_id}`} {...row} />;
+          return row && <NextRow key={c.kind === "tournament" ? `t${c.id}` : `l${c.league_id}-${c.night}`} {...row} />;
         })}
       </Card>
     </Box>
@@ -377,7 +390,7 @@ function rowOf(
   c: NextCompetition,
   tournaments: TournamentCard[],
   leagues: {league_id: number; league_name: string}[],
-  nights: Record<number, {date: string; time: string | null; location: {name: string} | null}[]>,
+  nights: Record<number, LeagueNightRow[]>,
 ): NextRowProps | null {
   if (c.kind === "tournament") {
     const t = tournaments.find((x) => x.id === c.id);
@@ -389,23 +402,21 @@ function rowOf(
   const l = leagues.find((x) => x.league_id === c.league_id);
   if (!l) return null;
   const night = (nights[c.league_id] ?? []).find((n) => n.date === c.night);
-  const sub = ["Liga", night?.time, night?.location?.name].filter(Boolean).join(" · ");
+  const sub = ["Liga", night?.time, night?.place?.name].filter(Boolean).join(" · ");
   return {href: `/league/${l.league_id}/standings`, date: c.night, name: l.league_name, sub, action: null};
 }
 
-const MONTHS = ["SIJ", "VELJ", "OŽU", "TRA", "SVI", "LIP", "SRP", "KOL", "RUJ", "LIS", "STU", "PRO"];
-
 function NextRow({href, date, name, sub, action}: NextRowProps) {
-  const [, m, d] = date.split("-").map(Number);
+  const tile = dateTile(date);
   return (
     <Box component="li" sx={{"& + &": {borderTop: `1px solid ${tint.navy[10]}`}}}>
       <Box component={TransitionLink} href={href} aria-label={`${name}, ${nightLabel(date)}, ${sub}${action ? `, ${action}` : ""}`} sx={{...buttonBase, display: "flex", alignItems: "center", gap: "12px", p: "12px 16px", textAlign: "left", textDecoration: "none", color: color.ink}}>
         <Box component="span" aria-hidden sx={{width: 40, height: 40, flex: "none", borderRadius: "12px", background: color.paper, color: color.navy, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", lineHeight: 1}}>
           <Box component="strong" sx={{fontSize: 15}}>
-            {d}
+            {tile?.day}
           </Box>
-          <Box component="span" sx={{fontSize: 10, fontWeight: 700}}>
-            {MONTHS[m - 1]}
+          <Box component="span" sx={{fontSize: 10, fontWeight: 700, textTransform: "uppercase"}}>
+            {tile?.month}
           </Box>
         </Box>
         <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
@@ -429,14 +440,14 @@ function NextRow({href, date, name, sub, action}: NextRowProps) {
 }
 
 // the nights of the leagues the player isn't in, read once per league for the list
-function useOtherNights(ids: number[]): Record<number, {date: string; time: string | null; location: {name: string} | null}[]> {
+function useOtherNights(ids: number[]): Record<number, LeagueNightRow[]> {
   const key = ids.join(",");
-  const [nights, setNights] = useState<Record<number, {date: string; time: string | null; location: {name: string} | null}[]>>({});
+  const [nights, setNights] = useState<Record<number, LeagueNightRow[]>>({});
   useEffect(() => {
     let cancelled = false;
     for (const id of key ? key.split(",").map(Number) : []) {
       getLeagueNightsAPI(id)
-        .then((rows) => !cancelled && setNights((n) => ({...n, [id]: rows.map((r) => ({date: r.date, time: r.time ?? r.start_time, location: r.location}))})))
+        .then((rows) => !cancelled && setNights((n) => ({...n, [id]: rows})))
         .catch(() => undefined);
     }
     return () => {
@@ -444,27 +455,4 @@ function useOtherNights(ids: number[]): Record<number, {date: string; time: stri
     };
   }, [key]);
   return nights;
-}
-
-// ---------- kept for the computer's guest Početna (GuestHome) ----------
-
-export type HomeTab = "turniri" | "liga";
-const HOME_TAB_KEY = "treseta.homeTab";
-
-// the tab picked last on this phone (none the first time, or where storage isn't available)
-export function readHomeTab(): HomeTab | null {
-  try {
-    const v = window.localStorage.getItem(HOME_TAB_KEY);
-    return v === "turniri" || v === "liga" ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveHomeTab(t: HomeTab) {
-  try {
-    window.localStorage.setItem(HOME_TAB_KEY, t);
-  } catch {
-    // not remembered: the next visit picks the tab again
-  }
 }

@@ -164,8 +164,13 @@ test("every page under the tabs has Natrag, its title and Početna in one row on
   }
 });
 
-test("a guest has the same bar and Prijava in the header, and every tab opens without a login", async ({as, healthy}) => {
+test("a guest has the same bar and Prijava in the header, every tab opens without a login, and nothing asks for Rejting", async ({as, healthy}) => {
   const page = await as("guest");
+  // nothing of a guest's tabs asks for what needs a login (Rejting: a 401 and a session check each time)
+  const ratings: string[] = [];
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname.startsWith("/api/ratings")) ratings.push(r.url());
+  });
   await page.goto("/");
   await expectBar(page, "Početna");
   await expect(page.getByRole("link", {name: "Prijava"})).toBeVisible();
@@ -183,6 +188,8 @@ test("a guest has the same bar and Prijava in the header, and every tab opens wi
   // Rejting is a player's: a guest's Zajednica has only Burza igrača
   await expect(page.getByRole("link", {name: /^Rejting/})).toHaveCount(0);
   await expect(page.getByRole("link", {name: "Otvori Burzu"})).toBeVisible();
+
+  expect(ratings, "a guest's tabs ask for no rating").toEqual([]);
 
   await page.getByRole("link", {name: "Prijava"}).click();
   await expect(page).toHaveURL(/\/login$/);

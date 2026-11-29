@@ -53,8 +53,10 @@ export default function RoundResultPage() {
           Poredak i rezultati
         </OutlineButton>
       )}
-      <PrimaryButton icon={<HomeRoundedIcon />} onClick={() => router.push("/", "back")}>
-        Početni zaslon
+      {/* the phone's top row has Početna, so its last button only ends the round (the canvas's win screens end with
+          Gotovo, DECISIONS 108); the computer keeps Početni zaslon */}
+      <PrimaryButton icon={isDesktop ? <HomeRoundedIcon /> : undefined} onClick={() => router.push("/", "back")}>
+        {isDesktop ? "Početni zaslon" : "Gotovo"}
       </PrimaryButton>
     </Box>
   );

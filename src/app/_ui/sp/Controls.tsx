@@ -209,10 +209,18 @@ export function PillTabs<K extends string | number>({
   idPrefix?: string;
 }) {
   const {refs, onKeyDown} = useRovingKeys(items, value, onChange);
-  // the picked tab scrolls into view, also when it was picked elsewhere (an address, a long name off the edge)
+  // the picked tab scrolls into view, also when it was picked elsewhere (an address, a long name off the edge). Only the
+  // strip scrolls, sideways: scrollIntoView would also scroll the page to a strip lower on it (Početna's Poredak i kola,
+  // whose open Kolo changes by itself when the next one is published)
   const index = items.findIndex((t) => t.key === value);
   useEffect(() => {
-    refs.current[index]?.scrollIntoView({block: "nearest", inline: "nearest"});
+    const tab = refs.current[index];
+    const strip = tab?.parentElement;
+    if (!tab || !strip) return;
+    const t = tab.getBoundingClientRect();
+    const s = strip.getBoundingClientRect();
+    if (t.left < s.left) strip.scrollLeft -= s.left - t.left;
+    else if (t.right > s.right) strip.scrollLeft += t.right - s.right;
   }, [index, refs]);
   return (
     <Box

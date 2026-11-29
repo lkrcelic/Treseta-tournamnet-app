@@ -5,7 +5,7 @@ import {useTournament} from "@/app/_hooks/useTournaments";
 import {count, matchesQuery, NOUN} from "@/app/_lib/ui/text";
 import useAuthStore from "@/app/_store/authStore";
 import {color} from "@/app/_styles/tokens";
-import {Card, EmptyState, ErrorNote, LoadingRows, ScrollCard, SearchInput, PageBar} from "@/app/_ui/sp";
+import {Card, EmptyState, ErrorNote, LoadingRows, ScrollCard, SearchInput, PlayerPageTop} from "@/app/_ui/sp";
 import {Box} from "@mui/material";
 import React, {useState} from "react";
 import PlayerFrame from "./PlayerFrame";
@@ -21,7 +21,7 @@ export default function EntriesPage({id}: {id: number}) {
   const list = (t?.entries ?? []).filter((e) => matchesQuery(`${e.team_name} ${e.players.map((p) => p.name).join(" ")}`, query));
   return (
     <PlayerFrame fill>
-      <PageBar title="Prijavljene ekipe" nav={nav} />
+      <PlayerPageTop kind="Turnir" title="Prijavljene ekipe" nav={nav} />
       <Box sx={{display: "flex", flexDirection: "column", gap: "4px", px: "4px", "&:empty": {display: "none"}}}>
         {t && (
           <Box component="span" sx={{fontSize: 14, color: color.ink2}}>

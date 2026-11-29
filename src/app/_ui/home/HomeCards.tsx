@@ -2,7 +2,6 @@
 
 import {BurzaPost, MyLeague} from "@/app/_interfaces/burza";
 import {gatheringLabel, isSafeUrl, NightLocation, nightLabel, nightTimeLabel} from "@/app/_lib/nights";
-export {nextNight} from "@/app/_lib/league";
 import {adCount, namesAndMore, teamsAsking, teamsLooking} from "@/app/_lib/ui/burza";
 import {asksAdmin} from "@/app/_lib/leagueArrival";
 import {nightCardInvite} from "@/app/_lib/ui/homeStatus";
@@ -23,7 +22,7 @@ import React from "react";
 import {LeagueArrival} from "./LeagueArrival";
 import {InviteBox} from "./InviteBox";
 
-// Početna's Burza igrača cards (Claude Design "Burza igrača · spojeno", Početna)
+// The Burza igrača card (Claude Design "Burza igrača · spojeno"): on Turniri and the computer's guest Početna
 
 
 // Where the night gathers, on the navy card: a pin, "19:30 · Caffe bar Kartaš", the address, and Karta when the place
@@ -300,36 +299,3 @@ function Bubble({bg, ring, children}: {bg: string; ring: boolean; children: Reac
   );
 }
 
-// One of the 2×2 tiles under the cards (Raspored, Dnevni poredak, Ukupni poredak, Rejting)
-export function HomeTile({href, icon, label}: {href: string; icon: React.ReactNode; label: string}) {
-  return (
-    <Box
-      component={TransitionLink}
-      href={href}
-      sx={{
-        ...buttonBase,
-        height: 64,
-        boxSizing: "border-box",
-        borderRadius: "18px",
-        background: color.white,
-        color: color.ink,
-        display: "flex",
-        alignItems: "center",
-        gap: "10px",
-        px: "14px",
-        fontSize: 15,
-        fontWeight: 600,
-        lineHeight: 1.2,
-        textAlign: "left",
-        textDecoration: "none",
-        boxShadow: shadow.card,
-        transition: "transform 120ms ease",
-        "&:active": {transform: "scale(.98)"},
-        "& > svg": {fontSize: 24, color: color.navy, flex: "none"},
-      }}
-    >
-      {icon}
-      {label}
-    </Box>
-  );
-}

@@ -626,7 +626,7 @@ export function NextTournamentCard({t, arrival, invite = false}: {t: TournamentC
           </Box>
           {place && t.me.status === "REGISTERED" && (
             <Box onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-              <GatheringRow time={t.start_time} place={place} />
+              <GatheringRow time={t.start_time} place={place} label="Lokacija" />
             </Box>
           )}
           {arrival && <HomeArrival t={t} busy={arrival.busy} onAction={arrival.onAction} />}

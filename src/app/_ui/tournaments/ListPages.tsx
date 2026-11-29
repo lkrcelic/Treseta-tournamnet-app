@@ -8,7 +8,7 @@ import {capacityLabel, liveDayLabel, liveProgressLabel, liveTournaments, monthLa
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, tint} from "@/app/_styles/tokens";
-import {Card, EmptyState, ErrorNote, LiveDot, LoadingRows, ellipsis, PageBar} from "@/app/_ui/sp";
+import {Card, EmptyState, ErrorNote, LiveDot, LoadingRows, ellipsis, PlayerPageTop} from "@/app/_ui/sp";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import HourglassTopRoundedIcon from "@mui/icons-material/HourglassTopRounded";
@@ -50,7 +50,7 @@ function ListPage({title, line, empty, groups, loaded, error, reload, row}: {
   const nav = useNavStack(title, "/turniri");
   return (
     <PlayerFrame>
-      <PageBar title={title} nav={nav} />
+      <PlayerPageTop kind="Turniri" title={title} nav={nav} />
       <Box sx={{display: "flex", flexDirection: "column", gap: "4px", px: "4px", "&:empty": {display: "none"}}}>
         {loaded && line && (
           <Box component="span" sx={{fontSize: 14, color: color.ink2}}>

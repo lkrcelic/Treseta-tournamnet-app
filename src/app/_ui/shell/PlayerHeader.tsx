@@ -26,12 +26,7 @@ const BRAND_NAME = "& > div > div > div:last-of-type";
 // ("1a-gost"). Someone who manages something and switched to "Prikaz igrača" also has Admin, which switches back and
 // opens their Početna (Večer lige or their Turniri).
 export function PlayerHeader({title}: {title?: string}) {
-  const router = useTransitionRouter();
-  const path = usePathname();
-  const me = useAuthStore((s) => s.user);
-  const isAdmin = useManages();
-  const setAdminView = useAdminViewStore((st) => st.setView);
-  const {me: myRating} = useMyRating();
+  const signedIn = useAuthStore((s) => s.user != null);
 
   return (
     // 4 px more under the header than between the cards, as designed
@@ -51,7 +46,7 @@ export function PlayerHeader({title}: {title?: string}) {
       >
         {title ? <Box sx={{fontFamily: font.display, fontSize: 32, fontWeight: 800, lineHeight: 1, letterSpacing: "-.02em", whiteSpace: "nowrap", color: color.ink}}>{title}</Box> : <Brand variant="home" />}
       </Box>
-      {!me ? (
+      {!signedIn ? (
         <Box
           component={TransitionLink}
           href="/login"
@@ -61,6 +56,22 @@ export function PlayerHeader({title}: {title?: string}) {
           Prijava
         </Box>
       ) : (
+        <PlayerActions />
+      )}
+    </Box>
+  );
+}
+
+// Admin (for whoever manages something, in Prikaz igrača), the rating chip and Moj profil: only a signed-in player's,
+// so a guest's header asks nothing of the server (Rejting needs a login)
+function PlayerActions() {
+  const router = useTransitionRouter();
+  const path = usePathname();
+  const me = useAuthStore((s) => s.user);
+  const isAdmin = useManages();
+  const setAdminView = useAdminViewStore((st) => st.setView);
+  const {me: myRating} = useMyRating();
+  return (
         <Box sx={{flex: "none", display: "flex", alignItems: "center", gap: "8px"}}>
           {isAdmin && (
             <Box
@@ -97,11 +108,9 @@ export function PlayerHeader({title}: {title?: string}) {
           )}
           {myRating && <RatingChip rating={myRating.rating} />}
           <IconCircleButton label="Moj profil" onClick={() => router.push("/profile")}>
-            {me.photo_url ? <InitialsAvatar name={me.username} src={me.photo_url} size={40} variant="navy" /> : <AccountCircleRoundedIcon />}
+            {me?.photo_url ? <InitialsAvatar name={me.username} src={me.photo_url} size={40} variant="navy" /> : <AccountCircleRoundedIcon />}
           </IconCircleButton>
         </Box>
-      )}
-    </Box>
   );
 }
 

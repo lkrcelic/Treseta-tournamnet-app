@@ -17,3 +17,14 @@ test("the computer has no player's bottom bar, and the tabs' addresses go to Tur
     await healthy(page);
   }
 });
+
+test("the computer keeps its own top of the tournament pages: the stacked bar and the big title, not the phone's row", async ({as, healthy}) => {
+  const page = await as("player");
+  for (const [path, title, size] of [["/turniri", "Turniri", "34px"], ["/turniri/zavrseni", "Završeni turniri", "30px"], ["/turniri/nadolazeci", "Nadolazeći turniri", "30px"]] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", {name: title, level: 1})).toHaveCSS("font-size", size);
+    // opened by its address there is no page to go back to: the stacked bar has no Natrag, only Početna
+    await expect(page.getByRole("main").getByRole("button", {name: "Natrag"})).toHaveCount(0);
+    await healthy(page);
+  }
+});

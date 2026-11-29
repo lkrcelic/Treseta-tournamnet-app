@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {homeState, nextCompetitions, nightCardInvite, type HomeLeague, type HomeTournament} from "@/app/_lib/ui/homeStatus";
+import {homeState, nextCompetitions, nightCardInvite, nightForList, readsEvery30s, type HomeLeague, type HomeTournament} from "@/app/_lib/ui/homeStatus";
 
 // Početna's three statuses on the phone (REDESIGN_PLAN.md package 2): nothing signed up, signed up, being played; and
 // the "Sljedeća natjecanja" list under the cards
@@ -155,4 +155,41 @@ test("Pozovi društvo is on a league's night card before the day only: not tonig
   assert.equal(nightCardInvite({tonight: true, arrival: false, end: false}), false);
   assert.equal(nightCardInvite({tonight: true, arrival: true, end: false}), false);
   assert.equal(nightCardInvite({tonight: true, arrival: false, end: true}), false);
+});
+
+test("a league night played at the league's usual time and place counts as having both (its row's time and place, not its own overrides)", () => {
+  // the API's night row of a night with no time or place of its own: start_time and location are empty, while `time`
+  // and `place` are the league's usual ones
+  const usual = {date: "2026-12-02", start_time: null, location: null, time: "19:30", place: {id: 1, name: "Caffe bar Pitanik", address: null, url: null}};
+  assert.deepEqual(nightForList(usual), {date: "2026-12-02", time: "19:30", place: true});
+  assert.deepEqual(nightForList({date: "2026-12-02", start_time: null, location: null, time: null, place: null}), {date: "2026-12-02", time: null, place: false});
+  const list = nextCompetitions({today: TODAY, tournaments: [], otherLeagues: [{league_id: 9, nights: [nightForList(usual)]}]});
+  assert.deepEqual(list, [{kind: "league", league_id: 9, night: "2026-12-02"}]);
+});
+
+test("after midnight tonight's league night is still played until 08:00: the night, not the calendar day, decides (DECISIONS #104)", () => {
+  // 00:35 on 29.11.: the calendar day is the 29th, the league night still the 28th
+  const leagues = [league({nights: ["2026-11-28", "2026-12-05"], tonight: {night: "2026-11-28", kola: 2, lastKoloOut: false, lastTable: null}})];
+  const played = homeState({signedIn: true, today: "2026-11-29", night: "2026-11-28", leagues, tournaments: []});
+  assert.equal(played.status, 3);
+  assert.equal(played.live?.kind === "league" ? played.live.night : null, "2026-11-28");
+  // read by the calendar day alone it would be over, with only next week's card left
+  const byDay = homeState({signedIn: true, today: "2026-11-29", leagues, tournaments: []});
+  assert.equal(byDay.status, 2);
+  // and a night of another league tonight still counts for Sljedeća natjecanja until 08:00
+  const list = nextCompetitions({today: "2026-11-29", night: "2026-11-28", tournaments: [], otherLeagues: [{league_id: 9, nights: [night("2026-11-28")]}]});
+  assert.deepEqual(list, [{kind: "league", league_id: 9, night: "2026-11-28"}]);
+});
+
+test("Početna reads everything again every 30 s while a competition is played or on the day of one of its cards, and not on other days", () => {
+  // status 3
+  assert.equal(readsEvery30s({status: 3, cards: []}, TODAY, TODAY), true);
+  // a league's card for tonight, also after midnight (the night is still the 28th on the 29th)
+  assert.equal(readsEvery30s({status: 2, cards: [{kind: "league", league: league(), night: TODAY}]}, TODAY, TODAY), true);
+  assert.equal(readsEvery30s({status: 2, cards: [{kind: "league", league: league(), night: "2026-11-28"}]}, "2026-11-29", "2026-11-28"), true);
+  // a tournament's card on its day
+  assert.equal(readsEvery30s({status: 2, cards: [{kind: "tournament", tournament: tournament({date: TODAY})}]}, TODAY, TODAY), true);
+  // cards for other days, and no cards at all
+  assert.equal(readsEvery30s({status: 2, cards: [{kind: "league", league: league(), night: "2026-12-02"}, {kind: "tournament", tournament: tournament()}]}, TODAY, TODAY), false);
+  assert.equal(readsEvery30s({status: 1, cards: []}, TODAY, TODAY), false);
 });

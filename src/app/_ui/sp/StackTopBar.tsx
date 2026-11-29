@@ -9,7 +9,8 @@ import React from "react";
 import {ellipsis, mergeSx} from "./base";
 import {IconCircleButton} from "./Buttons";
 
-// The phone top bar of a stacked page (Team, Player, a league opened from a team; Profiles P:28-32): Back when there
+// The stacked top bar (Profiles P:28-32), now the computer's on a player's page in a phone-wide column (PlayerPageTop)
+// and the admin's Lokacije; a player's phone has PageBar (REDESIGN_PLAN.md package 1b). Back when there
 // is an in-app page to return to, the page kind as a navy eyebrow ("EKIPA"), and Home. It sits 14 px from the screen
 // edges, 6 px wider than the Screen's 20 px gutter, so the eyebrow lines up with the cards below.
 export function StackTopBar({eyebrow, nav, sx}: {eyebrow: React.ReactNode; nav: NavStackControls; sx?: SxProps<Theme>}) {

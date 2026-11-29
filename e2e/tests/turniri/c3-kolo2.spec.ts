@@ -145,10 +145,20 @@ test("Početna reads the player's table again every 30 s while their tournament 
   await expect(kolo.getByRole("link", {name: new RegExp(`^Stol ${other.table}(, pušački)?: .*Otvori stol$`)})).toHaveAttribute("href", `/turniri/${id}/stol/${other.id}`);
   await pills.getByRole("tab", {name: "Poredak"}).click();
   await expect(page.getByRole("region", {name: "Vaše mjesto"})).toContainText(me.name);
-  // and the team's own table starts the game from the panel: Tko igra of that table
-  await pills.getByRole("tab", {name: "Kolo 2"}).click();
-  await first.getByRole("button", {name: /Započni igru$/}).click();
-  await expect(page).toHaveURL(new RegExp(`/round/lineup/${mine!.id}$`));
+  // A phone whose screen ends above the pills: Početna opens at its top, the open Kolo scrolls only the strip of pills
+  // sideways, not the page down to it. And the team's own table starts the game from the panel (Tko igra of that table),
+  // tapped where a player taps it, on its Započni igru pill: a team's name on the card is that team's own link
+  const tap = await as(me.phone!);
+  await tap.setViewportSize({width: 390, height: 480});
+  await tap.goto("/");
+  const own = tap.getByRole("tabpanel", {name: "Kolo 2"}).getByRole("listitem").first();
+  await expect(own).toContainText(me.name);
+  await expect(tap.getByRole("tablist", {name: "Poredak i kola"}).getByRole("tab", {selected: true})).toHaveText("Kolo 2");
+  expect(await tap.evaluate(() => window.scrollY), "Početna stays at its top").toBe(0);
+  const go = own.getByRole("button", {name: /Započni igru$/});
+  const card = (await go.boundingBox())!;
+  await go.click({position: {x: card.width - 40, y: 20}});
+  await expect(tap).toHaveURL(new RegExp(`/round/lineup/${mine!.id}$`));
 });
 
 test("a bye's match is won by the team that has the bye (winner_side), as a no-show's is", async ({db, own}) => {

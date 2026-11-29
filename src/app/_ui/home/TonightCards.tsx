@@ -130,7 +130,3 @@ export function QuietCard({title, text, icon = <EventRoundedIcon />}: {title: st
   );
 }
 
-// Nema zakazane večeri (card 17): no table and no night to come, in place of the grey locked Započni igru
-export function NoNightCard() {
-  return <QuietCard title="Nema zakazane večeri" text="Kad budete na rasporedu, ovdje piše kada i gdje igrate." />;
-}

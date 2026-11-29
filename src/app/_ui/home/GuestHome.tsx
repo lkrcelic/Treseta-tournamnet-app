@@ -10,15 +10,10 @@ import {nightTimeLabel, seasonGlance} from "@/app/_lib/nights";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import useGuestSheet from "@/app/_store/guestSheetStore";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {BurzaHomeCard, HomeTile} from "@/app/_ui/home/HomeCards";
-import {HomeTab, readHomeTab, saveHomeTab} from "@/app/_ui/home/PhoneHome";
-import InstallSheet from "@/app/_ui/install/InstallSheet";
+import {BurzaHomeCard} from "@/app/_ui/home/HomeCards";
 import {buttonBase, Segmented, tabPanelProps} from "@/app/_ui/sp";
-import {PlayerHeader} from "@/app/_ui/shell/PlayerHeader";
-import {PlayerTabBar} from "@/app/_ui/shell/PlayerTabBar";
 import PlayerFrame from "@/app/_ui/tournaments/PlayerFrame";
 import TournamentsOverview from "@/app/_ui/tournaments/TournamentsOverview";
-import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import EventRoundedIcon from "@mui/icons-material/EventRounded";
@@ -28,15 +23,13 @@ import MilitaryTechRoundedIcon from "@mui/icons-material/MilitaryTechRounded";
 import {Box} from "@mui/material";
 import React, {useEffect, useState} from "react";
 
-// Početna for someone without an account ("Gost i poziv" G1, G2): Prijava instead of the rating and the profile, the
-// switch Turniri · Liga (Turniri first, the pick remembered as a player's), the tournaments and Burza igrača as they
-// are, and the league: its next night with "Ligu igraju samo igrači s računom", Prijavi se and under it Registriraj se
-// (as in "Sjedni za stol.", the login first), Ukupni poredak open (Treseta's season table is public) and the other
-// tiles dimmed with a lock, opening "Sjedni za stol." On the phone the player's bottom bar is under it
-// (REDESIGN_PLAN.md package 1). On the computer, the same in the phone-wide column, with the desktop menu instead of
-// the bar.
+// Početna for someone without an account on the computer ("Gost i poziv" G1, G2), in the desktop frame's phone-wide
+// column: the switch Turniri · Liga (Turniri first, the pick remembered in the browser), the tournaments and Burza
+// igrača as they are, and the league: its next night with "Ligu igraju samo igrači s računom", Prijavi se and under it
+// Registriraj se (as in "Sjedni za stol.", the login first), Ukupni poredak open (Treseta's season table is public) and
+// the other tiles dimmed with a lock, opening "Sjedni za stol." A guest's phone gets the player's Početna in status 1 instead (page.tsx, REDESIGN_PLAN.md
+// package 2).
 export default function GuestHome() {
-  const isDesktop = useIsDesktop();
   const [tab, setTab] = useState<HomeTab>(() => readHomeTab() ?? "turniri");
   const pick = (t: HomeTab) => {
     setTab(t);
@@ -45,7 +38,6 @@ export default function GuestHome() {
 
   return (
     <PlayerFrame active="home" eyebrow="Početna">
-      {!isDesktop && <PlayerHeader />}
 
       <Segmented<HomeTab>
         items={[
@@ -64,8 +56,6 @@ export default function GuestHome() {
         {tab === "liga" ? <GuestLeague /> : <TournamentsOverview withBurza />}
       </Box>
 
-      {!isDesktop && <InstallSheet />}
-      <PlayerTabBar active="pocetna" />
     </PlayerFrame>
   );
 }
@@ -143,14 +133,49 @@ function GuestLeague() {
       <Box component="nav" aria-label="Izbornik" sx={{display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "8px"}}>
         <LockedTile href="/raspored" icon={<EventRoundedIcon />} label="Raspored" />
         <LockedTile href={currentLeagueHref("daily-standings", leagueId)} icon={<CalendarMonthRoundedIcon />} label="Dnevni poredak" />
-        <HomeTile href={currentLeagueHref("standings", leagueId)} icon={<EmojiEventsRoundedIcon />} label="Ukupni poredak" />
+        <OpenTile href={currentLeagueHref("standings", leagueId)} icon={<EmojiEventsRoundedIcon />} label="Ukupni poredak" />
         <LockedTile href="/ratings" icon={<LeaderboardRoundedIcon />} label="Rejting" />
       </Box>
     </>
   );
 }
 
-// Početna's tile (HomeTile) for a page only players see: dimmed, with a lock, opening "Sjedni za stol." that comes back
+// Treseta: the open tile of the league's season table (Bela's HomeTile, which Bela's Početna dropped with its tiles):
+// the guest's Ukupni poredak, public here
+function OpenTile({href, icon, label}: {href: string; icon: React.ReactNode; label: string}) {
+  return (
+    <Box
+      component={TransitionLink}
+      href={href}
+      sx={{
+        ...buttonBase,
+        height: 64,
+        boxSizing: "border-box",
+        borderRadius: "18px",
+        background: color.white,
+        color: color.ink,
+        display: "flex",
+        alignItems: "center",
+        gap: "10px",
+        px: "14px",
+        fontSize: 15,
+        fontWeight: 600,
+        lineHeight: 1.2,
+        textAlign: "left",
+        textDecoration: "none",
+        boxShadow: shadow.card,
+        transition: "transform 120ms ease",
+        "&:active": {transform: "scale(.98)"},
+        "& > svg": {fontSize: 24, color: color.navy, flex: "none"},
+      }}
+    >
+      {icon}
+      {label}
+    </Box>
+  );
+}
+
+// A tile of the guest's Liga for a page only players see: dimmed, with a lock, opening "Sjedni za stol." that comes back
 // to the page after logging in
 function LockedTile({href, icon, label}: {href: string; icon: React.ReactNode; label: string}) {
   const show = useGuestSheet((s) => s.show);
@@ -188,4 +213,25 @@ function LockedTile({href, icon, label}: {href: string; icon: React.ReactNode; l
       <LockRoundedIcon aria-hidden sx={{fontSize: 17, color: color.muted, flex: "none"}} />
     </Box>
   );
+}
+
+export type HomeTab = "turniri" | "liga";
+const HOME_TAB_KEY = "treseta.homeTab";
+
+// the tab picked last in this browser (none the first time, or where storage isn't available)
+export function readHomeTab(): HomeTab | null {
+  try {
+    const v = window.localStorage.getItem(HOME_TAB_KEY);
+    return v === "turniri" || v === "liga" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveHomeTab(t: HomeTab) {
+  try {
+    window.localStorage.setItem(HOME_TAB_KEY, t);
+  } catch {
+    // not remembered: the next visit picks the tab again
+  }
 }

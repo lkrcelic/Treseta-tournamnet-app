@@ -2,7 +2,7 @@
 
 import {shareLink} from "@/app/burza/ui/BurzaParts";
 import {color, tint} from "@/app/_styles/tokens";
-import {buttonBase} from "@/app/_ui/sp";
+import {buttonBase, visuallyHidden} from "@/app/_ui/sp";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import LinkRoundedIcon from "@mui/icons-material/LinkRounded";
 import ShareRoundedIcon from "@mui/icons-material/ShareRounded";
@@ -55,7 +55,8 @@ export function InviteBox({path, what, title, text}: {path: string; what: "turni
           {copied ? <CheckRoundedIcon aria-hidden /> : <LinkRoundedIcon aria-hidden />}
         </Box>
       </Box>
-      <Box component="span" role="status" sx={{fontSize: 13, color: color.cream, minHeight: 0, "&:empty": {display: "none"}}}>
+      {/* the live region is always there (one that appears with its text isn't read out); empty, it takes no room */}
+      <Box component="span" role="status" sx={copied ? {fontSize: 13, color: color.cream} : visuallyHidden}>
         {copied ? "Poveznica je kopirana." : ""}
       </Box>
     </Box>

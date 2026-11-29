@@ -20,7 +20,6 @@ import React, {useState} from "react";
 export default function ZajednicaPage() {
   const router = useTransitionRouter();
   const signedIn = useAuthStore((s) => s.user != null);
-  const {me} = useMyRating();
   const [picking, setPicking] = useState(false);
 
   return (
@@ -45,7 +44,7 @@ export default function ZajednicaPage() {
 
       {signedIn && (
         <Card component="nav" aria-label="Zajednica" sx={{p: 0, overflow: "hidden"}}>
-          <Row href="/ratings" icon={<LeaderboardRoundedIcon />} title="Rejting" sub={me ? `Ti si ${me.rank}. · ${me.rating}` : "Poredak svih igrača"} />
+          <RatingRow />
         </Card>
       )}
 
@@ -77,6 +76,12 @@ const burzaButton = {
   fontWeight: 700,
   textDecoration: "none",
 } as const;
+
+// Rejting with the player's place and rating (only a signed-in player's: Rejting needs a login)
+function RatingRow() {
+  const {me} = useMyRating();
+  return <Row href="/ratings" icon={<LeaderboardRoundedIcon />} title="Rejting" sub={me ? `Ti si ${me.rank}. · ${me.rating}` : "Poredak svih igrača"} />;
+}
 
 // a row of the card: a cream tile with the icon, the page's name and a line under it, and the chevron
 function Row({href, icon, title, sub}: {href: string; icon: React.ReactNode; title: string; sub: string}) {

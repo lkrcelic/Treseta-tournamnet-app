@@ -108,6 +108,8 @@ test("a player with a table being played has status 3: the table on top, then Po
   // the seed's table of the player is in the night's Kolo being played, its first match under way: Nastavi igru
   const table = await db.round.findUniqueOrThrow({where: {id: world.tables.playerTonight.roundId}});
   await expect(pills.getByRole("tab", {selected: true})).toHaveText(`Kolo ${table.round_number}`);
+  // the night's many Kola make the strip wider than the screen: the open Kolo's pill is scrolled into it, sideways
+  await expect(pills.getByRole("tab", {selected: true})).toBeInViewport({ratio: 1});
   const kolo = page.getByRole("tabpanel", {name: `Kolo ${table.round_number}`});
   const first = kolo.getByRole("listitem").first();
   await expect(first).toContainText(team.team_name);

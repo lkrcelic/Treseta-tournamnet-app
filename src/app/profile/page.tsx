@@ -91,8 +91,8 @@ export default function ProfilePage() {
 
   // Phone, keyboard open (Mobitel, Korisničko ime, Datum rođenja): the field being edited and its Spremi stay in view.
   // The keyboard either covers the bottom of the screen (iOS: only the visual viewport shrinks, `inset`) or the screen
-  // itself shrinks (Android); either way the open form is scrolled up into what is left, and Početni zaslon and Odjava
-  // step aside while the keyboard is open.
+  // itself shrinks (Android); either way the open form is scrolled up into what is left, and Odjava at the bottom steps
+  // aside while the keyboard is open.
   const keyboard = useKeyboardInset(!isDesktop);
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
