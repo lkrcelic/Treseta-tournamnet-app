@@ -40,7 +40,7 @@ export const BlokNewTeamRequest = z.object({name: z.string().trim().min(1, "Upi�
 
 export const SayingRequest = z.object({
   text: z.string().trim().min(1, "Upiši izreku.").max(120, "Izreka može imati najviše 120 znakova."),
-  suit: z.enum(["HERC", "KARO", "PIK", "TREF"]),
+  suit: z.enum(["SPADE", "KOPE", "BATE", "DINARI"]),
   showUsername: z.boolean(),
 });
 export const SayingDecisionRequest = z.object({status: z.enum(["APPROVED", "REJECTED"])});
@@ -139,7 +139,7 @@ export type BlokPublicView = {
   lastPlayedAt: string;
 };
 
-export type SayingView = {text: string; suit: "HERC" | "KARO" | "PIK" | "TREF"; username: string | null};
+export type SayingView = {text: string; suit: "SPADE" | "KOPE" | "BATE" | "DINARI"; username: string | null};
 export type SayingAdminRow = {
   id: number;
   text: string;

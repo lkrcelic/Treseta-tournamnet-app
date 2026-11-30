@@ -21,7 +21,7 @@ import {
   zagrebDayNumber,
 } from "@/app/_lib/blok/view";
 
-// What Bela blok's screens show: the rows' dates and settings, a side's initials, the navy card's partija, the order
+// What Trešeta blok's screens show: the rows' dates and settings, a side's initials, the navy card's partija, the order
 // of Serije, Povijest's months and dividers, and the saying of the day taking turns (REDESIGN_PLAN.md answers 18, 43, 44)
 
 const NOW = new Date("2026-11-30T10:00:00Z");

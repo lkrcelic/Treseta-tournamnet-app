@@ -6,11 +6,12 @@ import {parseHandAdd, parseSaying, parseSettings} from "@/app/_interfaces/blok";
 // sides' points and zvanja (counts of 3 and 4); anything else is refused before it reaches the rules
 
 test("an izreka has 1 to 120 characters, without the spaces around it", () => {
-  assert.equal(parseSaying({text: "x".repeat(120), suit: "HERC", showUsername: true}).text.length, 120);
-  assert.equal(parseSaying({text: "  Tko zove, nosi.  ", suit: "PIK", showUsername: false}).text, "Tko zove, nosi.");
-  assert.throws(() => parseSaying({text: "x".repeat(121), suit: "HERC", showUsername: true}), /najviše 120 znakova/);
-  assert.throws(() => parseSaying({text: "   ", suit: "HERC", showUsername: true}), /Upiši izreku/);
-  assert.throws(() => parseSaying({text: "Bela", suit: "SRCE", showUsername: true}));
+  assert.equal(parseSaying({text: "x".repeat(120), suit: "KOPE", showUsername: true}).text.length, 120);
+  assert.equal(parseSaying({text: "  Tko ne napne, taj ne zna.  ", suit: "SPADE", showUsername: false}).text, "Tko ne napne, taj ne zna.");
+  assert.throws(() => parseSaying({text: "x".repeat(121), suit: "KOPE", showUsername: true}), /najviše 120 znakova/);
+  assert.throws(() => parseSaying({text: "   ", suit: "KOPE", showUsername: true}), /Upiši izreku/);
+  // a suit of Treseta's cards only (Bela's HERC isn't one)
+  assert.throws(() => parseSaying({text: "Trešeta", suit: "HERC", showUsername: true}));
 });
 
 test("a serija is played to 31, 41 or 51", () => {

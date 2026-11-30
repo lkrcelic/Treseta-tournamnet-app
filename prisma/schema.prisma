@@ -105,6 +105,11 @@ model Player {
   signupBansCreated              SignupBan[]                     @relation("SignupBanCreator")
   signupBansLifted               SignupBan[]                     @relation("SignupBanLifter")
   leagueArrivals                 LeagueArrival[]                 @relation("LeagueArrival")
+  blokSeriesOwned                BlokSeries[]                    @relation("BlokSeriesOwner")
+  blokSeriesCreated              BlokSeries[]                    @relation("BlokSeriesCreator")
+  blokGames                      BlokGamePlayer[]                @relation("BlokGamePlayer")
+  sayings                        Saying[]                        @relation("SayingAuthor")
+  sayingsDecided                 Saying[]                        @relation("SayingDecider")
 }
 
 // A player's profile photo: a 512×512 WebP or PNG cropped in the browser, up to 512 KB (CHECK in the migration script).
@@ -554,6 +559,8 @@ model Team {
   signupBans      SignupBan[]
   leagueArrivals  LeagueArrival[]
   nightPlaces     LeagueNightTeam[]
+  blokSeries1     BlokSeries[]     @relation("BlokSeriesTeam1")
+  blokSeries2     BlokSeries[]     @relation("BlokSeriesTeam2")
 }
 
 model TeamPhoto {
@@ -902,4 +909,143 @@ model LoginFailure {
   first_failure DateTime
 
   @@index([first_failure])
+}
+
+// ---------- Trešeta blok (Bela's REDESIGN_PLAN.md package 5, REDESIGN_SYNC_PLAN.md Phase 3) ----------
+// A scorepad for casual games, apart from the league's and the tournaments' tables: nothing here counts for the rating
+// or any standings. A serija is every partija of the same two sides; a partija runs to the serija's target (31, 41 or 51)
+// and adds a win to one side. Mi · Vi is one player's own (one at a time, answer 36; a guest's stays on the
+// phone); a team serija is two teams', and every player of either team may do anything in it (answer 23). A pair of
+// teams can have many serije (answer 34). Results are public behind an unguessable id (answer 9).
+enum BlokKind {
+  MI_VI
+  TEAMS
+}
+
+model BlokSeries {
+  id           Int      @id @default(autoincrement())
+  kind         BlokKind
+  // MI_VI: the player whose it is (one Mi · Vi a player: a partial unique index in the migration script)
+  owner_id     Int?
+  // TEAMS: team1 is the side of the player who started it, team2 the opponents (a viewer's own team is drawn on the
+  // left whichever it is). CHECK in the migration script: MI_VI has an owner and no teams, TEAMS two different teams.
+  team1_id     Int?
+  team2_id     Int?
+  // 31, 41 or 51 (CHECK)
+  target       Int
+  // true: Sa zvanjima; false: bez zvanja
+  declarations Boolean
+  // the address of its public Ukupno page
+  public_id    String   @unique @db.VarChar(32)
+  created_by   Int?
+  created_at   DateTime @default(now())
+
+  owner   Player?    @relation("BlokSeriesOwner", fields: [owner_id], references: [id], onDelete: Cascade)
+  team1   Team?      @relation("BlokSeriesTeam1", fields: [team1_id], references: [team_id], onDelete: Cascade)
+  team2   Team?      @relation("BlokSeriesTeam2", fields: [team2_id], references: [team_id], onDelete: Cascade)
+  creator Player?    @relation("BlokSeriesCreator", fields: [created_by], references: [id], onDelete: SetNull)
+  games   BlokGame[]
+
+  @@index([team1_id])
+  @@index([team2_id])
+}
+
+// A partija. One unfinished partija a serija (a partial unique index); Završi partiju sets the winner the score says.
+model BlokGame {
+  id          Int       @id @default(autoincrement())
+  series_id   Int
+  // the running score: the sum of its hands' totals, kept with every hand
+  score1      Int       @default(0)
+  score2      Int       @default(0)
+  // 1 or 2 once finished, together with finished_at (CHECK)
+  winner      Int?
+  finished_at DateTime?
+  created_at  DateTime  @default(now())
+  // its last hand's time: Blok's navy card shows the unfinished partija played last (answer 43)
+  played_at   DateTime  @default(now())
+  // the address of its public result page
+  public_id   String    @unique @db.VarChar(32)
+
+  series  BlokSeries       @relation(fields: [series_id], references: [id], onDelete: Cascade)
+  hands   BlokHand[]
+  players BlokGamePlayer[]
+
+  @@index([series_id])
+}
+
+// Tko igra ovu partiju? of a team partija: two players a side, from that side's team
+model BlokGamePlayer {
+  game_id   Int
+  player_id Int
+  // 1 or 2 (CHECK)
+  side      Int
+
+  game   BlokGame @relation(fields: [game_id], references: [id], onDelete: Cascade)
+  player Player   @relation("BlokGamePlayer", fields: [player_id], references: [id], onDelete: Cascade)
+
+  @@id([game_id, player_id])
+  @@index([player_id])
+}
+
+// An igra (one hand), scored by the league's rules (_lib/blok/rules.ts with _lib/game/scoring.ts); the hands of a
+// partija go in id order. The totals are the server's, from the points and zvanja.
+model BlokHand {
+  id            Int      @id @default(autoincrement())
+  game_id       Int
+  // Treseta's hand: 11 points together, or a custom hand typed freely (CHECK)
+  game_points1  Int
+  game_points2  Int
+  // each side's zvanja by count: 3 (tri iste, napola) and 4 (četiri iste); none on a custom hand (CHECK)
+  team1_zvanja3 Int      @default(0)
+  team1_zvanja4 Int      @default(0)
+  team2_zvanja3 Int      @default(0)
+  team2_zvanja4 Int      @default(0)
+  total_points1 Int
+  total_points2 Int
+  // Ručno: a custom hand
+  custom        Boolean  @default(false)
+  // the side that called "s ovim dosta" on this custom hand (1 or 2, CHECK)
+  dosta_side    Int?
+  created_at    DateTime @default(now())
+
+  game BlokGame @relation(fields: [game_id], references: [id], onDelete: Cascade)
+
+  @@index([game_id])
+}
+
+// Izreka dana: a player sends a saying (up to 120 characters, with a card suit), an admin approves it (decision 2 of
+// 28.11.), and the approved ones take turns one a day in the order they were approved (answer 18).
+enum SayingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Treseta's suits: špade, kope, bate, dinari
+enum CardSuit {
+  SPADE
+  KOPE
+  BATE
+  DINARI
+}
+
+model Saying {
+  id            Int          @id @default(autoincrement())
+  // 1–120 characters (CHECK)
+  text          String       @db.VarChar(120)
+  suit          CardSuit
+  author_id     Int?
+  // "Prikaži moj username": @username under it on Blok
+  show_username Boolean      @default(true)
+  status        SayingStatus @default(PENDING)
+  created_at    DateTime     @default(now())
+  // when an admin approved or rejected it: approved sayings take turns in this order
+  decided_at    DateTime?
+  decided_by    Int?
+
+  author  Player? @relation("SayingAuthor", fields: [author_id], references: [id], onDelete: SetNull)
+  decider Player? @relation("SayingDecider", fields: [decided_by], references: [id], onDelete: SetNull)
+
+  @@index([status, decided_at])
+  @@index([author_id, status])
 }
