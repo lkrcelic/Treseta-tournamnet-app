@@ -416,6 +416,21 @@ export const PAGES: Row[] = [
   // every role; the computer has none and goes to its page for the same thing (Turniri, Početna, Burza igrača)
   {route: "/natjecanja", path: () => "/natjecanja", public: true, all: per(h("Natjecanja"), at("Turniri", () => /^\/turniri$/, h("Turniri")))},
   {route: "/blok", path: () => "/blok", public: true, all: per(h("Tvoj trešeta blok"), "home")},
+  // Trešeta blok's pages (Bela's package 5): the guest's (Mi · Vi on the phone, the public results) open without a login, the rest
+  // need one; phone only but the public results. Nobody in the world has a serija: Mi · Vi without one goes to its
+  // settings, an id that isn't there says so.
+  {route: "/blok/nova", path: () => "/blok/nova", public: true, all: per(h("Nova partija"), "home")},
+  {route: "/blok/mi-vi/nova", path: () => "/blok/mi-vi/nova", public: true, all: per(h("Mi · Vi"), "home")},
+  {route: "/blok/mi-vi", path: () => "/blok/mi-vi", public: true, all: per(at("Mi · Vi", () => /^\/blok\/mi-vi\/nova$/, h("Mi · Vi")), "home")},
+  {route: "/blok/mi-vi/igra", path: () => "/blok/mi-vi/igra", public: true, all: per(at("Mi · Vi", () => /^\/blok\/mi-vi\/nova$/, h("Mi · Vi")), "home")},
+  {route: "/blok/ekipe", path: () => "/blok/ekipe", all: per(h("Ekipe iz aplikacije"), "home")},
+  {route: "/blok/serija/[id]", path: () => "/blok/serija/999999", all: per(says("Serija ne postoji."), "home")},
+  {route: "/blok/partija/[id]", path: () => "/blok/partija/999999", all: per(says("Partija ne postoji."), "home")},
+  {route: "/blok/partija/[id]/igra", path: () => "/blok/partija/999999/igra", all: per(says("Partija ne postoji."), "home")},
+  {route: "/blok/povijest", path: () => "/blok/povijest", all: per(h("Povijest"), "home")},
+  {route: "/blok/izreka", path: () => "/blok/izreka", all: per(h("Nova izreka"), "home")},
+  {route: "/blok/r/[publicId]", path: () => "/blok/r/nema-takve", public: true, all: says("Partija ne postoji.")},
+  {route: "/blok/u/[publicId]", path: () => "/blok/u/nema-takve", public: true, all: says("Serija ne postoji.")},
   {route: "/zajednica", path: () => "/zajednica", public: true, all: per(h("Zajednica"), at("Burza igrača", () => /^\/burza$/, h("Burza igrača")))},
   // Karta (package 4): public, a map with the places; its title is for screen readers only (the canvas draws none)
   {route: "/zajednica/karta", path: () => "/zajednica/karta", public: true, all: per(shows({role: "heading", name: "Karta", hidden: true}), at("Burza igrača", () => /^\/burza$/, h("Burza igrača")))},
@@ -519,6 +534,8 @@ export const PAGES: Row[] = [
   {route: "/ratings/[playerId]", path: (ids) => `/ratings/${ids.player.id}`, all: h((ids) => ids.player.name)},
   // Sponzori: the admin's; anyone else is sent to Početna (sponzori/page.tsx)
   {route: "/sponzori", path: () => "/sponzori", all: "home", admin: h("Sponzori")},
+  // Izreke (Bela blok's Izreka dana): the admin's, on the computer only (answer 40); anyone else is sent to Početna
+  {route: "/izreke", path: () => "/izreke", all: "home", admin: per(desktopOnly, h("Izreke"))},
 
   // tournaments: the lists, a tournament's page, its teams and standings are public
   {route: "/turniri", path: () => "/turniri", public: true, all: h("Turniri")},

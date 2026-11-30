@@ -35,7 +35,10 @@ export type Capability =
   | "location.create"
   | "location.manage"
   | "burza.moderate"
-  | "rating.manage";
+  | "rating.manage"
+  // Izreke: approve or reject the sayings players send for Trešeta blok's Izreka dana (the admin's, REDESIGN_PLAN.md
+  // decision 2)
+  | "saying.manage";
 
 const ALL_CAPABILITIES: readonly Capability[] = [
   "tournament.create",
@@ -60,6 +63,7 @@ const ALL_CAPABILITIES: readonly Capability[] = [
   "location.manage",
   "burza.moderate",
   "rating.manage",
+  "saying.manage",
 ];
 
 // A new role is one line here. The list is what that role may do, nothing more.

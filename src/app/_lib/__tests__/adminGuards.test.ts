@@ -75,13 +75,14 @@ const OWNED_DIRS = ["admin/tournaments/[id]", "admin/tables", "admin/hands"];
 const ALLOWED_WITHOUT_ADMIN: Record<string, string> = {
   "rounds/[id]/lineup/route.ts PUT": "Tko igra ovu rundu?: a player of either team confirms the lineup (canPlayRound)",
   "matches/route.ts POST": "the players of the round finish their match (canPlayRound)",
+  "teams/[id]/route.ts PATCH": "any player of the team chooses who sees its photo; renaming asks team.edit and blocking photos team.moderate in the handler",
+  "teams/[id]/players/route.ts POST": "an admin or organizer adds a player to any team (team.edit), a player of the team to their own (REDESIGN_PLAN.md answer 16, checked in the handler)",
+  "teams/[id]/photo/route.ts PUT": "any player of the team sets its photo (teamPhotoChangeError); an admin may not",
+  "teams/[id]/photo/route.ts DELETE": "a player of the team or an admin removes its photo (teamPhotoChangeError)",
   "tournaments/[id]/registrations/route.ts POST": "a player signs up a team they play in, or a new one with a partner (signUp checks it)",
   "tournaments/[id]/registrations/[teamId]/route.ts DELETE": "a player of the team signs it off before the start (signOff checks it)",
   "tournaments/[id]/arrival/route.ts POST": "Tu smo, Ipak otkazujemo, Želimo uskočiti, Odlazimo: a player of an entered team, for the team (arrivalAction checks it)",
   "rounds/[id]/attendance/route.ts POST": "Jesu li … za stolom?: a player of one of the table's teams answers (answerAttendance checks it)",
-  "teams/[id]/route.ts PATCH": "any player of the team chooses who sees its photo; renaming asks team.edit and blocking photos team.moderate in the handler",
-  "teams/[id]/photo/route.ts PUT": "any player of the team sets its photo (teamPhotoChangeError); an admin may not",
-  "teams/[id]/photo/route.ts DELETE": "a player of the team or an admin removes its photo (teamPhotoChangeError)",
   "leagues/[id]/arrival/route.ts POST": "Tu smo, Ipak otkazujemo, Odlazimo on a league night: a player of a team in the league, for the team (teamArrivalAction checks it)",
 };
 

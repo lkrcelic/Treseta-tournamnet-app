@@ -1,0 +1,159 @@
+"use client";
+
+import type {BlokGameView} from "@/app/_interfaces/blok";
+import {forSide, gameState} from "@/app/_lib/blok/rules";
+import {settingsLabel} from "@/app/_lib/blok/view";
+import {useTransitionRouter} from "@/app/_lib/viewTransitions";
+import {color, font, teamColor} from "@/app/_styles/tokens";
+import {ActionBar, buttonBase, ErrorNote, Eyebrow, PageBar, PrimaryButton, Screen, visuallyHidden} from "@/app/_ui/sp";
+import {HandList, type HandRow, ScorePanel} from "@/app/ongoing-match/ui/BoardParts";
+import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
+import DoneRoundedIcon from "@mui/icons-material/DoneRounded";
+import RestartAltRoundedIcon from "@mui/icons-material/RestartAltRounded";
+import {Box} from "@mui/material";
+import React, {useMemo} from "react";
+
+// Trešeta blok's scorepad (Bela's canvas BlokSpMiVi, BlokSpEkipe, BlokSpEkipeKraj): the league's board (ScorePanel, HandList),
+// the viewer's side on the left. Mi · Vi has Restart top right instead of the clock (note d1); a team partija shows
+// the serija's tally on each board and the viewer's board in cream with an outline (note d3). Once a side reached the
+// target, Kraj partije and Završi partiju in the winner's colour, as Završi meč at a league table. Treseta: the winner
+// comes from the hands (matchState): level at or above the target, the partija goes on to 10 more (Izjednačeno · do 41),
+// and "s ovim dosta" wins it with fewer points.
+
+// The board opened the hand entry: saving goes back to it instead of pushing it again (the league's wizard does the
+// same, handFlow.ts), so the phone's Back doesn't lead into a finished entry
+let entryFromBoard = false;
+export const markEntryFromBoard = () => {
+  entryFromBoard = true;
+};
+export function takeEntryFromBoard(): boolean {
+  const was = entryFromBoard;
+  entryFromBoard = false;
+  return was;
+}
+
+export function BlokScorepad({
+  view,
+  base,
+  onFinish,
+  finishing,
+  finishError,
+  onRestart,
+  restarting,
+}: {
+  view: BlokGameView;
+  // the scorepad's address; its hand entry is base/igra
+  base: string;
+  onFinish: () => void;
+  finishing: boolean;
+  finishError: string | null;
+  // Mi · Vi only
+  onRestart?: () => void;
+  restarting?: boolean;
+}) {
+  const router = useTransitionRouter();
+  const s = view.series;
+  const sides = forSide(s.sides, s.viewerSide);
+  const score = forSide(view.score, s.viewerSide);
+  const tally = forSide(s.tally, s.viewerSide);
+  const teams = s.kind === "TEAMS";
+  // the side that won by the rules, as the viewer sees it (0: their own), and the target as it stands now
+  const state = gameState(view.hands, s.target);
+  const won = state.winner;
+  const winner = won == null ? null : ((s.viewerSide === won ? 0 : 1) as 0 | 1);
+
+  const rows: HandRow[] = useMemo(
+    () =>
+      view.hands.map((h) => {
+        const [left, right] = forSide(h.totals, s.viewerSide);
+        return {id: h.id, left, right};
+      }),
+    [view.hands, s.viewerSide]
+  );
+
+  const open = (query: string) => {
+    markEntryFromBoard();
+    router.push(`${base}/igra${query}`);
+  };
+  // the side whose board was tapped is typed first (its number in the serija's own order)
+  const sideQuery = (i: 0 | 1) => `?strana=${s.viewerSide === 1 ? i + 1 : 2 - i}`;
+
+  return (
+    <Screen fill gap={0} sx={{pt: "calc(14px + env(safe-area-inset-top))"}}>
+      <Box sx={{display: "flex", flexDirection: "column", gap: "12px"}}>
+        <PageBar
+          title={
+            <Box component="span" sx={{display: "block", textAlign: "center", fontFamily: font.body, fontSize: 13, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}>
+              {settingsLabel(s.target, s.declarations)}
+            </Box>
+          }
+          heading={false}
+          nav={{canGoBack: true, previousLabel: null, back: () => router.push("/blok", "back"), home: () => router.push("/", "back")}}
+          right={
+            onRestart && (
+              <Box
+                component="button"
+                type="button"
+                onClick={onRestart}
+                disabled={restarting || view.hands.length === 0}
+                aria-label="Restart: partija ispočetka"
+                sx={{...buttonBase, height: 40, px: "12px", borderRadius: "20px", background: color.white, color: color.ink, fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: "5px", "&:disabled": {opacity: 0.45}, "& svg": {fontSize: 20}}}
+              >
+                <RestartAltRoundedIcon aria-hidden />
+                Restart
+              </Box>
+            )
+          }
+        />
+        <Box component="h1" sx={visuallyHidden}>
+          {sides[0].name} · {sides[1].name}
+        </Box>
+        <Box sx={{display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: "12px"}}>
+          {([0, 1] as const).map((i) => (
+            <ScorePanel
+              key={i}
+              index={i}
+              name={sides[i].name}
+              wins={0}
+              tally={tally[i]}
+              total={score[i]}
+              finalTotal={score[i]}
+              threshold={state.target}
+              celebrate={winner === i}
+              mine={teams && i === 0}
+              onPick={winner == null ? () => open(sideQuery(i)) : undefined}
+              pickLabel={`Upiši igru, bodovi za ${sides[i].name}`}
+            />
+          ))}
+        </Box>
+        {state.target > s.target && winner == null && (
+          <Box role="status" sx={{alignSelf: "center", height: 32, px: "12px", borderRadius: "16px", background: color.cream, color: color.navy, fontSize: 14, fontWeight: 700, display: "flex", alignItems: "center"}}>
+            Izjednačeno · igra se do {state.target}
+          </Box>
+        )}
+      </Box>
+      <HandList rows={rows} onOpen={(id) => open(`?igra=${id}`)} sx={{mt: "14px"}} />
+      <ActionBar sx={{pt: "14px"}}>
+        {winner != null && (
+          <Box sx={{p: "14px 16px", borderRadius: "18px", background: color.white, display: "flex", flexDirection: "column", gap: "4px"}}>
+            <Eyebrow>Kraj partije</Eyebrow>
+            <Box sx={{fontSize: 16, fontWeight: 600, lineHeight: 1.35}}>
+              Pobjednik partije: {sides[winner].name}
+              {state.calledBy != null && " (s ovim dosta)"}. Dodirni igru za ispravak ili završi partiju.
+            </Box>
+          </Box>
+        )}
+        {finishError && <ErrorNote>{finishError}</ErrorNote>}
+        {winner != null ? (
+          <PrimaryButton icon={<DoneRoundedIcon />} bg={teamColor[winner]} onClick={onFinish} loading={finishing}>
+            Završi partiju
+          </PrimaryButton>
+        ) : (
+          <PrimaryButton icon={<AddCircleRoundedIcon />} onClick={() => open("")}>
+            Upiši igru
+          </PrimaryButton>
+        )}
+      </ActionBar>
+    </Screen>
+  );
+}

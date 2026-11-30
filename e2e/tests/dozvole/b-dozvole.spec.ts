@@ -319,6 +319,32 @@ const ROWS: Row[] = [
   // Odjavi se s turnira is a team's own; the admin's would sign the team off (it is Makni ekipu for them)
   {method: "DELETE", route: "/api/tournaments/[id]/registrations/[teamId]", note: "someone else's team", params: (i) => ({id: i.openTournament.id, teamId: i.openTournament.team}), guard: "user", allowed: refused(400, "Možeš odjaviti samo ekipu u kojoj igraš."), as: {admin: SKIP}},
 
+  // ---------- Bela blok (REDESIGN_PLAN.md package 5): a logged-in player's serije, partije and teams; the result pages and
+  // Izreka dana are public; Izreke are the admin's. Nobody in this world has a Blok serija, so a partija or a Mi · Vi
+  // to change isn't there (404) and a body fails validation (400) ----------
+  {method: "GET", route: "/api/blok/series", guard: "user", allowed: status(200)},
+  {method: "POST", route: "/api/blok/series", body: INVALID, guard: "user", allowed: status(400)},
+  {method: "POST", route: "/api/blok/series/[id]/games", params: () => ({id: NONE}), body: INVALID, guard: "user", allowed: status(400)},
+  {method: "GET", route: "/api/blok/games/[id]", params: () => ({id: NONE}), guard: "user", allowed: refused(404, "Partija ne postoji.")},
+  {method: "POST", route: "/api/blok/games/[id]/hands", params: () => ({id: NONE}), body: INVALID, guard: "user", allowed: status(400)},
+  {method: "POST", route: "/api/blok/games/[id]/finish", params: () => ({id: NONE}), guard: "user", allowed: refused(404, "Partija ne postoji.")},
+  {method: "PUT", route: "/api/blok/hands/[id]", params: () => ({id: NONE}), body: INVALID, guard: "user", allowed: status(400)},
+  {method: "GET", route: "/api/blok/mi-vi", guard: "user", allowed: status(200)},
+  {method: "POST", route: "/api/blok/mi-vi", body: INVALID, guard: "user", allowed: status(400)},
+  {method: "POST", route: "/api/blok/mi-vi/restart", guard: "user", allowed: refused(404, "Još nemaš Mi · Vi.")},
+  {method: "POST", route: "/api/blok/mi-vi/next", guard: "user", allowed: refused(404, "Još nemaš Mi · Vi.")},
+  {method: "POST", route: "/api/blok/mi-vi/import", body: INVALID, guard: "user", allowed: status(400)},
+  {method: "GET", route: "/api/blok/teams", guard: "user", allowed: status(200)},
+  {method: "POST", route: "/api/blok/teams", body: INVALID, guard: "user", allowed: status(400)},
+  {method: "GET", route: "/api/blok/lineup", note: "bez ekipa", guard: "user", allowed: refused(404, "Ekipa ne postoji.")},
+  {method: "GET", route: "/api/blok/history", guard: "user", allowed: status(200)},
+  {method: "GET", route: "/api/blok/public/games/[publicId]", params: () => ({publicId: NONE}), guard: "public", allowed: refused(404, "Partija ne postoji.")},
+  {method: "GET", route: "/api/blok/public/series/[publicId]", params: () => ({publicId: NONE}), guard: "public", allowed: refused(404, "Serija ne postoji.")},
+  {method: "GET", route: "/api/sayings/today", guard: "public", allowed: status(200)},
+  {method: "POST", route: "/api/sayings", body: INVALID, guard: "user", allowed: status(400)},
+  {method: "GET", route: "/api/admin/sayings", guard: {can: "saying.manage"}, allowed: status(200)},
+  {method: "PATCH", route: "/api/admin/sayings/[id]", params: () => ({id: NONE}), body: INVALID, guard: {can: "saying.manage"}, allowed: status(400)},
+
   // ---------- teams: Nova ekipa and its players for the admin and the organizer (team.create, team.edit) ----------
   // the organizer has team.create and team.edit (Bela's 28d19f2, on master since the sync of 17 Nov 2026)
   {method: "GET", route: "/api/teams", guard: "user", allowed: status(200)},
@@ -333,15 +359,10 @@ const ROWS: Row[] = [
   {method: "PATCH", route: "/api/teams/[id]", note: "who sees the photo", params: (i) => ({id: i.playerTeam.id}), body: {photo_visibility: "ALL"}, guard: "user", allowed: refused(403, "Tko vidi sliku ekipe biraju njezini igrači."), as: {player: status(200)}, keep: keepTeam((i) => i.playerTeam.id)},
   {method: "DELETE", route: "/api/teams/[id]", note: "a team that has played", params: (i) => ({id: i.playerTeam.id}), guard: "admin", allowed: status(400)},
   {method: "GET", route: "/api/teams/[id]/overview", params: (i) => ({id: i.playerTeam.id}), guard: "user", allowed: status(200)},
-  {method: "POST", route: "/api/teams/[id]/players", params: (i) => ({id: i.playerTeam.id}), body: INVALID, guard: {can: "team.edit"}, allowed: status(400)},
-  {
-    method: "DELETE",
-    route: "/api/teams/[id]/players/[playerId]",
-    note: "a player not in the team",
-    params: (i) => ({id: i.playerTeam.id, playerId: NONE}),
-    guard: {can: "team.edit"},
-    allowed: refused(404, "Igrač nije u ovoj ekipi."),
-  },
+  // a player adds a teammate to their own team (REDESIGN_PLAN.md answer 16), not to another team
+  {method: "POST", route: "/api/teams/[id]/players", params: (i) => ({id: i.playerTeam.id}), body: INVALID, guard: "user", allowed: status(400)},
+  {method: "POST", route: "/api/teams/[id]/players", note: "tuđa ekipa", params: (i) => ({id: i.bannedTeam}), body: INVALID, guard: "user", allowed: status(400), as: {player: refused(403, "Igrače u ekipu dodaju njezini igrači.")}},
+  {method: "DELETE", route: "/api/teams/[id]/players/[playerId]", note: "igrač koji nije u ekipi", params: (i) => ({id: i.playerTeam.id, playerId: NONE}), guard: {can: "team.edit"}, allowed: refused(404, "Igrač nije u ovoj ekipi.")},
   {method: "GET", route: "/api/teams/[id]/photo", params: (i) => ({id: i.teamPhotoForAll}), guard: "user", allowed: status(200)},
   // a team's photo is set by its players alone, the admin included
   {method: "PUT", route: "/api/teams/[id]/photo", params: (i) => ({id: i.playerTeam.id}), body: INVALID, guard: "user", allowed: refused(403, "Sliku ekipe mogu mijenjati samo njezini igrači."), as: {player: status(400)}},

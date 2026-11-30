@@ -345,15 +345,35 @@ export function ZvanjaButtons({
 
 // Step 3: the keypad for the picked team's points. onStiglja: the Štiglja key (left out on Ručni unos, which keeps
 // its place empty); keysOff: the digits are off (after Štiglja)
-export function PointsKeypad({onDigit, onStiglja, stiglja = false, onClear, keysOff = false}: {onDigit: (d: number) => void; onStiglja?: () => void; stiglja?: boolean; onClear: () => void; keysOff?: boolean}) {
+// compact: smaller keys, for a screen that holds the whole hand (Trešeta blok's Upis igre). onCustom (Treseta): the
+// Ručno key in Štiglja's place, pressed while the hand is a custom one (custom).
+export function PointsKeypad({
+  onDigit,
+  onStiglja,
+  stiglja = false,
+  onCustom,
+  custom = false,
+  onClear,
+  keysOff = false,
+  compact = false,
+}: {
+  onDigit: (d: number) => void;
+  onStiglja?: () => void;
+  stiglja?: boolean;
+  onCustom?: () => void;
+  custom?: boolean;
+  onClear: () => void;
+  keysOff?: boolean;
+  compact?: boolean;
+}) {
   const key = {
     ...buttonBase,
-    height: 66,
+    height: compact ? 50 : 66,
     borderRadius: "16px",
     background: color.white,
     color: color.ink,
     fontFamily: font.display,
-    fontSize: 30,
+    fontSize: compact ? 25 : 30,
     fontWeight: 700,
     boxShadow: shadow.card,
     transition: "transform 100ms ease, opacity 200ms ease",
@@ -361,7 +381,7 @@ export function PointsKeypad({onDigit, onStiglja, stiglja = false, onClear, keys
     "&:disabled": {opacity: 0.35},
   } as const;
   return (
-    <Box sx={{flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", pb: "16px"}}>
+    <Box sx={{flex: compact ? "none" : 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", pb: compact ? 0 : "16px"}}>
       <Box role="group" aria-label="Bodovi igre" sx={{display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px"}}>
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
           <Box key={d} component="button" type="button" onClick={() => onDigit(d)} disabled={keysOff} sx={key}>
@@ -377,6 +397,16 @@ export function PointsKeypad({onDigit, onStiglja, stiglja = false, onClear, keys
             sx={{...key, background: color.cream, color: color.navy, fontFamily: font.body, fontSize: 17, boxShadow: "none"}}
           >
             Štiglja
+          </Box>
+        ) : onCustom ? (
+          <Box
+            component="button"
+            type="button"
+            onClick={onCustom}
+            aria-pressed={custom}
+            sx={{...key, background: custom ? color.navy : color.cream, color: custom ? color.white : color.navy, fontFamily: font.body, fontSize: 17, boxShadow: "none"}}
+          >
+            Ručno
           </Box>
         ) : (
           <span />

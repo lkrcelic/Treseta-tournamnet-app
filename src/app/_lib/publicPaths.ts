@@ -26,11 +26,28 @@ export function isPublicLeaguePath(path: string): boolean {
   return /^\/league\/(\d+|current)\/standings\/?$/.test(path);
 }
 
+// Trešeta blok's pages a guest uses (REDESIGN_PLAN.md package 5): Nova partija, Mi · Vi (kept on the phone, answer 8) with
+// its settings and hand entry, and the public result of a partija or a serija (answer 9: /blok/r/<id>, /blok/u/<id>,
+// on the computer too). Ekipe iz aplikacije, a team partija, Povijest and Nova izreka need a login.
+export function isPublicBlokPath(path: string): boolean {
+  return /^\/blok\/(nova|mi-vi|mi-vi\/nova|mi-vi\/igra|[ru]\/[\w-]{1,64})\/?$/.test(path);
+}
+
 // Pages that work without logging in (the client's session check doesn't send these to /login): Početna (a guest's,
-// "Gost i poziv" G1, G2), Prijava, Registracija, the player's tabs, Burza's list and ads, the tournaments and a league's
-// Ukupni poredak. The league's other pages, Rejting and the rest show locked to a guest and need a login.
+// "Gost i poziv" G1, G2), Prijava, Registracija, the player's tabs, Trešeta blok's guest pages, Burza's list and ads, the
+// tournaments and a league's Ukupni poredak. The league's other pages, Rejting and the rest show locked to a guest and
+// need a login.
 export function isPublicPagePath(path: string): boolean {
-  return path === "/" || path.startsWith("/login") || path.startsWith("/signup") || isPublicTabPath(path) || isPublicBurzaPath(path) || isPublicTournamentPath(path) || isPublicLeaguePath(path);
+  return (
+    path === "/" ||
+    path.startsWith("/login") ||
+    path.startsWith("/signup") ||
+    isPublicTabPath(path) ||
+    isPublicBlokPath(path) ||
+    isPublicBurzaPath(path) ||
+    isPublicTournamentPath(path) ||
+    isPublicLeaguePath(path)
+  );
 }
 
 // Prijava or Registracija that comes back to next after logging in ("/login?next=%2Fratings"); "/" needs no next

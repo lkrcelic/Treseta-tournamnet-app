@@ -9,6 +9,7 @@ import {recalcTeamScores, replayRatings} from "@/app/_lib/service/admin/recalc";
 import {createCtx, type Ctx} from "./context";
 import {createIds, syncSequences, TableWriter} from "./play";
 import {seedBans} from "./scenarios/bans";
+import {seedBlok} from "./scenarios/blok";
 import {seedBurza} from "./scenarios/burza";
 import {pastNights, playLeagueHistory} from "./scenarios/history";
 import {type BuiltLeague, createLeague, leagueSpecs, pickLeagueTeams} from "./scenarios/leagues";
@@ -115,6 +116,8 @@ async function main() {
   // 5. the rest of the app
   await seedSponsors(ctx, current.league.league_id);
   await seedBurza(ctx, people, current, leagues.past2);
+  // last, so no other id of the world moves
+  await seedBlok(ctx);
 
   // the suite (e2e/local/app.sh) gives each section its own manifest folder
   const outDir = process.env.E2E_SEED_OUT ?? join(__dirname, "out");

@@ -1,7 +1,7 @@
 // The player's bottom bar on the phone ("Belatronika — navigacija", REDESIGN_PLAN.md package 1): Početna, Natjecanja,
 // Blok and Zajednica, the open one marked, each with the header of the tabs (the title, Rejting and Moj profil; a guest
-// has Prijava instead, "1a-gost"). Natjecanja is package 3's list (nav-natjecanja.spec.ts), Blok is a teaser that saves
-// nothing (answer 10) and Zajednica only leads to Burza igrača and Rejting, counting nothing (answer 12). An admin's
+// has Prijava instead, "1a-gost"). Natjecanja is package 3's list (nav-natjecanja.spec.ts), Blok is package 5's
+// scorepad (blok/ specs) and Zajednica only leads to Burza igrača and Rejting, counting nothing (answer 12). An admin's
 // phone keeps its own bar; in Prikaz igrača the player's bar is there, with Admin to go back.
 import {expect, test} from "../../helpers/fixtures";
 import type {Page} from "@playwright/test";
@@ -46,18 +46,14 @@ test("igrač prolazi kroz četiri kartice, a svaka otvara svoj zaslon sa zaglavl
   await expectBar(page, "Natjecanja");
   await healthy(page);
 
-  // the teaser: both kinds of partija are shown, neither can be started
+  // Trešeta blok the first time (Bela's package 5, BlokPrazno; was the teaser of answer 10): the two kinds of partija, each a way in
+  // (the blok/ specs play them)
   await tab(page, "Blok").click();
   await expect(page).toHaveURL(/\/blok$/);
   await expectHeader(page, "Blok");
   await expect(page.getByRole("heading", {name: "Tvoj trešeta blok"})).toBeVisible();
-  await expect(page.getByText("Stiže uskoro")).toBeVisible();
-  for (const kind of ["Mi protiv Vi", "S ekipama iz aplikacije"]) {
-    const choice = page.getByRole("group", {name: kind});
-    await expect(choice).toHaveAttribute("aria-disabled", "true");
-    await expect(choice.getByRole("link")).toHaveCount(0);
-    await expect(choice.getByRole("button")).toHaveCount(0);
-  }
+  await expect(page.getByRole("link", {name: /Mi protiv Vi/})).toHaveAttribute("href", "/blok/mi-vi/nova");
+  await expect(page.getByRole("link", {name: /S ekipama iz aplikacije/})).toHaveAttribute("href", "/blok/ekipe");
   await expectBar(page, "Blok");
   await healthy(page);
 

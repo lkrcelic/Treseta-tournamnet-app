@@ -180,7 +180,7 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 
 | Tok | Uloga | Test |
 | --- | --- | --- |
-| Donja traka Početna · Natjecanja · Blok · Zajednica, otvorena kartica označena, zaglavlje kartica; Blok najava, Zajednica vodi na Burzu i Rejting; stranica ispod kartice: gornji red, Natrag na karticu, Objavi na dnu Burze | igrač | `tests/navigacija/nav-tabovi.spec.ts` › igrač prolazi kroz četiri kartice, a svaka otvara svoj… |
+| Donja traka Početna · Natjecanja · Blok · Zajednica, otvorena kartica označena, zaglavlje kartica; Blok, Zajednica vodi na Burzu i Rejting; stranica ispod kartice: gornji red, Natrag na karticu, Objavi na dnu Burze | igrač | `tests/navigacija/nav-tabovi.spec.ts` › igrač prolazi kroz četiri kartice, a svaka otvara svoj… |
 | Stranica otvorena poveznicom: Natrag, naslov i Početna; Natrag na nadređenu stranicu ili Početnu, Početna kući | igrač | `tests/navigacija/nav-tabovi.spec.ts` › stranica otvorena poveznicom ima Natrag, svoj naslov i Početnu; kad nema kamo natrag, Natrag… |
 | Svaka stranica ispod kartica ima gornji red Natrag · naslov · Početna i nema donje trake | igrač | `tests/navigacija/nav-tabovi.spec.ts` › svaka stranica ispod kartica ima Natrag, svoj naslov i Početnu u jednom redu… |
 | Početna stanje 1 (gost): Trešeta blok, kartica Natjecanja (vodi na Natjecanja), Sljedeća natjecanja (turnir s Prijavi otvara turnir, liga bez Prijavi otvara poredak) i Sva | gost | `tests/navigacija/nav-pocetna.spec.ts` › gostova Početna je stanje 1: Trešeta blok, Natjecanja… |
@@ -217,3 +217,15 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Adminova traka na mobitelu; Prikaz igrača ima traku igrača, Admin vraća s bilo koje kartice | admin | `tests/navigacija/nav-tabovi.spec.ts` › adminov mobitel zadržava svoju traku; Prikaz igrača ima traku… |
 | Računalo nema traku igrača; adrese kartica vode na Turnire, Početnu i Burzu | igrač, gost | `tests/navigacija/nav-tabovi.racunalo.spec.ts` › računalo nema igračevu donju traku, a adrese kartica vode… |
 | Računalo zadržava svoj vrh stranica turnira (traka i veliki naslov), bez gornjeg reda mobitela | igrač | `tests/navigacija/nav-tabovi.racunalo.spec.ts` › računalo zadržava svoj vrh stranica turnira: traku i veliki naslov, a ne… |
+
+## Trešeta blok (redizajn, Belin paket 5)
+
+| Tok | Uloga | Test |
+| --- | --- | --- |
+| Mi · Vi gosta do 31: igre (11 i zvanja), Kraj partije, Završi partiju, pobjeda (Zvanja, Kaput), Nova partija s ploče druge strane, Restart | gost | `tests/blok/blok-mi-vi.spec.ts` › gost igra Mi · Vi do 31 … |
+| Mi · Vi: izjednačeno na cilju igra se do 41; „s ovim dosta” s ručnom igrom pita samo stranu koja je došla do cilja i pobjeđuje s manje bodova | gost | `tests/blok/blok-mi-vi.spec.ts` › Mi · Vi do 31: izjednačeno na cilju igra se do 41 … |
+| Gostov Mi · Vi prelazi na račun nakon prijave; na poslužitelju ispravak igre, Završi partiju, Nova partija, Restart i novi Mi · Vi umjesto staroga | igrač | `tests/blok/blok-mi-vi.spec.ts` › gostov Mi · Vi prelazi na račun … |
+| Ekipe iz aplikacije: Tko igra, igre s oba mobitela, Je li ovo nova igra?, Završi partiju, pobjeda, nova partija serije, Povijest, javni rezultat | igrač, gost | `tests/blok/blok-ekipe.spec.ts` › ekipe iz aplikacije … |
+| Kreiraj ekipu u Bloku: suigrač s računom, zauzeto ime se odbija, pa protivnik | igrač | `tests/blok/blok-ekipe.spec.ts` › igrač bez ekipe kreira ekipu u Bloku … |
+| Igrač ekipe dodaje suigrača na stranici ekipe | igrač | `tests/blok/blok-ekipe.spec.ts` › igrač ekipe dodaje suigrača s računom na stranici ekipe |
+| Izreka: igrač šalje, admin jednu odobrava, a drugu odbija na računalu, Blok pokazuje odobrenu kao izreku dana | igrač, admin, gost | `tests/blok/blok-izreka.spec.ts` › igrač šalje izreke, admin jednu odobrava … |

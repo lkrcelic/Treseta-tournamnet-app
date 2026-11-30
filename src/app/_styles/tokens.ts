@@ -47,6 +47,7 @@ export const tint = {
     24: "rgba(237,224,191,.24)",
     45: "rgba(237,224,191,.45)",
     55: "rgba(237,224,191,.55)",
+    80: "rgba(237,224,191,.8)", // Trešeta blok's navy card: its settings line
   },
   white: {
     8: "rgba(255,255,255,.08)",
@@ -85,6 +86,8 @@ export const color = {
   white: "#FFFFFF", // cards; text and icons on navy, green and red
   logoPlate: "#15181F", // the dark plate under a light sponsor logo without a background
   gold: "#D4A82C", // a count that needs the admin (Podjela's teams without a place)
+  sideGreen: "#E1E8E3", // Trešeta blok: the viewer's side's initials circle, solid (on the navy card, the scorepad's sheets)
+  sideRed: "#F7E9E9", // and the other side's
   ochre: "#93590F", // Natjecanja's Čekanje and a first place: the word and its icon (the canvas's #A86A14, darkened to 4.5:1 on white)
   ochreLine: "#D9A441", // and its outline
   medal: ["#B8901C", "#8A9099", "#A0643A"],

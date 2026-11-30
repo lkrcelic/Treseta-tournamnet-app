@@ -60,6 +60,7 @@ import {
   TEAM_GRID,
   TEAM_STACKED_GRID,
 } from "./PageParts";
+import {TeammateAdd} from "@/app/_ui/teams/TeammateAdd";
 import {AddError, DeleteTeam, NameButton, NameEditing, RemoveButton, TeamAdmin, TeamNameInput, useNameFocus, useTeamAdmin} from "./TeamAdmin";
 import BanSection from "./BanSection";
 
@@ -214,7 +215,7 @@ export function TeamPagePhone({teamId}: {teamId: number}) {
           {settings?.can_edit && (
             <PhotoSheet kind="team" photo={photo} name={team.team.name} letters={teamInitial(team.team.name)} open={photoOpen} onClose={() => setPhotoOpen(false)} />
           )}
-          <PhonePlayers team={team} admin={admin} />
+          <PhonePlayers team={team} admin={admin} onAdded={overview.reload} />
           <PhoneLeagues team={team} admin={canLeagues ? admin : null} />
           {admin && canBan && (
             <BanSection target={{kind: "team", id: team.team.id, name: team.team.name, players: team.players.map((p) => ({id: p.id, name: p.name, username: p.username}))}} />
@@ -253,7 +254,7 @@ const phoneRowLink = {
   "&:focus-visible": rowFocus,
 } as const;
 
-function PhonePlayers({team, admin}: {team: TeamOverview; admin: TeamAdmin | null}) {
+function PhonePlayers({team, admin, onAdded}: {team: TeamOverview; admin: TeamAdmin | null; onAdded: () => void}) {
   const pending = admin?.pending.filter((p) => !team.players.some((x) => x.id === p.id)) ?? [];
   return (
     <PhoneSection title="Igrači">
@@ -262,6 +263,8 @@ function PhonePlayers({team, admin}: {team: TeamOverview; admin: TeamAdmin | nul
           <PlayersAddField team={team} admin={admin} />
         </Box>
       )}
+      {/* a player of the team adds a teammate (REDESIGN_PLAN.md answers 16, 39) */}
+      {!admin && team.team.mine && <TeammateAdd teamId={team.team.id} roster={team.players.map((p) => p.id)} onAdded={onAdded} />}
       {team.players.length === 0 && pending.length === 0 ? (
         <EmptyState icon>{EMPTY.players}</EmptyState>
       ) : (

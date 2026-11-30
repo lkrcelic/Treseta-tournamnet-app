@@ -12,6 +12,7 @@ import React from "react";
 // One team's running total: name, round-win pips, big score and progress towards the threshold.
 // href: the name opens the team (Pregled stola); mine: the viewer's own team, cream with a navy ring.
 // onPick: the whole card is a button (the scoreboard: opens the hand entry with this team as the caller).
+// tally: Bela blok's serija, the partije this side won ("● 3") in place of the round's pips.
 export function ScorePanel({
   index,
   name,
@@ -27,6 +28,7 @@ export function ScorePanel({
   of = 2,
   onPick,
   pickLabel,
+  tally,
 }: {
   index: 0 | 1;
   name: string;
@@ -45,6 +47,7 @@ export function ScorePanel({
   onPick?: () => void;
   // the button's name for screen readers
   pickLabel?: string;
+  tally?: number;
 }) {
   const c = teamColor[index];
   const desk = size === "desktop";
@@ -100,22 +103,29 @@ export function ScorePanel({
             </Box>
           )}
         </Box>
-        <Box role="img" aria-label={`${wins} od ${of} ${of === 1 ? "pobjede" : "pobjede"} u kolu`} sx={{display: "flex", gap: desk ? "6px" : "5px", flex: "none"}}>
-          {Array.from({length: of}, (_, k) => k).map((k) => (
-            <Box
-              key={k}
-              sx={{
-                width: desk ? 12 : 10,
-                height: desk ? 12 : 10,
-                boxSizing: desk ? "border-box" : "content-box",
-                borderRadius: "50%",
-                border: `2px solid ${c}`,
-                background: wins > k ? c : "transparent",
-                animation: popPip && wins === k + 1 ? "spPop 480ms ease" : "none",
-              }}
-            />
-          ))}
-        </Box>
+        {tally != null ? (
+          <Box component="span" role="img" aria-label={`Pobjede u seriji: ${tally}`} sx={{display: "flex", alignItems: "center", gap: "5px", flex: "none", fontSize: 14, fontWeight: 700, color: c, ...tabular}}>
+            <Box component="span" aria-hidden sx={{width: 8, height: 8, borderRadius: "50%", background: c}} />
+            {tally}
+          </Box>
+        ) : (
+          <Box role="img" aria-label={`${wins} od ${of} ${of === 1 ? "pobjede" : "pobjede"} u kolu`} sx={{display: "flex", gap: desk ? "6px" : "5px", flex: "none"}}>
+            {Array.from({length: of}, (_, k) => k).map((k) => (
+              <Box
+                key={k}
+                sx={{
+                  width: desk ? 12 : 10,
+                  height: desk ? 12 : 10,
+                  boxSizing: desk ? "border-box" : "content-box",
+                  borderRadius: "50%",
+                  border: `2px solid ${c}`,
+                  background: wins > k ? c : "transparent",
+                  animation: popPip && wins === k + 1 ? "spPop 480ms ease" : "none",
+                }}
+              />
+            ))}
+          </Box>
+        )}
       </Box>
       <Box
         aria-hidden
