@@ -52,7 +52,7 @@ import React, {useCallback, useEffect, useRef, useState} from "react";
 //   Potvrda dolaska on it, Niste potvrdili dolazak, Otišli ste, Javi se adminu…
 // - the table's card: STOL, the Kolo, the two teams or a line, the white round icon and the big word (Započni igru is
 //   StartCard), with Odlazimo under it
-// The only motion is the card's own feedback (answer 13): Potvrđujemo dolazak presses, darkens and its tick turns into a
+// The only motion is the card's own feedback (answer 13): Tu smo presses, darkens and its tick turns into a
 // ticked circle, then about two seconds later the card is Krećemo uskoro (Liga 5b); Tu smo · Želimo uskočiti turns cream
 // while it sends, and about a second later the card is Uskačete sljedeće kolo (Liga 8a, 8b).
 
@@ -221,7 +221,7 @@ function Line({children}: {children: React.ReactNode}) {
   return <Box sx={{fontSize: 14, lineHeight: 1.45, color: color.cream}}>{children}</Box>;
 }
 
-// Potvrđujemo dolazak (Liga 4, 5, 5b): waits before the window (dimmed); pressed, it shrinks for a moment, goes cream
+// Tu smo (Liga 4, 5, 5b): waits before the window (dimmed); pressed, it shrinks for a moment, goes cream
 // and its tick becomes a ticked circle until the card turns
 const press = keyframes`0% { transform: scale(1) } 35% { transform: scale(.94) } 100% { transform: scale(1) }`;
 const pop = keyframes`0% { opacity: 0; transform: scale(.3) } 70% { opacity: 1; transform: scale(1.12) } 100% { opacity: 1; transform: scale(1) }`;
@@ -257,7 +257,7 @@ function ConfirmButton({waits, pressed, onPress}: {waits: boolean; pressed: bool
       ) : (
         <CheckRoundedIcon aria-hidden sx={{fontSize: 20, "& path": {stroke: "currentColor", strokeWidth: 1.2}}} />
       )}
-      Potvrđujemo dolazak
+      Tu smo
     </Box>
   );
 }
@@ -382,7 +382,7 @@ const EXCLUDED_NOTE = "Organizator je vašu ekipu isključio iz turnira, najče�
 // ---------- the card's own feedback ----------
 
 // A box's button sends, the card shows it pressed, and when the answer is in (at the earliest `hold` ms after the
-// press: two seconds for Potvrđujemo dolazak, one for Želimo uskočiti) the data is read again and the card turns,
+// press: two seconds for Tu smo, one for Želimo uskočiti) the data is read again and the card turns,
 // fading in. state: the card's state now; pressed lasts until it changes (a read that changes nothing, as the 30 s
 // tick's, doesn't end it), the press fails, or 10 s pass.
 function useCardAction(state: BlueState, onChanged: () => void) {
@@ -481,8 +481,9 @@ export function LeagueBlueCard({league, night, today, openTable, onChanged}: {le
   const leaveKind = leaveUnder(state, leagueCanLeave(team));
   const leave = leaveKind && (
     <LeaveRow
-      // before the start Odlazimo only takes the confirmation back (the server's withdrawal)
-      {...(leaveKind === "atTable" ? LEAVE_AT_TABLE : team?.phase === "started" ? LEAVE_BETWEEN : LEAVE_BEFORE_START)}
+      // before the start and before any Kolo Odlazimo only takes the confirmation back (the server's withdrawal); once a
+      // Kolo is out the team leaves (arrivalEffect's koloOut)
+      {...(leaveKind === "atTable" ? LEAVE_AT_TABLE : team?.phase === "started" || (evening?.kola ?? 0) > 0 ? LEAVE_BETWEEN : LEAVE_BEFORE_START)}
       onLeave={async () => {
         await leagueArrivalAPI(league.league_id, league.team_id, "leave");
         onChanged();

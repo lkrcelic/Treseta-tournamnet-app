@@ -26,14 +26,11 @@ test("only the app's own code means a deactivated account", () => {
 });
 
 test("public pages aren't sent to Prijava", () => {
-  const publicPaths = ["/", "/login", "/signup", "/league/2/standings", "/league/current/standings", "/burza", "/burza/12"];
-  // the tournaments are public as far as the league's season table is: the list, a tournament, its standings and teams
-  publicPaths.push("/turniri", "/turniri/uzivo", "/turniri/nadolazeci", "/turniri/zavrseni", "/turniri/7", "/turniri/7/poredak", "/turniri/7/ekipe");
-  for (const path of publicPaths) {
+  // a league's Ukupni poredak too (the user, 30.11.)
+  for (const path of ["/", "/login", "/signup", "/burza", "/burza/12", "/turniri", "/turniri/uzivo", "/turniri/nadolazeci", "/turniri/zavrseni", "/turniri/7", "/turniri/7/poredak", "/turniri/7/ekipe", "/league/2/standings", "/league/current/standings"]) {
     assert.equal(isPublicPagePath(path), true, path);
   }
-  // signing up, a tournament's table and the admin's pages need a login
-  for (const path of ["/ratings", "/profile", "/burza/moji", "/burza/novi/zamjena", "/league/2/daily-standings", "/turniri/novi", "/turniri/upravljanje", "/turniri/7/upravljanje", "/turniri/7/stol/12"]) {
+  for (const path of ["/ratings", "/raspored", "/profile", "/burza/moji", "/burza/novi/zamjena", "/league/2/daily-standings", "/turniri/novi", "/turniri/upravljanje", "/turniri/7/upravljanje", "/turniri/7/stol/12"]) {
     assert.equal(isPublicPagePath(path), false, path);
   }
 });

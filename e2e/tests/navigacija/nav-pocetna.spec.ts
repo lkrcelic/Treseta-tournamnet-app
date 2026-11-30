@@ -105,7 +105,7 @@ test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola 
   await expect(tonight).toBeVisible();
   await expect(tonight).toContainText(world.leagues.arrival.name);
   // the league's card on the day (answers 24, 31): Potvrda dolaska takes Pozovi društvo's place, the box of the hour
-  // the test runs at (01 A): the button waits until 19:30 (Liga 4), Potvrđujemo dolazak until 20:00 (Liga 5), then
+  // the test runs at (01 A): the button waits until 19:30 (Liga 4), Tu smo until 20:00 (Liga 5), then
   // Niste potvrdili dolazak with Tu smo · Želimo uskočiti (Liga 8); after midnight the night is still started
   const at = zagrebNow();
   const minute = at.date > world.leagues.arrival.tonight! ? 24 * 60 : at.minute;
@@ -113,10 +113,10 @@ test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola 
   const box = tonight.getByRole("region", {name: "Potvrda dolaska"});
   if (minute < 19 * 60 + 30) {
     await expect(box.getByRole("heading")).toHaveText("Potvrda dolaska od 19:30");
-    await expect(box.getByRole("button", {name: "Potvrđujemo dolazak"})).toBeDisabled();
+    await expect(box.getByRole("button", {name: "Tu smo", exact: true})).toBeDisabled();
   } else if (minute < 20 * 60) {
     await expect(box.getByRole("heading")).toHaveText("Potvrdite dolazak do 20:00");
-    await expect(box.getByRole("button", {name: "Potvrđujemo dolazak"})).toBeEnabled();
+    await expect(box.getByRole("button", {name: "Tu smo", exact: true})).toBeEnabled();
   } else {
     await expect(box.getByRole("heading")).toHaveText("Niste potvrdili dolazak");
     await expect(box.getByRole("button", {name: "Tu smo · Želimo uskočiti"})).toBeEnabled();

@@ -489,3 +489,14 @@ test("a guest's Liga: the season's next night, tonight included, and its number"
   assert.deepEqual(seasonGlance(nights, "2026-11-04"), {label: "Sezona je završila", next: null});
   assert.deepEqual(seasonGlance([], "2026-11-04"), {label: "Još nema večeri", next: null});
 });
+
+test("Datumi after midnight (the user, 30.11.): tonight's night is still tonight's until 08:00, editable and not past", async () => {
+  const {datesToday, nightEditable} = await import("../nights");
+  // 01:00 in Zagreb on 30.11.: the night of 29.11. is on
+  const at1 = datesToday(new Date("2026-11-30T00:00:00.000Z"));
+  assert.equal(at1, "2026-11-29");
+  assert.equal(nightEditable({played: false, date: "2026-11-29"}, at1), true);
+  // 08:30: it has passed
+  const at830 = datesToday(new Date("2026-11-30T07:30:00.000Z"));
+  assert.equal(nightEditable({played: false, date: "2026-11-29"}, at830), false);
+});

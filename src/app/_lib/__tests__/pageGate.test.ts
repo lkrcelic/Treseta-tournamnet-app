@@ -79,6 +79,8 @@ test("the open paths need no login, every other page does", () => {
     "/turniri/nadolazeci",
     "/turniri/zavrseni",
     "/turniri/7",
+    // a league's Ukupni poredak (the user, 30.11.)
+    "/league/2/standings",
     "/turniri/7/poredak",
     "/turniri/7/ekipe",
     "/_next/static/chunks/main.js",

@@ -1,7 +1,7 @@
 // Početna's tournament card on the phone, the same blue card as the league's (Claude Design 01 A · sve plave kartice,
 // DECISIONS 117): before the day the team with Prijavljeni or Lista čekanja, Lokacija with Okupljanje od and the round
 // Otvori u kartama, and Pozovi društvo (Turnir 2, 3); on the day Turnir danas with Potvrda dolaska instead (Liga 4,
-// Turnir 4), Potvrđujemo dolazak turning the card into Krećemo uskoro (Liga 5b, Turnir 9c), and after the start Niste
+// Turnir 4), Tu smo turning the card into Krećemo uskoro (Liga 5b, Turnir 9c), and after the start Niste
 // potvrdili dolazak with Tu smo · Želimo uskočiti (Turnir 6, Liga 8b). Each test makes its own tournament (removed after
 // it) for a team in no league, so nothing else is on its Početna.
 import {expect, type Page} from "@playwright/test";
@@ -47,7 +47,7 @@ test("turnir koji dolazi: ekipa s Prijavljeni, Lokacija s Okupljanjem i Otvori u
   await expect(card.getByRole("link", {name: /^Karta/})).toHaveCount(0);
   // Potvrda dolaska comes only on the tournament's day (the old card had it, with a disabled Tu smo)
   await expect(card.getByText(/Potvrda dolaska/)).toHaveCount(0);
-  await expect(card.getByRole("button", {name: /Tu smo|Potvrđujemo dolazak/})).toHaveCount(0);
+  await expect(card.getByRole("button", {name: /Tu smo/})).toHaveCount(0);
   await healthy(page);
 
   const invite = card.getByRole("region", {name: "Pozovi društvo"});
@@ -94,12 +94,12 @@ test("na dan turnira kartica je Turnir danas, s Potvrdom dolaska od okupljanja i
   // before its window opens (23:58) the box says when, and its button waits (Liga 4)
   const box = card.getByRole("region", {name: "Potvrda dolaska"});
   await expect(box.getByRole("heading", {name: "Potvrda dolaska od 23:58"})).toBeVisible();
-  await expect(box.getByRole("button", {name: "Potvrđujemo dolazak"})).toBeDisabled();
+  await expect(box.getByRole("button", {name: "Tu smo", exact: true})).toBeDisabled();
   await expect(card.getByRole("region", {name: "Pozovi društvo"})).toHaveCount(0);
   await healthy(page);
 });
 
-test("Potvrđujemo dolazak u prozoru potvrde: gumb se stisne, kartica postaje Krećemo uskoro s Odlazimo ispod, a Odlazimo prije početka vraća potvrdu", async ({as, db, admin, tournaments, healthy}) => {
+test("Tu smo u prozoru potvrde: gumb se stisne, kartica postaje Krećemo uskoro s Odlazimo ispod, a Odlazimo prije početka vraća potvrdu", async ({as, db, admin, tournaments, healthy}) => {
   const [team] = await teamsInNoLeague(db, 1);
   const t = await tournaments.make({name: "Kup s potvrdom na Početnoj", date: day(), gathering_time: "00:00", start_time: "23:59"});
   await addTeams(admin, t.id, [team]);
@@ -114,7 +114,7 @@ test("Potvrđujemo dolazak u prozoru potvrde: gumb se stisne, kartica postaje Kr
   await healthy(page);
 
   // the press: the button stays pressed (busy) until the card turns, about two seconds later (Liga 5b)
-  const confirm = box.getByRole("button", {name: "Potvrđujemo dolazak"});
+  const confirm = box.getByRole("button", {name: "Tu smo", exact: true});
   await confirm.click();
   await expect(confirm).toHaveAttribute("aria-busy", "true");
   const soon = page.getByRole("region", {name: "Tvoja natjecanja"}).getByRole("region", {name: "Krećemo uskoro"});

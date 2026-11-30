@@ -1,9 +1,3 @@
-// A league's Ukupni poredak (/league/3/standings, /league/current/standings): open to read without an account (Treseta:
-// always; Bela since 30.11.); its other pages need a login
-export function isPublicLeaguePath(path: string): boolean {
-  return /^\/league\/(\d+|current)\/standings\/?$/.test(path);
-}
-
 // Pages that work without logging in, shared by the middleware and the client's session check
 
 // Burza igrača's list and a single ad (/burza, /burza/12); publishing an ad (/burza/novi/...) needs a login
@@ -26,19 +20,17 @@ export function isPublicTabPath(path: string): boolean {
   return /^\/(natjecanja|blok|zajednica|zajednica\/karta)\/?$/.test(path);
 }
 
+// A league's Ukupni poredak (/league/3/standings, /league/current/standings): open to read without an account, so the link Pozovi društvo shares
+// from a league's card shows a friend the league (the user, 30.11.); its other pages need a login
+export function isPublicLeaguePath(path: string): boolean {
+  return /^\/league\/(\d+|current)\/standings\/?$/.test(path);
+}
+
 // Pages that work without logging in (the client's session check doesn't send these to /login): Početna (a guest's,
 // "Gost i poziv" G1, G2), Prijava, Registracija, the player's tabs, Burza's list and ads, the tournaments and a league's
-// season table. The league's other pages, Rejting and the rest show locked to a guest and need a login.
+// Ukupni poredak. The league's other pages, Rejting and the rest show locked to a guest and need a login.
 export function isPublicPagePath(path: string): boolean {
-  return (
-    path === "/" ||
-    path.startsWith("/login") ||
-    path.startsWith("/signup") ||
-    isPublicTabPath(path) ||
-    isPublicBurzaPath(path) ||
-    isPublicTournamentPath(path) ||
-    isPublicLeaguePath(path)
-  );
+  return path === "/" || path.startsWith("/login") || path.startsWith("/signup") || isPublicTabPath(path) || isPublicBurzaPath(path) || isPublicTournamentPath(path) || isPublicLeaguePath(path);
 }
 
 // Prijava or Registracija that comes back to next after logging in ("/login?next=%2Fratings"); "/" needs no next

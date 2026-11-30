@@ -17,6 +17,7 @@ export function isOpenPath(path: string): boolean {
     isPublicLeaguePath(path) ||
     isPublicBurzaPath(path) ||
     isPublicTournamentPath(path) ||
+    isPublicLeaguePath(path) ||
     path.startsWith("/_next/") ||
     path === "/manifest.webmanifest" ||
     path.startsWith("/static/") ||

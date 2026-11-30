@@ -96,7 +96,10 @@ export const asksAdmin = (twoPlaces: boolean, slot: number | null | undefined): 
 export type LeagueArrivalAction = "confirm" | "leave";
 export type LeagueArrivalEffect = "arrive" | "withdraw" | "leave" | "none" | "not_open" | "over" | "last_round" | "no_place";
 
-export function arrivalEffect(phase: LeagueArrivalPhase, action: LeagueArrivalAction, here: boolean, lastRound = false, noPlace = false): LeagueArrivalEffect {
+// koloOut: a Kolo is out at the team's place tonight; then the night has begun for it even before its start time (an
+// admin may publish early, DECISIONS 103), so Odlazimo leaves, as in a tournament (the user, 30.11.: "ako je krenulo
+// onda je krenulo")
+export function arrivalEffect(phase: LeagueArrivalPhase, action: LeagueArrivalAction, here: boolean, lastRound = false, noPlace = false, koloOut = false): LeagueArrivalEffect {
   if (phase === "over") return "over";
   if (action === "confirm") {
     if (noPlace) return "no_place";
@@ -105,5 +108,5 @@ export function arrivalEffect(phase: LeagueArrivalPhase, action: LeagueArrivalAc
     return lastRound ? "last_round" : "arrive";
   }
   if (!here) return "none";
-  return phase === "started" ? "leave" : "withdraw";
+  return phase === "started" || koloOut ? "leave" : "withdraw";
 }

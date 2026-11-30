@@ -429,8 +429,7 @@ export const PAGES: Row[] = [
   newAd("partner", "Tražim partnera"),
   newAd("dostupan", "Dostupan sam"),
 
-  // the league's pages need a login, but its season table (publicPaths.ts: Treseta's league stays public, BELA_SYNC.md
-  // · Not copied, Gost i poziv)
+  // the league's pages need a login (publicPaths.ts), but its Ukupni poredak, which a guest reads too (the user, 30.11.)
   {route: "/league/[leagueId]/daily-standings", path: (ids) => `/league/${ids.league}/daily-standings`, all: h((ids) => ids.night)},
   {route: "/league/[leagueId]/standings", path: (ids) => `/league/${ids.league}/standings`, public: true, all: h("Ukupni poredak")},
   // a table (DECISIONS #60): its own player goes into the game, the admin to Tko igra (every time), anyone else gets

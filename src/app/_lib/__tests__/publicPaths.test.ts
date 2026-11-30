@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {authHref, safeNextPath} from "@/app/_lib/publicPaths";
+import {authHref, isPublicPagePath, safeNextPath} from "@/app/_lib/publicPaths";
 
 // Where Prijava and Registracija go after logging in (?next=): only a page of this app, never another site, read the way
 // the browser will read the address. The browser drops tabs and line breaks from an address and reads "\" as "/", so
@@ -57,4 +57,12 @@ test("Prijava and Registracija carry only such a page in ?next=, and none for Po
   assert.equal(authHref("/login", "/"), "/login");
   assert.equal(authHref("/login", "/\t/evil.example"), "/login");
   assert.equal(authHref("/login", null), "/login");
+});
+
+test("a league's Ukupni poredak is public (the user, 30.11.: Pozovi društvo shares it); its other pages aren't", () => {
+  assert.equal(isPublicPagePath("/league/3/standings"), true);
+  assert.equal(isPublicPagePath("/league/3/standings/"), true);
+  assert.equal(isPublicPagePath("/league/3/daily-standings"), false);
+  assert.equal(isPublicPagePath("/league/3/manage"), false);
+  assert.equal(isPublicPagePath("/league/x/standings"), false);
 });

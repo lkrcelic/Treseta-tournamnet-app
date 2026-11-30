@@ -19,7 +19,7 @@ export type BlueState =
   | "invite" // before the day: Pozovi društvo (Liga 1–3, Turnir 2–3)
   | "plain" // on the day without Potvrda dolaska (a night or tournament with no start time): no box
   | "arrivalSoon" // on the day before the window: Potvrda dolaska od 19:00, the button waits (Liga 4)
-  | "arrivalOpen" // the window is open: Potvrdite dolazak do 19:30 · Potvrđujemo dolazak (Liga 5, Turnir 4)
+  | "arrivalOpen" // the window is open: Potvrdite dolazak do 19:30 · Tu smo (Liga 5, Turnir 4)
   | "missed" // started without the team's confirmation: Niste potvrdili dolazak · Tu smo · Želimo uskočiti (Liga 8, Turnir 6)
   | "left" // the team came and left (or was taken out): Otišli ste / Ekipa ne igra · Tu smo · Želimo uskočiti (Liga 9, Turnir 10)
   | "tooLate" // not playing, and the last Kolo is out: no way in any more (Liga 10)
@@ -135,7 +135,8 @@ export function leagueCardState(i: LeagueCardInput): BlueState {
   if (a.askAdmin) return "askAdmin";
   if (a.here) return e && e.kola > 0 ? "joining" : "starting";
   if (a.phase === "before") return "arrivalSoon";
-  if (a.phase === "open") return "arrivalOpen";
+  // a team that left once a Kolo was out has left, also before the start time (DECISIONS 119.8)
+  if (a.phase === "open" && !(a.left && e && e.kola > 0)) return "arrivalOpen";
   if (a.lastRound) return "tooLate";
   return a.left ? "left" : "missed";
 }

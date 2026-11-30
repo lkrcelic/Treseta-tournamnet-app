@@ -43,6 +43,9 @@ export type NatLeague = {
   nights: NatNight[];
   // the player's team plays in it
   mine: boolean;
+  // tonight's night (the date) when the team has Potvrda dolaska tonight and isn't here (it didn't say Tu smo, or left):
+  // it follows the night (Prati), as a tournament's team that isn't playing (the user, 30.11.); null otherwise
+  notHere?: string | null;
 };
 
 // the player's open table (Početna's single read, useOpenTable): a league's or a tournament's
@@ -133,7 +136,7 @@ export function natjecanjaRows(input: {
         time: n.time,
         name: l.name,
         sub: where === "zavrseno" ? join([`${gathered}. okupljanje`, n.place]) : where === "uzivo" ? join([n.teams ? count(n.teams, NOUN.ekipa) : null, n.place]) : join([n.time, n.place]),
-        chip: where === "uzivo" ? (l.mine && leagueStol != null ? {kind: "stol", table: leagueStol} : l.mine ? {kind: "igras"} : {kind: "prati"}) : where === "zavrseno" ? endChip(n) : l.mine ? {kind: "igras"} : null,
+        chip: where === "uzivo" ? (l.mine && leagueStol != null ? {kind: "stol", table: leagueStol} : l.mine && l.notHere !== n.date ? {kind: "igras"} : {kind: "prati"}) : where === "zavrseno" ? endChip(n) : l.mine ? {kind: "igras"} : null,
         // TEMPORARY until the league sign-up flow is designed (answer 21): a league opens its standings, no Prijavi.
         // Tonight's and a past night open that night's Dnevni poredak.
         href: where === "uzivo" ? `/league/${l.league_id}/daily-standings` : where === "zavrseno" ? `/league/${l.league_id}/daily-standings?date=${n.date}` : `/league/${l.league_id}/standings`,
@@ -210,7 +213,10 @@ function tournamentChip(t: NatTournament, where: NatTab, table: NatTable): NatCh
     // plays the table it sits at
     if (table?.tournamentId === t.id && table.table != null) return {kind: "stol", table: table.table};
     const plays = t.me?.status === "REGISTERED" && t.me.active && !t.me.excluded;
-    return plays ? {kind: "igras"} : {kind: "prati"};
+    if (plays) return {kind: "igras"};
+    // one being played with Otvorene prijave (DECISIONS #88) is still open to a team that isn't in it, as on Početna
+    // (the user, 30.11.)
+    return t.me == null && t.signups_open_now ? {kind: "prijavi"} : {kind: "prati"};
   }
   if (t.me?.status === "REGISTERED") return {kind: "igras"};
   if (t.me?.status === "WAITING") return {kind: "cekanje"};
@@ -259,4 +265,10 @@ export function chipLabel(c: NatChip): {text: string; aria: string} {
     case "otkazano":
       return {text: "Otkazano", aria: "Otkazano"};
   }
+}
+
+// A league team's night it isn't at (NatLeague.notHere): tonight's night when the team has Potvrda dolaska tonight and
+// didn't say Tu smo or left; null when it is here, or the night has no Potvrda dolaska (no start time: every team plays)
+export function notHereNight(arrival: {night: string; arrival: {here: boolean} | null} | null | undefined): string | null {
+  return arrival && !arrival.arrival?.here ? arrival.night : null;
 }

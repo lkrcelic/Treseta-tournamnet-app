@@ -44,7 +44,7 @@ test("before the day both cards invite (Pozovi društvo), whatever else is known
   }
 });
 
-test("the league's Potvrda dolaska: the button waits before the window, then Potvrđujemo dolazak, then Krećemo uskoro (Liga 4, 5, 9c)", () => {
+test("the league's Potvrda dolaska: the button waits before the window, then Tu smo, then Krećemo uskoro (Liga 4, 5, 9c)", () => {
   assert.equal(leagueCardState(league({arrival: arrival({phase: "before"})})), "arrivalSoon");
   assert.equal(leagueCardState(league({arrival: arrival({phase: "open"})})), "arrivalOpen");
   // here before the first Kolo, before the start or after it
@@ -55,6 +55,10 @@ test("the league's Potvrda dolaska: the button waits before the window, then Pot
 test("the league after the start without the team: Niste potvrdili, Otišli ste, and once the last Kolo is out no way in (Liga 8, 9, 10)", () => {
   assert.equal(leagueCardState(league({arrival: arrival({phase: "started"}), evening: evening({kola: 1})})), "missed");
   assert.equal(leagueCardState(league({arrival: arrival({phase: "started", left: true}), evening: evening({kola: 1, lastTable: played(1, 1)})})), "left");
+  // before the start, with a Kolo already out (published early): the team that left has left, not "Potvrdite dolazak"
+  // (DECISIONS 119.8); without a Kolo it is asked again
+  assert.equal(leagueCardState(league({arrival: arrival({phase: "open", left: true}), evening: evening({kola: 1, lastTable: played(1, 1)})})), "left");
+  assert.equal(leagueCardState(league({arrival: arrival({phase: "open", left: false}), evening: evening({kola: 0})})), "arrivalOpen");
   assert.equal(leagueCardState(league({arrival: arrival({phase: "started", lastRound: true}), evening: evening({kola: 3})})), "tooLate");
   assert.equal(leagueCardState(league({arrival: arrival({phase: "started", left: true, lastRound: true}), evening: evening({kola: 3, lastTable: played(1, 3)})})), "tooLate");
 });
@@ -92,7 +96,7 @@ type Me = TournamentCardInput["me"];
 const me = (over: Partial<Me> = {}): Me => ({waiting: false, arrival: false, active: true, excluded: false, playsFrom: null, ...over});
 const tournament = (over: Partial<TournamentCardInput> = {}): TournamentCardInput => ({beforeDay: false, openTable: false, me: me(), dayPhase: "open", started: false, lastKoloMade: false, last: null, ...over});
 
-test("the tournament's day as the league's night: the waiting button, Potvrđujemo dolazak, then Krećemo uskoro (Turnir 4, 9c)", () => {
+test("the tournament's day as the league's night: the waiting button, Tu smo, then Krećemo uskoro (Turnir 4, 9c)", () => {
   assert.equal(tournamentCardState(tournament({dayPhase: "before"})), "arrivalSoon");
   assert.equal(tournamentCardState(tournament({dayPhase: "open"})), "arrivalOpen");
   assert.equal(tournamentCardState(tournament({dayPhase: "open", me: me({arrival: true})})), "starting");

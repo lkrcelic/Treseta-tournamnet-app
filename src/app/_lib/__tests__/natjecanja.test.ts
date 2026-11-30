@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {chipLabel, natjecanjaGroups, natjecanjaRows, nightPlace, nightPlaceIds, placeMedal, tabOfNight, tabOfTournament, type NatLeague, type NatTournament} from "@/app/_lib/ui/natjecanja";
+import {chipLabel, notHereNight, natjecanjaGroups, natjecanjaRows, nightPlace, nightPlaceIds, placeMedal, tabOfNight, tabOfTournament, type NatLeague, type NatTournament} from "@/app/_lib/ui/natjecanja";
 
 // Natjecanja (REDESIGN_PLAN.md package 3): one list of tournaments and league nights, four tabs, by month
 
@@ -90,7 +90,7 @@ test("Tvoje is Sljedeće with only the player's own sign-ups (decision 4)", () =
 
 test("Uživo: Stol N where the player sits now, Igraš between tables, Prati for the others; a league opens tonight's Dnevni poredak", () => {
   const list = rows("uzivo", {
-    tournaments: [t({id: 1, phase: "active", date: TODAY, me: {status: "REGISTERED", active: true, excluded: null}}), t({id: 2, phase: "active", date: TODAY})],
+    tournaments: [t({id: 1, phase: "active", date: TODAY, me: {status: "REGISTERED", active: true, excluded: null}}), t({id: 2, phase: "active", date: TODAY, signups_open_now: false})],
     leagues: [league({league_id: 3, mine: true, nights: [night(TODAY, {rounds: 1})]}), league({league_id: 4, name: "Liga Ponedjeljak", nights: [night(TODAY, {rounds: 2})]})],
     leagueTable: {table: 7, tournamentId: null},
     tournamentTable: null,
@@ -115,7 +115,7 @@ test("Uživo: Stol N where the player sits now, Igraš between tables, Prati for
 
 test("Uživo: the player's own rows first (Stol N, Igraš), as the canvas has them, then the rest; a league night says tonight's teams and its place", () => {
   const list = rows("uzivo", {
-    tournaments: [t({id: 2, name: "A kup", phase: "active", date: TODAY}), t({id: 1, name: "Z kup", phase: "active", date: TODAY, me: {status: "REGISTERED", active: true, excluded: null}})],
+    tournaments: [t({id: 2, name: "A kup", phase: "active", date: TODAY, signups_open_now: false}), t({id: 1, name: "Z kup", phase: "active", date: TODAY, me: {status: "REGISTERED", active: true, excluded: null}})],
     leagues: [league({league_id: 4, name: "Liga Ponedjeljak", nights: [night(TODAY, {rounds: 2, teams: 16})]}), league({league_id: 3, mine: true, nights: [night(TODAY, {rounds: 1, teams: 2})]})],
     leagueTable: {table: 7, tournamentId: null},
     tournamentTable: null,
@@ -236,6 +236,19 @@ test("after midnight (until 08:00) the night is yesterday's: its league night is
   assert.equal(tabOfTournament({phase: "upcoming", date: "2026-11-27"}, AFTER.night), null);
 });
 
+test("Uživo (the user, 30.11.): a league team that isn't here tonight (no Tu smo, or left) follows with Prati; a tournament played with open sign-ups says Prijavi to a team not in it", () => {
+  const nightRow = (notHere: string | null) => rows("uzivo", {leagues: [league({league_id: 3, mine: true, notHere, nights: [night(TODAY, {rounds: 1})]})]})[0].chip;
+  assert.deepEqual(nightRow(TODAY), {kind: "prati"});
+  assert.deepEqual(nightRow(null), {kind: "igras"});
+  // the team's own table still says Stol (it sits at it)
+  assert.deepEqual(rows("uzivo", {leagues: [league({mine: true, notHere: TODAY, nights: [night(TODAY, {rounds: 1})]})], leagueTable: {table: 5, tournamentId: null}})[0].chip, {kind: "stol", table: 5});
+  const open = (over: Partial<NatTournament>) => rows("uzivo", {tournaments: [t({id: 2, phase: "active", date: TODAY, ...over})]})[0].chip;
+  assert.deepEqual(open({signups_open_now: true}), {kind: "prijavi"});
+  assert.deepEqual(open({signups_open_now: false}), {kind: "prati"});
+  // a team on its waiting list or out of it doesn't get Prijavi
+  assert.deepEqual(open({signups_open_now: true, me: {status: "WAITING", active: true, excluded: null}}), {kind: "prati"});
+});
+
 test("Uživo: between tables a team that left (Neaktivna), is out (excluded) or waits follows the tournament with Prati; at its table it is Stol; two of the player's leagues played at once both say Igraš", () => {
   const live = (me: NatTournament["me"]) => rows("uzivo", {tournaments: [t({id: 1, phase: "active", date: TODAY, me})], tournamentTable: {table: 4, tournamentId: 1}})[0].chip;
   // without a table of it
@@ -317,4 +330,11 @@ test("a night's places for Karta: the player's team placed at the second or the 
   assert.deepEqual(nightPlaceIds(row, {slots: {}, secondPlaces: {}}), {placeId: 1, otherPlaceId: 2});
   assert.deepEqual(nightPlaceIds(row, null), {placeId: 1, otherPlaceId: 2});
   assert.deepEqual(nightPlaceIds({date: "2026-12-02", place: {id: 1}, second_location: null}, null), {placeId: 1, otherPlaceId: null});
+});
+
+test("a league team isn't at tonight's night when it has Potvrda dolaska and didn't say Tu smo or left; with Tu smo, or a night without Potvrda dolaska, it is", () => {
+  assert.equal(notHereNight({night: TODAY, arrival: null}), TODAY);
+  assert.equal(notHereNight({night: TODAY, arrival: {here: false}}), TODAY);
+  assert.equal(notHereNight({night: TODAY, arrival: {here: true}}), null);
+  assert.equal(notHereNight(undefined), null);
 });

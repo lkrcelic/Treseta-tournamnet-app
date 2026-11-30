@@ -78,8 +78,10 @@ export function homeState<L extends HomeLeague, T extends HomeTournament>(input:
     if (next) leagueItems.push({kind: "league", league, night: next});
   }
   const mine = tournaments.filter((t) => t.me != null);
+  // a tournament's day lasts as the league night does, until 08:00 (tournamentDays, as Natjecanja): yesterday's that
+  // hasn't started stays until then (the user, 30.11.)
   const tournamentItems: HomeItem<L, T>[] = mine
-    .filter((t) => t.phase === "active" || (t.phase === "upcoming" && t.date >= today))
+    .filter((t) => t.phase === "active" || (t.phase === "upcoming" && t.date >= night))
     .map((tournament) => ({kind: "tournament", tournament}));
 
   const liveLeague = leagueItems.find((i) => i.kind === "league" && leagueLive(i.league, night)) ?? null;
@@ -116,7 +118,7 @@ export function nextCompetitions(input: {
   const {today, tournaments, otherLeagues, max = 3} = input;
   const night = input.night ?? today;
   const open: NextCompetition[] = tournaments
-    .filter((t) => t.me == null && t.signups_open_now && (t.phase === "upcoming" || t.phase === "active") && t.date >= today)
+    .filter((t) => t.me == null && t.signups_open_now && (t.phase === "upcoming" || t.phase === "active") && t.date >= night)
     .map((t) => ({kind: "tournament", id: t.id, date: t.date}));
   const nights: NextCompetition[] = [];
   for (const l of otherLeagues) {
@@ -132,7 +134,7 @@ export function nextCompetitions(input: {
 // until 08:00, or a tournament today), so a Kolo published meanwhile turns it to status 3 and brings its table up; on
 // other days nothing is read again. today: the calendar day; night: the league night (DECISIONS 104)
 export function readsEvery30s(state: Pick<HomeState, "status" | "cards">, today: string, night: string): boolean {
-  return state.status === 3 || state.cards.some((c) => (c.kind === "league" ? c.night === night : c.tournament.date === today));
+  return state.status === 3 || state.cards.some((c) => (c.kind === "league" ? c.night === night : c.tournament.date === today || c.tournament.date === night));
 }
 
 // A league night as Sljedeća natjecanja reads it, from the API's night row: the time and the place it is actually

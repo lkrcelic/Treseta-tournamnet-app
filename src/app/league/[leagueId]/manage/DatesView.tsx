@@ -5,7 +5,7 @@ import useLeagueNights from "@/app/_hooks/useLeagueNights";
 import {cachedLocation} from "@/app/_hooks/useLocations";
 import {updateCachedLeague} from "@/app/_hooks/useLeagues";
 import {LeagueNightAdd, LeagueNightRow, LeagueNightUpdate, NIGHT_TAKEN} from "@/app/_interfaces/league";
-import {leagueDateString} from "@/app/_lib/dates";
+import {datesToday, nightEditable} from "@/app/_lib/nights";
 import {
   effectiveTime,
   gatheringLabel,
@@ -67,8 +67,8 @@ export const gatheringDefaults = (
 // Podaci shows at once
 export type DatesNight = LeagueNightRow;
 
-// Whether a night's time and place can still change: one with rounds or one that has passed keeps them
-export const nightEditable = (n: {played: boolean; date: string}, today: string) => !n.played && n.date >= today;
+// Whether a night's time and place can still change (_lib/nights.ts, shared with LeaguePhone)
+export {nightEditable};
 
 const byDate = (a: {date: string}, b: {date: string}) => a.date.localeCompare(b.date);
 
@@ -76,7 +76,8 @@ const byDate = (a: {date: string}, b: {date: string}) => a.date.localeCompare(b.
 // removing one (a played one with its rounds: onRoundsGone tells the page), and a night's date and own time and place.
 export function useLeagueDates(leagueId: number, defaults: GatheringDefaults, data: ReturnType<typeof useLeagueNights>, onRoundsGone?: () => void) {
   const {nights, setNights, error, reload} = data;
-  const today = leagueDateString();
+  // the league night, not the calendar day (datesToday): tonight's night is tonight's until 08:00
+  const today = datesToday();
   // the night whose time and place are being saved
   const [saving, setSaving] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);

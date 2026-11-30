@@ -184,8 +184,7 @@ const ROWS: Row[] = [
   {method: "PATCH", route: "/api/rounds/[id]/unapprove", note: "a published round", params: (i) => ({id: i.playerTable.round}), guard: "admin", allowed: status(400)},
   {method: "GET", route: "/api/matches", guard: "admin", allowed: status(200)},
 
-  // ---------- the league for the players: a login, but for the season table ----------
-  // Ukupni poredak is public on Treseta (BELA_SYNC, Not copied: Gost i poziv; Bela asks a login since DECISIONS #75)
+  // ---------- the league for the players: a login, but for Ukupni poredak (public, as Bela's since 30.11.) ----------
   {method: "GET", route: "/api/leagues/[id]/standings", params: (i) => ({id: i.league}), guard: "public", allowed: status(200)},
   {method: "GET", route: "/api/leagues/[id]/daily-standings", params: (i) => ({id: i.league}), query: (i) => `date=${i.night}`, guard: "user", allowed: status(200)},
   {method: "GET", route: "/api/leagues/[id]/round-dates", params: (i) => ({id: i.league}), guard: "user", allowed: status(200)},

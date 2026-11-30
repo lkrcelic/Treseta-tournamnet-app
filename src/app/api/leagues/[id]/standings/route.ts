@@ -5,16 +5,17 @@ import {isDbId} from "@/app/_lib/helpers/query/dbId";
 import {getAuthorizedUser} from "@/app/_lib/service/auth/getAuthorizedUser";
 import {teamPhotoUrls} from "@/app/_lib/service/players/photos";
 
-// Ukupni poredak (public): {standings, showMovement, movementSince}, every row with its +/− since the league's previous
-// night (see getLeagueStandingsWithMovement). A logged-in viewer also gets each team's photo_url (the photos they may
-// see); anyone else gets the teams' letters.
+// Ukupni poredak: {standings, showMovement, movementSince}, every row with its +/− since the league's previous night
+// (see getLeagueStandingsWithMovement), and each team's photo_url (the photos the viewer may see; a guest none). Public:
+// a league's Ukupni poredak is open to read without an account (the user, 30.11.: Pozovi društvo shares it).
 export async function GET(request: NextRequest, {params}: { params: { id: string } }) {
+  const viewer = await getAuthorizedUser(request);
   const leagueId = Number(params.id);
   // an id the database can't hold (also a malformed one) doesn't exist either
   if (!isDbId(leagueId)) return NextResponse.json({error: "Liga ne postoji."}, {status: STATUS.NotFound});
 
   try {
-    const [standings, viewer] = await Promise.all([getLeagueStandingsWithMovement(leagueId), getAuthorizedUser(request)]);
+    const standings = await getLeagueStandingsWithMovement(leagueId);
     const photos = await teamPhotoUrls(viewer, standings.standings.map((s) => s.team_id));
 
     return NextResponse.json(

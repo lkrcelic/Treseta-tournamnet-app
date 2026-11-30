@@ -181,6 +181,18 @@ test("after midnight tonight's league night is still played until 08:00: the nig
   assert.deepEqual(list, [{kind: "league", league_id: 9, night: "2026-11-28"}]);
 });
 
+test("after midnight, until 08:00, yesterday's tournament that hasn't started is still the player's card and still open to sign up (as in Natjecanja, the user 30.11.)", () => {
+  // 01:30 on 29.11.: the tournament of the 28th, Kolo 1 not yet out
+  const late = tournament({date: "2026-11-28"});
+  const s = homeState({signedIn: true, today: "2026-11-29", night: "2026-11-28", leagues: [], tournaments: [late]});
+  assert.deepEqual(s.cards.map((c) => c.kind), ["tournament"]);
+  assert.equal(readsEvery30s(s, "2026-11-29", "2026-11-28"), true);
+  const open = nextCompetitions({today: "2026-11-29", night: "2026-11-28", tournaments: [tournament({date: "2026-11-28", me: null})], otherLeagues: []});
+  assert.deepEqual(open, [{kind: "tournament", id: 7, date: "2026-11-28"}]);
+  // from 08:00 (the night is the 29th) its day has passed
+  assert.equal(homeState({signedIn: true, today: "2026-11-29", night: "2026-11-29", leagues: [], tournaments: [late]}).status, 1);
+});
+
 test("Početna reads everything again every 30 s while a competition is played or on the day of one of its cards, and not on other days", () => {
   // status 3
   assert.equal(readsEvery30s({status: 3, cards: []}, TODAY, TODAY), true);

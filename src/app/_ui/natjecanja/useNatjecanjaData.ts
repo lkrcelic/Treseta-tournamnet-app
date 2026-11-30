@@ -9,7 +9,7 @@ import {useTournaments} from "@/app/_hooks/useTournaments";
 import type {MyNightPlace} from "@/app/_interfaces/burza";
 import type {LeagueNightRow} from "@/app/_interfaces/league";
 import {leagueDateString, leagueNightString} from "@/app/_lib/dates";
-import {nightPlace, nightPlaceIds, type NatLeague} from "@/app/_lib/ui/natjecanja";
+import {type NatLeague, nightPlace, nightPlaceIds, notHereNight} from "@/app/_lib/ui/natjecanja";
 import useAuthStore from "@/app/_store/authStore";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 
@@ -48,6 +48,7 @@ export default function useNatjecanjaData({places: wantPlaces = false}: {places?
           league_id: l.id,
           name: l.name,
           mine: mine != null,
+          notHere: notHereNight(mine?.arrival),
           nights: (nights[l.id] ?? []).map((n) => ({
             date: n.date,
             time: n.time,

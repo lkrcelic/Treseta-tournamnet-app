@@ -1,3 +1,4 @@
+import {leagueNightString} from "@/app/_lib/dates";
 // League nights (Upravljanje ligom · Datumi, Nova liga, Raspored, Burza igrača). Framework free so they can be unit
 // tested.
 import {count, NOUN} from "@/app/_lib/ui/text";
@@ -238,3 +239,12 @@ export function seasonGlance(nights: {date: string; time: string | null}[], toda
   if (i < 0) return {label: "Sezona je završila", next: null};
   return {label: `Večer ${i + 1} od ${nights.length}`, next: nights[i]};
 }
+
+// Datumi's "today": the league night, not the calendar day, so tonight's night is still tonight's until 08:00 (DECISIONS
+// 104; the user, 30.11.: after midnight it isn't Prošla)
+export function datesToday(now: Date = new Date()): string {
+  return leagueNightString(now);
+}
+
+// Whether a night's time and place can still change in Datumi: one with rounds or one that has passed keeps them
+export const nightEditable = (n: {played: boolean; date: string}, today: string) => !n.played && n.date >= today;

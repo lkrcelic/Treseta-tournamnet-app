@@ -62,11 +62,12 @@ async function tonightPlaces(entries: {league_id: number; team_id: number}[], ni
 // round is published, so Tu smo can't bring a team in there any more; each place of a two-place night counts its own
 // rounds. over, league ids: that many rounds are finished (every table closed) at every place of the night, so the
 // night is over for Potvrda dolaska before 08:00; a two-place night is over only when both places have played theirs.
-type NightRounds = {lastRound: Set<string>; over: Set<number>};
+// koloOut, as "league_id|slot": a Kolo is published at the place tonight (Bela's DECISIONS 119: then Odlazimo leaves)
+type NightRounds = {lastRound: Set<string>; over: Set<number>; koloOut: Set<string>};
 
 async function nightRounds(places: {league_id: number; slot: Slot | null}[], night: string, db: Db): Promise<NightRounds> {
   const ids = Array.from(new Set(places.map((p) => p.league_id)));
-  if (ids.length === 0) return {lastRound: new Set(), over: new Set()};
+  if (ids.length === 0) return {lastRound: new Set(), over: new Set(), koloOut: new Set()};
   const [leagues, tables] = await Promise.all([
     db.league.findMany({
       where: {league_id: {in: ids}},
@@ -82,8 +83,11 @@ async function nightRounds(places: {league_id: number; slot: Slot | null}[], nig
   const at = (leagueId: number, slot: Slot | null) => placeKolos(tables.filter((t) => t.league_id === leagueId).map((t) => t.round), slot);
   const planned = new Map(leagues.map((l) => [l.league_id, l.nights[0]?.rounds_per_night ?? l.rounds_per_night]));
   const lastRound = new Set<string>();
+  const koloOut = new Set<string>();
   for (const p of places) {
-    if (lastRoundOut(at(p.league_id, p.slot).published, planned.get(p.league_id) ?? Number.MAX_SAFE_INTEGER)) lastRound.add(placeKey(p.league_id, p.slot));
+    const {published} = at(p.league_id, p.slot);
+    if (lastRoundOut(published, planned.get(p.league_id) ?? Number.MAX_SAFE_INTEGER)) lastRound.add(placeKey(p.league_id, p.slot));
+    if (published > 0) koloOut.add(placeKey(p.league_id, p.slot));
   }
   const over = new Set<number>();
   for (const l of leagues) {
@@ -93,7 +97,7 @@ async function nightRounds(places: {league_id: number; slot: Slot | null}[], nig
       return nightPlayedOut(finished, planned.get(l.league_id)!, published);
     })) over.add(l.league_id);
   }
-  return {lastRound, over};
+  return {lastRound, over, koloOut};
 }
 
 // The leagues whose night has played its Broj kola at every place (DECISIONS 104): a one-place night counts every table
@@ -192,7 +196,8 @@ export async function teamArrivalAction(leagueId: number, teamId: number, viewer
     // a night whose Broj kola are all finished (at every place) is over, as at 08:00
     const phase = rounds.over.has(leagueId) ? "over" : leagueArrivalPhase(tonight.window, now);
     const lastRound = action === "confirm" && rounds.lastRound.has(placeKey(leagueId, slot));
-    const effect = arrivalEffect(phase, action, isHere(row), lastRound, asksAdmin(places.two.has(leagueId), slot));
+    // a Kolo out at the team's place: the night has begun for it, so Odlazimo leaves (Bela's DECISIONS 119)
+    const effect = arrivalEffect(phase, action, isHere(row), lastRound, asksAdmin(places.two.has(leagueId), slot), rounds.koloOut.has(placeKey(leagueId, slot)));
     if (effect === "no_place") throw new InvalidResultError(NO_PLACE_ERROR);
     if (effect === "not_open") throw new InvalidResultError(`Potvrda dolaska otvara se u ${leagueClock(tonight.window.opens)}.`);
     if (effect === "over") throw new InvalidResultError("Večer je završila.");
