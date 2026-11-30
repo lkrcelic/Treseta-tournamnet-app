@@ -111,6 +111,8 @@ export function KartaMap({pins, selected, onSelect, fitKey, top, bottom}: {pins:
         made.touchZoomRotate.disableRotation();
         made.keyboard.disableRotation();
         made.on("style.load", () => made && paintKarta(made));
+        // the credit starts as its ⓘ (it opens on a tap), not as a strip over the pins near the card
+        made.once("load", () => box.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
         // a tile or the style that didn't come leaves the map blank there; nothing to tell the player
         made.on("error", () => undefined);
         made.on("click", (e) => {

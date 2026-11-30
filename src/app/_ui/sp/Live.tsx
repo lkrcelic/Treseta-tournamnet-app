@@ -59,13 +59,14 @@ export function LivePill({children, size = "md", sx}: {children?: React.ReactNod
 }
 
 // "● UŽIVO" red text label on a table card
-export function LiveLabel({sx}: {sx?: SxProps<Theme>}) {
+// pulse: false keeps the dot still (Početna has no animations: the user, 28.11.)
+export function LiveLabel({sx, pulse = true}: {sx?: SxProps<Theme>; pulse?: boolean}) {
   return (
     <Box
       component="span"
       sx={mergeSx({display: "inline-flex", alignItems: "center", gap: "6px", fontSize: 12, fontWeight: 700, letterSpacing: ".06em", color: color.red}, sx)}
     >
-      <LiveDot />
+      <LiveDot pulse={pulse} />
       UŽIVO
     </Box>
   );

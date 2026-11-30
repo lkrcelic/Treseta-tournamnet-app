@@ -10,7 +10,7 @@ import {buttonBase, Card} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
-import LeaderboardRoundedIcon from "@mui/icons-material/LeaderboardRounded";
+import LeaderboardOutlinedIcon from "@mui/icons-material/LeaderboardOutlined";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import {Box} from "@mui/material";
@@ -84,7 +84,7 @@ const burzaButton = {
 // Rejting with the player's place and rating (only a signed-in player's: Rejting needs a login)
 function RatingRow() {
   const {me} = useMyRating();
-  return <Row href="/ratings" icon={<LeaderboardRoundedIcon />} title="Rejting" sub={me ? `Ti si ${me.rank}. · ${me.rating}` : "Poredak svih igrača"} />;
+  return <Row href="/ratings" icon={<LeaderboardOutlinedIcon />} title="Rejting" sub={me ? `Ti si ${me.rank}. · ${me.rating}` : "Poredak svih igrača"} />;
 }
 
 // a row of the card: a cream tile with the icon, the page's name and a line under it, and the chevron

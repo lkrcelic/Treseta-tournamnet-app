@@ -7,6 +7,7 @@ import {prisma} from "@/app/_lib/prisma";
 import {deleteNightTables, lockLeague, NotFoundError} from "@/app/_lib/service/admin/tables";
 import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {Prisma} from "@prisma/client";
+import {BYE_TEAM_ID} from "@/app/_lib/bye";
 
 // League nights (Upravljanje ligom · Datumi): the nights a league plays. Raspored shows them to the players, and
 // Burza igrača offers only these nights to a team that needs a substitute.
@@ -39,12 +40,12 @@ function checkSecondPlace(first: number | null, leagueFirst: number | null, seco
   if (error) throw new InvalidResultError(error);
 }
 
-type TonightTable = {league_id: number; round_number: number | null; open: boolean; location_slot: number | null};
+type TonightTable = {league_id: number; round_number: number | null; open: boolean; location_slot: number | null; team1_id: number; team2_id: number};
 
 // Tonight's published tables of these leagues, as tonightOver reads them
 async function tonightTables(leagueIds: number[], tonight: string): Promise<TonightTable[]> {
   return prisma.$queryRaw<TonightTable[]>`
-      SELECT lr.league_id, r.round_number, r.open, r.location_slot
+      SELECT lr.league_id, r.round_number, r.open, r.location_slot, r.team1_id, r.team2_id
       FROM "LeagueRound" lr
                JOIN "Round" r ON r.id = lr.round_id
       WHERE lr.league_id IN (${Prisma.join(leagueIds)})
@@ -148,14 +149,13 @@ export async function listLeagueNights(leagueId: number): Promise<LeagueNightRow
   const tonight = leagueNightString();
   const tonightRow = league.nights.find((n) => isoDate(n.night) === tonight) ?? null;
   const twoPlacesTonight = tonightRow?.secondLocation != null;
+  const tables = (published.get(tonight) ?? 0) > 0 ? await tonightTables([leagueId], tonight) : [];
   const overTonight =
-    (published.get(tonight) ?? 0) > 0 &&
-    playedOut(
-      await tonightTables([leagueId], tonight),
-      tonightRow && {...tonightRow, two_places: twoPlacesTonight},
-      league.rounds_per_night,
-      twoPlacesTonight ? (await slotsInUse([leagueId], tonight)).get(leagueId) : undefined
-    );
+    tables.length > 0 &&
+    playedOut(tables, tonightRow && {...tonightRow, two_places: twoPlacesTonight}, league.rounds_per_night, twoPlacesTonight ? (await slotsInUse([leagueId], tonight)).get(leagueId) : undefined);
+  // the teams at tonight's tables (the bye isn't one), for Natjecanja · Uživo's "16 ekipa"; a night at two places has
+  // none (the row names one place, the count would be both)
+  const teamsTonight = twoPlacesTonight ? 0 : new Set(tables.flatMap((t) => [Number(t.team1_id), Number(t.team2_id)]).filter((id) => id !== BYE_TEAM_ID)).size;
   return league.nights.map((n) => {
     const date = isoDate(n.night);
     const rounds = published.get(date) ?? 0;
@@ -174,6 +174,7 @@ export async function listLeagueNights(leagueId: number): Promise<LeagueNightRow
       second_location: secondLocationOf(n),
       // an earlier night with a Kolo is over by its date, tonight's once played out
       over: date < tonight ? rounds > 0 : date === tonight && overTonight,
+      teams: date === tonight && teamsTonight > 0 ? teamsTonight : null,
     };
   });
 }
@@ -257,7 +258,8 @@ export async function updateLeagueNight(leagueId: number, date: string, change: 
     });
     if (!current) return null;
     const rounds = await tx.round.count({where: {round_date: night, leagueRounds: {some: {league_id: leagueId}}}});
-    if (rounds || date < today) throw new InvalidResultError(PAST_NIGHT_ERROR);
+    // a night has passed once its league night is over (08:00 the next morning, DECISIONS 104), not at midnight
+    if (rounds || date < leagueNightString()) throw new InvalidResultError(PAST_NIGHT_ERROR);
     if (moveTo != null && (await tx.leagueNight.count({where: {league_id: leagueId, night: nightValue(moveTo)}}))) {
       throw new InvalidResultError(NIGHT_TAKEN);
     }
@@ -307,6 +309,7 @@ export async function updateLeagueNight(leagueId: number, date: string, change: 
       second_location: secondLocationOf(updated),
       // only a night not played yet changes here
       over: false,
+      teams: null,
     };
   });
 }

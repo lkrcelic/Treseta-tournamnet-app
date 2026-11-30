@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {after, before, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
+import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import {leagueNight} from "@/app/_lib/dates";
 import {listLeagueNights, tonightOverLeagues} from "@/app/_lib/service/league/nights";
 import {myNightPlaces} from "@/app/_lib/service/league/nightPlaces";
@@ -96,6 +97,12 @@ test("one place: played out once its Broj kola is played and every table closed;
   const all = (await listLeagueNights(one))!;
   const overOn = (d: Date) => all.find((n) => n.date === d.toISOString().slice(0, 10))!.over;
   assert.deepEqual([overOn(lastWeek), overOn(twoWeeks), overOn(nextWeek)], [true, false, false]);
+  // tonight's teams at the tables (Natjecanja · Uživo's "4 ekipe"): A, B, C and D (at a table with the bye), each counted
+  // once over three Kolos, the bye not at all; only tonight's night has a count
+  await table(one, tonight, teams.D, BYE_TEAM_ID, 3);
+  assert.equal((await tonightRow(one)).teams, 4);
+  const counted = (await listLeagueNights(one))!.filter((n) => n.date !== iso).map((n) => n.teams);
+  assert.ok(counted.every((t) => t === null), "no count on other nights");
 });
 
 test("two places: over only once each has played the night's Broj kola", async () => {
@@ -104,6 +111,8 @@ test("two places: over only once each has played the night's Broj kola", async (
   // Kartaš has played both Kola, Lanterna one
   await table(two, tonight, teams.B, teams.A, 2, {slot: 1});
   assert.equal((await tonightRow(two)).over, false);
+  // a night at two places has no count of tonight's teams (its row names one place, the count would be both)
+  assert.equal((await tonightRow(two)).teams, null);
   assert.ok(!(await tonightOverLeagues([two])).has(two));
   const second = await table(two, tonight, teams.D, teams.C, 2, {slot: 2, open: true});
   assert.equal((await tonightRow(two)).over, false);

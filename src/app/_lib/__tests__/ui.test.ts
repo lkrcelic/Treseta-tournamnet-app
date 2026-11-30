@@ -285,3 +285,21 @@ test("the bye is a table: Novo kolo, Skica, Dnevni poredak and the tournament's 
   assert.deepEqual(koloProgress(published), {tables: 5, done: 3});
   assert.equal(published.find((r) => r.bye)?.done, true);
 });
+
+test("a tournament table that ended unplayed (Preskočen, Nedolazak) carries its state's word for the card; one out of time was played and has none, as any other", () => {
+  const base = {team1_id: 1, team2_id: 2, team1: {team_name: "A"}, team2: {team_name: "B"}, team1_wins: 0, team2_wins: 0, active: false, open: false};
+  const [skipped, noShow, done, live, late] = toTableRows([
+    {...base, id: 1, table_number: 1, state: {kind: "skipped", label: "Preskočen"}},
+    {...base, id: 2, table_number: 2, team1_wins: 2, state: {kind: "no_show", label: "Nedolazak"}},
+    {...base, id: 3, table_number: 3, team1_wins: 2, state: {kind: "done", label: "Gotovo"}},
+    {...base, id: 4, table_number: 4, active: true, open: true, state: {kind: "live", label: "Uživo"}},
+    {...base, id: 5, table_number: 5, team1_wins: 1, state: {kind: "time_expired", label: "Vrijeme isteklo"}},
+  ]);
+  assert.equal(skipped.mark, "Preskočen");
+  assert.equal(noShow.mark, "Nedolazak");
+  assert.equal(late.mark, null);
+  assert.equal(done.mark, null);
+  assert.equal(live.mark, null);
+  // a league table has no state
+  assert.equal(toTableRows([{...base, id: 6, table_number: 6}])[0].mark, null);
+});

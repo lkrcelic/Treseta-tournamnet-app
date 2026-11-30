@@ -2,9 +2,10 @@
 // is published while the tab is open comes into it, without a reload; and a night that has played its Broj kola leaves
 // Uživo for Završeno before 08:00 (DECISIONS 115). The league is C1's E2E · Novo kolo, whose night the fixture empties
 // before and after (helpers/c1.ts).
-import type {APIRequestContext, Page} from "@playwright/test";
+import type {Page} from "@playwright/test";
 import {expect, pickTeams, test} from "../../helpers/c1";
-import {addHands, publishTable, removeNight, startMatch, type ApiHand} from "../../helpers/scorepad";
+import {publishTable, removeNight} from "../../helpers/scorepad";
+import {playLeagueTable} from "../../helpers/leagueTable";
 import type {LeagueNightRow} from "../../../src/app/_interfaces/league";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -20,10 +21,11 @@ test("Natjecanja · Uživo: kolo lige objavljeno dok je kartica otvorena dođe n
   await expect(page.getByRole("tabpanel").getByRole("link").first()).toBeVisible();
   await expect(row).toHaveCount(0);
 
-  await publishTable(night.admin, db, night.league.id, night.night, [home.id, away.id]);
+  const table = await publishTable(night.admin, db, night.league.id, night.night, [home.id, away.id]);
+  const number = (await db.round.findUniqueOrThrow({where: {id: table.roundId}})).table_number;
   await page.clock.fastForward(30_000);
-  // the player's team plays in it: Igraš, with its table when it is the player's only league played tonight
-  await expect(row).toHaveAccessibleName(/, Igraš(, stol \d+)?$/);
+  // the player's team plays in it, the player's only league played tonight: Igraš at its table (Stol N)
+  await expect(row).toHaveAccessibleName(new RegExp(`, Igraš, stol ${number}$`));
   await expect(row).toHaveAttribute("href", `/league/${night.league.id}/daily-standings`);
   await healthy(page);
 });
@@ -52,7 +54,8 @@ test("Natjecanja · Uživo: večer lige koja odigra svoj Broj kola prelazi u Zav
     await tabs.getByRole("tab", {name: /^Uživo/}).click();
     await page.clock.runFor(2_000);
     await expect(tabs.getByRole("tab", {selected: true})).toHaveText(/Uživo$/);
-    await expect(ours).toHaveAccessibleName(/, Igraš(, stol \d+)?$/);
+    const number = (await db.round.findUniqueOrThrow({where: {id: table.roundId}})).table_number;
+    await expect(ours).toHaveAccessibleName(new RegExp(`, Igraš, stol ${number}$`));
 
     // the table's two matches played to the end: the night has played its one Kolo; Uživo's next 30 s read, no reload
     await playLeagueTable(night.admin, db, table.roundId);
@@ -73,21 +76,6 @@ test("Natjecanja · Uživo: večer lige koja odigra svoj Broj kola prelazi u Zav
     expect(back.ok(), await back.text()).toBeTruthy();
   }
 });
-
-// A league table played through to its end as the scorepad saves it: two matches of seven 152 : 10 hands for team 1
-// (Završi meč after each; the first opens the second, the second closes the table)
-async function playLeagueTable(admin: APIRequestContext, db: import("../../helpers/db").Db, roundId: number) {
-  const hands: ApiHand[] = Array.from({length: 7}, () => ({caller: 1, game1: 152}));
-  const first = await startMatch(admin, roundId);
-  await addHands(admin, first, hands);
-  const done = await admin.post("/api/matches", {data: first});
-  expect(done.ok(), `Završi meč 1: ${await done.text()}`).toBeTruthy();
-  const second = (await db.ongoingMatch.findFirstOrThrow({where: {round_id: roundId}})).id;
-  await addHands(admin, second, hands);
-  const end = await admin.post("/api/matches", {data: second});
-  expect(end.ok(), `Završi meč 2: ${await end.text()}`).toBeTruthy();
-  expect((await db.round.findUniqueOrThrow({where: {id: roundId}})).open, "the table is closed").toBe(false);
-}
 
 // the team's place on tonight's Dnevni poredak, read as the player
 async function placeTonight(page: Page, leagueId: number, date: string, team: number): Promise<number> {

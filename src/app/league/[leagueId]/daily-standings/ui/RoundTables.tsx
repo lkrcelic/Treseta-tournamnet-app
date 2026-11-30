@@ -47,6 +47,7 @@ export function PhoneRoundTables({
   fresh,
   draft = false,
   heading = true,
+  still = false,
 }: {
   title: string;
   rows: TableRow[];
@@ -56,6 +57,8 @@ export function PhoneRoundTables({
   fresh?: number | null;
   draft?: boolean;
   heading?: boolean;
+  // still: the live marks don't pulse (Početna, which has no animations)
+  still?: boolean;
 }) {
   const live = rows.filter((r) => r.live).length;
   const action = {
@@ -95,8 +98,9 @@ export function PhoneRoundTables({
           const cue = target && "cue" in target ? target.cue : null;
           const badge = target && "cue" in target ? target.badge ?? null : null;
           const notStarted = !t.started && !t.done && !t.bye;
-          const status = t.bye ? "Slobodna runda" : t.done ? "Završeno" : notStarted && !draft ? "Nije počelo" : null;
-          const label = `Stol ${t.table}${t.smoking ? ", pušački" : ""}: ${t.teamA} ${t.winsA}, ${t.teamB} ${t.winsB}${t.live ? ", uživo" : status ? `, ${status.toLowerCase()}` : ""}${t.done && t.diffA != null ? `, razlika ${formatChange(t.diffA)} : ${formatChange(t.diffB)}` : ""}`;
+          // a table skipped or not come to says so (Preskočen, Nedolazak), not Završeno 0 : 0
+          const status = t.bye ? "Slobodna runda" : t.mark ? t.mark : t.done ? "Završeno" : notStarted && !draft ? "Nije počelo" : null;
+          const label = `Stol ${t.table}${t.smoking ? ", pušački" : ""}: ${t.teamA} ${t.winsA}, ${t.teamB} ${t.winsB}${t.live ? ", uživo" : status ? `, ${status.toLowerCase()}` : ""}${t.done && !t.mark && t.diffA != null ? `, razlika ${formatChange(t.diffA)} : ${formatChange(t.diffB)}` : ""}`;
           const layer = {
             position: "absolute",
             inset: 0,
@@ -137,7 +141,7 @@ export function PhoneRoundTables({
                     {t.smoking && !t.bye && <SmokingMark />}
                   </Box>
                   <Box component="span" aria-hidden sx={{display: "flex", alignItems: "center", gap: "8px"}}>
-                    {t.live && <LiveLabel />}
+                    {t.live && <LiveLabel pulse={!still} />}
                     {!t.live && !cue && status && (
                       <Box component="span" sx={{fontSize: 12.5, fontWeight: 600, color: color.muted}}>
                         {status}

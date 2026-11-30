@@ -114,6 +114,13 @@ test("an inactive team's league comes after the active ones' on the same day", (
 
 const night = (date: string, time: string | null = "19:30", place = true) => ({date, time, place});
 
+test("Sljedeća natjecanja: tonight's night of another league is coming until its first Kolo is out, then it is played and off the list", () => {
+  const before = nextCompetitions({today: TODAY, tournaments: [], otherLeagues: [{league_id: 9, nights: [{date: TODAY, time: "19:30", place: true, played: false}]}]});
+  assert.deepEqual(before, [{kind: "league", league_id: 9, night: TODAY}]);
+  const played = nextCompetitions({today: TODAY, tournaments: [], otherLeagues: [{league_id: 9, nights: [{date: TODAY, time: "19:30", place: true, played: true}, {date: "2026-12-05", time: "19:30", place: true, played: false}]}]});
+  assert.deepEqual(played, [{kind: "league", league_id: 9, night: "2026-12-05"}]);
+});
+
 test("Sljedeća natjecanja: open tournaments the player isn't in (one being played with Otvorene prijave too) and every coming league night with its time and place, nearest first, three at most", () => {
   const list = nextCompetitions({
     today: TODAY,
@@ -153,9 +160,9 @@ test("a league night without its time or its place isn't in Sljedeća natjecanja
 test("a league night played at the league's usual time and place counts as having both (its row's time and place, not its own overrides)", () => {
   // the API's night row of a night with no time or place of its own: start_time and location are empty, while `time`
   // and `place` are the league's usual ones
-  const usual = {date: "2026-12-02", start_time: null, location: null, time: "19:30", place: {id: 1, name: "Caffe bar Pitanik", address: null, url: null}};
-  assert.deepEqual(nightForList(usual), {date: "2026-12-02", time: "19:30", place: true});
-  assert.deepEqual(nightForList({date: "2026-12-02", start_time: null, location: null, time: null, place: null}), {date: "2026-12-02", time: null, place: false});
+  const usual = {date: "2026-12-02", start_time: null, location: null, time: "19:30", place: {id: 1, name: "Caffe bar Pitanik", address: null, url: null}, rounds: 0};
+  assert.deepEqual(nightForList(usual), {date: "2026-12-02", time: "19:30", place: true, played: false});
+  assert.deepEqual(nightForList({date: "2026-12-02", start_time: null, location: null, time: null, place: null, rounds: 2}), {date: "2026-12-02", time: null, place: false, played: true});
   const list = nextCompetitions({today: TODAY, tournaments: [], otherLeagues: [{league_id: 9, nights: [nightForList(usual)]}]});
   assert.deepEqual(list, [{kind: "league", league_id: 9, night: "2026-12-02"}]);
 });

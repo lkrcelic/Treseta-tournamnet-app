@@ -8,6 +8,13 @@ export function placeKola(rounds: {round_number?: number | null; location_slot?:
   return Array.from(new Set(at.map((r) => r.round_number).filter((n): n is number => n != null))).sort((a, b) => a - b);
 }
 
+// A league night's Kolo as its pill names it: its place among the night's Kola at the team's place ("Kolo 2"), as the
+// blue box counts them ("Kolo 2/3"); the round number the season gives it keeps counting from night to night
+export function kolaLabel(kola: number[], roundNumber: number): string {
+  const at = kola.indexOf(roundNumber);
+  return `Kolo ${at >= 0 ? at + 1 : roundNumber}`;
+}
+
 // which pill opens: the latest Kolo with a table being played, else the latest Kolo, else the standings (fallback:
 // -1 Ukupni poredak for a league, 0 Poredak for a tournament)
 export function openPill(kola: number[], live: (n: number) => boolean, fallback: number): number {

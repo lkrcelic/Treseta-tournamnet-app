@@ -27,7 +27,7 @@ export function InviteBox({path, what, title, text}: {path: string; what: "turni
     window.setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <Box component="section" aria-label="Pozovi društvo" onClick={stop} onKeyDown={stop} sx={{display: "flex", flexDirection: "column", gap: "10px", p: "14px", borderRadius: "18px", background: tint.creamOnNavy[16], cursor: "default"}}>
+    <Box component="section" aria-label="Pozovi društvo" onClick={stop} onKeyDown={stop} sx={{position: "relative", display: "flex", flexDirection: "column", gap: "10px", p: "14px", borderRadius: "18px", background: tint.creamOnNavy[16], cursor: "default"}}>
       <Box component="h3" sx={{m: 0, fontSize: 12.5, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.cream}}>
         Pozovi društvo
       </Box>
@@ -56,7 +56,8 @@ export function InviteBox({path, what, title, text}: {path: string; what: "turni
           {copied ? <CheckRoundedIcon aria-hidden /> : <LinkRoundedIcon aria-hidden />}
         </Box>
       </Box>
-      {/* the live region is always there (one that appears with its text isn't read out); empty, it takes no room */}
+      {/* the live region is always there (one that appears with its text isn't read out); empty, it takes no room, and
+          the box is its positioned parent, so on a card far along the swipe it doesn't widen the page */}
       <Box component="span" role="status" sx={copied ? {fontSize: 13, color: color.cream} : visuallyHidden}>
         {copied ? "Poveznica je kopirana." : ""}
       </Box>

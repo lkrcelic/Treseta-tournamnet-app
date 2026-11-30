@@ -7,7 +7,8 @@ import {buttonBase} from "@/app/_ui/sp/base";
 import {Box} from "@mui/material";
 import React from "react";
 
-export type TabBarItem<K extends string> = {key: K; label: string; href: string; icon: React.ReactNode; iconOn: React.ReactNode};
+// dot: a red dot on the icon, and its words after the label for a screen reader (the Natjecanja tab while the player plays)
+export type TabBarItem<K extends string> = {key: K; label: string; href: string; icon: React.ReactNode; iconOn: React.ReactNode; dot?: string};
 
 // The bar's height above the safe area (the home indicator)
 const BAR = 58;
@@ -45,6 +46,7 @@ export function TabBar<K extends string>({label, tabs, active}: {label: string; 
                   href={t.href}
                   direction="morph"
                   aria-current={on ? "page" : undefined}
+                  aria-label={t.dot ? `${t.label}, ${t.dot}` : undefined}
                   onClick={(e: React.MouseEvent) => {
                     // a tab starts the page stack: the page it opens has no Back (a new tab is left alone)
                     if (plainClick(e)) startNavStack(pathOfHref(t.href), window.location.pathname);
@@ -79,10 +81,12 @@ export function TabBar<K extends string>({label, tabs, active}: {label: string; 
                       alignItems: "center",
                       justifyContent: "center",
                       transition: "background 160ms ease",
+                      position: "relative",
                       "& svg": {fontSize: 24},
                     }}
                   >
                     {on ? t.iconOn : t.icon}
+                    {t.dot && <Box component="span" sx={{position: "absolute", top: "2px", right: "12px", width: 9, height: 9, boxSizing: "content-box", borderRadius: "50%", background: color.red, border: `2px solid ${color.white}`}} />}
                   </Box>
                   {t.label}
                 </Box>

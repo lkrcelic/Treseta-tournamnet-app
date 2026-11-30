@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {mineFirst, openPill, placeKola, placeMark, swipeTo, tableCue, tableKolo} from "@/app/_lib/ui/livePanel";
+import {kolaLabel, mineFirst, openPill, placeKola, placeMark, swipeTo, tableCue, tableKolo} from "@/app/_lib/ui/livePanel";
 
 // Početna's Poredak i kola under status 3's box (REDESIGN_PLAN.md package 2b, DECISIONS 110): which Kola, which pill
 // opens, the player's table first, and the cue on it
@@ -17,6 +17,14 @@ test("the Kola are the night's at the team's place, in order; null takes every t
   assert.deepEqual(placeKola(rounds, 1), [1, 2]);
   assert.deepEqual(placeKola(rounds, 2), [1, 3]);
   assert.deepEqual(placeKola(rounds, null), [1, 2, 3]);
+});
+
+test("a league night's Kolo pill is named by its place among the night's Kola (Kolo 1, 2), not by the season's round number", () => {
+  // the season's rounds 21 and 22 are tonight's first and second Kolo at the team's place, as the blue box says 2/2
+  assert.equal(kolaLabel([21, 22], 21), "Kolo 1");
+  assert.equal(kolaLabel([21, 22], 22), "Kolo 2");
+  // a round that isn't among them keeps its number
+  assert.equal(kolaLabel([21, 22], 5), "Kolo 5");
 });
 
 test("the pill that opens is the latest Kolo being played, else the latest Kolo, else the standings", () => {

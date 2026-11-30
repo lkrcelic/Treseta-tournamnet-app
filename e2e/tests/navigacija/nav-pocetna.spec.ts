@@ -177,10 +177,20 @@ test("igrač čiji se stol igra ima stanje 3: stol na vrhu, pa Poredak i kola ot
   await expect(pills.getByRole("tab", {name: "Dnevni poredak"})).toBeVisible();
   // the seed's table of the player is in the night's Kolo being played, its first match under way: Nastavi igru
   const table = await db.round.findUniqueOrThrow({where: {id: world.tables.playerTonight.roundId}});
-  await expect(pills.getByRole("tab", {selected: true})).toHaveText(`Kolo ${table.round_number}`);
+  // the pill names the night's Kolo at the team's place (its place among tonight's Kola there), not the season's round
+  // number (DECISIONS 110, 118)
+  const tonight = await db.round.findMany({
+    where: {leagueRounds: {some: {league_id: world.leagues.current.id}}, round_date: table.round_date, status: "PUBLISHED", location_slot: table.location_slot},
+    select: {round_number: true},
+    distinct: ["round_number"],
+    orderBy: {round_number: "asc"},
+  });
+  const koloName = `Kolo ${tonight.findIndex((r) => r.round_number === table.round_number) + 1}`;
+  expect(koloName, "a night's Kolo is numbered from 1").not.toBe(`Kolo ${table.round_number}`);
+  await expect(pills.getByRole("tab", {selected: true})).toHaveText(koloName);
   // the night's many Kola make the strip wider than the screen: the open Kolo's pill is scrolled into it, sideways
   await expect(pills.getByRole("tab", {selected: true})).toBeInViewport({ratio: 1});
-  const kolo = page.getByRole("tabpanel", {name: `Kolo ${table.round_number}`});
+  const kolo = page.getByRole("tabpanel", {name: koloName});
   const first = kolo.getByRole("listitem").first();
   await expect(first).toContainText(team.team_name);
   // as on the canvas (PocS3cK7): the box on top says Nastavi igru, so the table's own pill says Vaš stol; the button
@@ -216,7 +226,7 @@ test("igrač čiji se stol igra ima stanje 3: stol na vrhu, pa Poredak i kola ot
   await expect(pills.getByRole("tab", {selected: true})).toHaveText("Dnevni poredak");
 
   // the player's own table goes on with the game from the panel: its match's board
-  await pills.getByRole("tab", {name: `Kolo ${table.round_number}`}).click();
+  await pills.getByRole("tab", {name: koloName}).click();
   // tapped on its pill (top right): a team's name on the card is that team's own link
   const go = first.getByRole("button", {name: /\. Nastavi igru$/});
   await go.click({position: {x: (await go.boundingBox())!.width - 40, y: 20}});

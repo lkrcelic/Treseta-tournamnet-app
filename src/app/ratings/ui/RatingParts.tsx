@@ -44,7 +44,8 @@ export function PlayerCard({detail, desktop = false}: {detail: PlayerRatingDetai
       }}
     >
       <Box sx={{display: "flex", flexDirection: "column", gap: "3px"}}>
-        <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 28, fontWeight: 800, lineHeight: 1.05, letterSpacing: "-.01em", textWrap: "pretty"}}>
+        {/* the phone page's heading (its bar only says "Rejting"); on the computer the page's title is above it */}
+        <Box component={desktop ? "h2" : "h1"} sx={{m: 0, fontFamily: font.display, fontSize: 28, fontWeight: 800, lineHeight: 1.05, letterSpacing: "-.01em", textWrap: "pretty"}}>
           {player.name}
         </Box>
         <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px"}}>

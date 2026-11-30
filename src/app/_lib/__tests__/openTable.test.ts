@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {readSaysNothing, tableToPlay} from "@/app/_lib/ui/openTable";
+import {readSaysNothing, startCardScore, tableToPlay} from "@/app/_lib/ui/openTable";
 
 // The player's open table on the pages that offer it (#85): a tournament's page offers Započni igru only for the
 // player's open table of that tournament, never for a table the tournament already says was decided without play, and
@@ -43,4 +43,13 @@ test("no connection or a server fault says nothing about the table, so the card 
 test("the server saying there is no open table, or that the player is logged out, takes the card away", () => {
   assert.equal(readSaysNothing(Object.assign(new Error("Trenutno nemaš otvorenu rundu."), {status: 404})), false);
   assert.equal(readSaysNothing(Object.assign(new Error("Prijavi se."), {status: 401})), false);
+});
+
+test("Nastavi igru's score: the table's wins on a league's table on the phone, the running match's points on a tournament's table and on the computer, none before a match", () => {
+  const league = {score: [173, 333] as [number, number], wins: [1, 0] as [number, number], tournamentId: null};
+  const tournament = {...league, tournamentId: 4};
+  assert.equal(startCardScore(league, false), "1 : 0");
+  assert.equal(startCardScore(tournament, false), "173 : 333");
+  assert.equal(startCardScore(league, true), "173 : 333");
+  assert.equal(startCardScore({...league, score: null}, false), null);
 });

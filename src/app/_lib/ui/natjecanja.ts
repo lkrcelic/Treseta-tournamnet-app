@@ -34,7 +34,8 @@ export type NatTournament = {
 // a league night: time and place as it is played (its own or the league's; placeId: that place, for Karta); rounds: the
 // Kolos published that night; myPlace: the player's team's place on it, once played (GET /api/schedule/places); over:
 // the night is over (the nights read's `over`: tonight's once played out, DECISIONS 115)
-export type NatNight = {date: string; time: string | null; place: string | null; placeId?: number | null; otherPlaceId?: number | null; rounds: number; myPlace?: number | null; over?: boolean};
+// teams: tonight's teams at the tables (Uživo's "16 ekipa"), null or left out when not known
+export type NatNight = {date: string; time: string | null; place: string | null; placeId?: number | null; otherPlaceId?: number | null; rounds: number; myPlace?: number | null; over?: boolean; teams?: number | null};
 
 export type NatLeague = {
   league_id: number;
@@ -131,7 +132,7 @@ export function natjecanjaRows(input: {
         date: n.date,
         time: n.time,
         name: l.name,
-        sub: where === "zavrseno" ? join([`${gathered}. okupljanje`, n.place]) : where === "uzivo" ? join([n.place]) : join([n.time, n.place]),
+        sub: where === "zavrseno" ? join([`${gathered}. okupljanje`, n.place]) : where === "uzivo" ? join([n.teams ? count(n.teams, NOUN.ekipa) : null, n.place]) : join([n.time, n.place]),
         chip: where === "uzivo" ? (l.mine && leagueStol != null ? {kind: "stol", table: leagueStol} : l.mine ? {kind: "igras"} : {kind: "prati"}) : where === "zavrseno" ? endChip(n) : l.mine ? {kind: "igras"} : null,
         // TEMPORARY until the league sign-up flow is designed (answer 21): a league opens its standings, no Prijavi.
         // Tonight's and a past night open that night's Dnevni poredak.
@@ -141,9 +142,11 @@ export function natjecanjaRows(input: {
     });
   }
 
-  // what is to come nearest first; what is played and what is over newest first
+  // what is to come nearest first; what is played and what is over newest first. In Uživo the player's own come first
+  // within each day (Stol N, Igraš), as the canvas's N1Uzivo has them, then the rest (the days stay together: Danas, Jučer)
   const asc = tab === "sljedece" || tab === "tvoje";
-  return rows.sort((a, b) => (asc ? 1 : -1) * (a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? "") || a.name.localeCompare(b.name, "hr")));
+  const mine = (r: NatRow) => (tab === "uzivo" && (r.chip?.kind === "stol" || r.chip?.kind === "igras") ? 0 : 1);
+  return rows.sort((a, b) => (asc ? 1 : -1) * a.date.localeCompare(b.date) || mine(a) - mine(b) || (asc ? 1 : -1) * ((a.time ?? "").localeCompare(b.time ?? "") || a.name.localeCompare(b.name, "hr")));
 }
 
 // a played night: the team's place when it played that night (the user, 29.11.), otherwise Rezultati

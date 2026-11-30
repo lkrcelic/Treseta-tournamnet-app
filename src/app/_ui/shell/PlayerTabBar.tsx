@@ -1,6 +1,8 @@
 "use client";
 
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
+import useAuthStore from "@/app/_store/authStore";
+import useLiveNowStore from "@/app/_store/liveNowStore";
 import {TabBar, type TabBarItem} from "@/app/_ui/sp/TabBar";
 import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
@@ -30,10 +32,14 @@ const TABS: TabBarItem<PlayerTab>[] = [
 ];
 
 // The player's bottom bar on the phone ("Belatronika — navigacija", REDESIGN_PLAN.md package 1): Početna, Natjecanja,
-// Blok and Zajednica, for a guest too ("1a-gost"). No count on Zajednica for now (the plan's answer 12). The redesign
-// is for the phone only: the computer keeps its desktop menu, so there is no bar there.
+// Blok and Zajednica, for a guest too ("1a-gost"). Natjecanja has the red dot while the player's own competition is
+// played (liveNowStore, set by Početna's status 3). No count on Zajednica for now (the plan's answer 12). The
+// redesign is for the phone only: the computer keeps its desktop menu, so there is no bar there.
 export function PlayerTabBar({active}: {active: PlayerTab}) {
   const isDesktop = useIsDesktop();
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const live = useLiveNowStore((s) => userId != null && s.userId === userId && s.live);
   if (isDesktop) return null;
-  return <TabBar label="Glavna" tabs={TABS} active={active} />;
+  const tabs = TABS.map((t) => (t.key === "natjecanja" && live ? {...t, dot: "igraš uživo"} : t));
+  return <TabBar label="Glavna" tabs={tabs} active={active} />;
 }

@@ -15,7 +15,8 @@ import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
 import {Box} from "@mui/material";
 import {usePathname} from "next/navigation";
 
-// under 400 px the header holds a smaller title next to an admin's Admin button only as an icon
+// under 400 px an admin's Admin button is only an icon, and the title next to it is smaller; a player's title keeps
+// its size (the canvas's tab title)
 const narrowPhone = "@media (max-width: 399.98px)";
 // Treseta: the brand's name inside <Brand variant="home">, longer than Bela's, takes two lines (one word each) on
 // Početna, and a smaller logo and name under 400 px, so it fits beside the rating chip, Moj profil and Admin
@@ -27,6 +28,7 @@ const BRAND_NAME = "& > div > div > div:last-of-type";
 // opens their Početna (Večer lige or their Turniri).
 export function PlayerHeader({title}: {title?: string}) {
   const signedIn = useAuthStore((s) => s.user != null);
+  const manages = useManages();
 
   return (
     // 4 px more under the header than between the cards, as designed
@@ -37,7 +39,7 @@ export function PlayerHeader({title}: {title?: string}) {
           m: 0,
           fontWeight: "inherit",
           minWidth: 0,
-          [narrowPhone]: {"& > div": {fontSize: 27}},
+          ...(signedIn && manages ? {[narrowPhone]: {"& > div": {fontSize: 27}}} : {}),
           ...(!title && {
             [BRAND_NAME]: {fontSize: 30, whiteSpace: "normal", width: "min-content"},
             [narrowPhone]: {"& > div": {gap: "8px"}, "& img": {width: 36, height: 36}, [BRAND_NAME]: {fontSize: 22}},

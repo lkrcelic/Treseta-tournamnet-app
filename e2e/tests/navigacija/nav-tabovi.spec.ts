@@ -10,7 +10,8 @@ const TABS = ["Početna", "Natjecanja", "Blok", "Zajednica"] as const;
 type Tab = (typeof TABS)[number];
 
 const bar = (page: Page) => page.getByRole("navigation", {name: "Glavna"});
-const tab = (page: Page, name: Tab) => bar(page).getByRole("link", {name, exact: true});
+// a tab by its name; Natjecanja's is "Natjecanja, igraš uživo" while the player's competition is played (its red dot)
+const tab = (page: Page, name: Tab) => bar(page).getByRole("link", {name: new RegExp(`^${name}(, igraš uživo)?$`)});
 
 // the bar has the four tabs in order and marks only `open` as the page shown
 async function expectBar(page: Page, open: Tab) {
@@ -158,6 +159,8 @@ test("svaka stranica ispod kartica ima Natrag, svoj naslov i Početnu u jednom r
     await page.goto(path);
     const header = page.locator("header").filter({has: page.getByRole("button", {name: "Natrag"})});
     await expect(header, path).toHaveCount(1);
+    // its own title: the bar's, or the page's heading under a bar that only names the page (Dnevni poredak's date)
+    await expect(page.getByRole("heading", {level: 1}).first(), path).toHaveText(/\S/);
     await expect(header.getByRole("button", {name: "Početna"}), path).toBeVisible();
     await expect(bar(page), path).toHaveCount(0);
     await healthy(page);

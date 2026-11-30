@@ -301,11 +301,11 @@ function PlaceSheet({
         ) : (
           <Box sx={{display: "flex", alignItems: "center", justifyContent: "center", height: 24, mb: "6px"}}>{handle}</Box>
         )}
-        <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 26, fontWeight: 800, lineHeight: 1.1, color: color.ink}}>
+        <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 22, fontWeight: 800, lineHeight: 1.15, color: color.ink}}>
           {place.name}
         </Box>
         {place.address && (
-          <Box component="p" sx={{m: "4px 0 0", fontSize: 15, color: color.muted}}>
+          <Box component="p" sx={{m: "4px 0 0", fontSize: 14, color: color.muted}}>
             {place.address}
           </Box>
         )}
@@ -336,7 +336,7 @@ function PlaceSheet({
             href={place.url}
             target="_blank"
             rel="noopener noreferrer"
-            sx={{...buttonBase, height: 56, borderRadius: "28px", background: color.navy, color: color.white, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 17, fontWeight: 700, textDecoration: "none", "& svg": {fontSize: 22}}}
+            sx={{...buttonBase, height: 50, borderRadius: "25px", background: color.navy, color: color.white, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 16, fontWeight: 700, textDecoration: "none", "& svg": {fontSize: 18}}}
           >
             <PlaceOutlinedIcon aria-hidden />
             Otvori u Kartama

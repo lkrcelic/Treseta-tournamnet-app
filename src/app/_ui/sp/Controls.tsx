@@ -225,8 +225,10 @@ export function PillTabs<K extends string | number>({
     if (!tab || !strip) return;
     const t = tab.getBoundingClientRect();
     const s = strip.getBoundingClientRect();
-    if (t.left < s.left) strip.scrollLeft -= s.left - t.left;
-    else if (t.right > s.right) strip.scrollLeft += t.right - s.right;
+    // inside the strip's padding (the page's gutter it bleeds into), not against the screen's edge
+    const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
+    if (t.left < s.left + pad) strip.scrollLeft -= s.left + pad - t.left;
+    else if (t.right > s.right - pad) strip.scrollLeft += t.right - (s.right - pad);
   }, [index, refs]);
   return (
     <Box

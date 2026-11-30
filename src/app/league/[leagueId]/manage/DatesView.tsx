@@ -139,6 +139,7 @@ export function useLeagueDates(leagueId: number, defaults: GatheringDefaults, da
         place: null,
         second_location,
         over: false,
+        teams: null,
       };
       setNights((prev) => [...(prev ?? []), row].sort(byDate));
       return true;

@@ -151,7 +151,8 @@ export function NatRowLink({r}: {r: NatRow}) {
           <Box component="span" sx={{fontSize: 10, fontWeight: 700, letterSpacing: ".06em", mt: "3px"}}>
             {tile?.month}
           </Box>
-          {r.live && <Box component="span" sx={{position: "absolute", top: -3, right: -3, width: 12, height: 12, borderRadius: "6px", background: color.red, border: `2px solid ${color.white}`}} />}
+          {/* the canvas's corner: 12 px of red inside a 2 px white rim (content-box, as drawn) */}
+          {r.live && <Box component="span" sx={{position: "absolute", top: -3, right: -3, width: 12, height: 12, boxSizing: "content-box", borderRadius: "6px", background: color.red, border: `2px solid ${color.white}`}} />}
         </Box>
         <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
           <Box component="strong" sx={{fontSize: 16, fontWeight: 700}}>

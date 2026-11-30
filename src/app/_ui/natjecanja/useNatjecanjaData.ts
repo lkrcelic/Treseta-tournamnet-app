@@ -55,6 +55,7 @@ export default function useNatjecanjaData({places: wantPlaces = false}: {places?
             ...nightPlaceIds(n, mine),
             rounds: n.rounds,
             over: n.over,
+            teams: n.teams,
             myPlace: myPlaces.places?.get(`${l.id}|${n.date}`) ?? null,
           })),
         };

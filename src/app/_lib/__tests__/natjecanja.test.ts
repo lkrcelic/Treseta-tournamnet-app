@@ -113,6 +113,45 @@ test("Uživo: Stol N where the player sits now, Igraš between tables, Prati for
   );
 });
 
+test("Uživo: the player's own rows first (Stol N, Igraš), as the canvas has them, then the rest; a league night says tonight's teams and its place", () => {
+  const list = rows("uzivo", {
+    tournaments: [t({id: 2, name: "A kup", phase: "active", date: TODAY}), t({id: 1, name: "Z kup", phase: "active", date: TODAY, me: {status: "REGISTERED", active: true, excluded: null}})],
+    leagues: [league({league_id: 4, name: "Liga Ponedjeljak", nights: [night(TODAY, {rounds: 2, teams: 16})]}), league({league_id: 3, mine: true, nights: [night(TODAY, {rounds: 1, teams: 2})]})],
+    leagueTable: {table: 7, tournamentId: null},
+    tournamentTable: null,
+  });
+  // the player's two (their league at Stol 7, their tournament between tables) before the two they only follow; each
+  // pair in Uživo's own order (the later start first)
+  assert.deepEqual(
+    list.map((r) => [r.key, r.chip?.kind]),
+    [
+      ["l3-2026-11-28", "stol"],
+      ["t1", "igras"],
+      ["l4-2026-11-28", "prati"],
+      ["t2", "prati"],
+    ]
+  );
+  const by = Object.fromEntries(list.map((r) => [r.key, r]));
+  assert.equal(by["l4-2026-11-28"].sub, "16 ekipa · Lanterna");
+  assert.equal(by["l3-2026-11-28"].sub, "2 ekipe · Lanterna");
+  // without a count (an older read), only the place
+  assert.equal(rows("uzivo", {leagues: [league({nights: [night(TODAY, {rounds: 1})]})]})[0].sub, "Lanterna");
+});
+
+test("Uživo: the player's own come first within a day only; the days stay in order (Danas, then a tournament that went on from Jučer)", () => {
+  const yesterday = "2026-11-27";
+  const list = rows("uzivo", {
+    // the player's tournament still going from yesterday, and another league's night tonight
+    tournaments: [t({id: 1, phase: "active", date: yesterday, me: {status: "REGISTERED", active: true, excluded: null}})],
+    leagues: [league({league_id: 4, name: "Liga Ponedjeljak", nights: [night(TODAY, {rounds: 1})]})],
+  });
+  assert.deepEqual(list.map((r) => [r.key, r.chip?.kind]), [
+    ["l4-2026-11-28", "prati"],
+    ["t1", "igras"],
+  ]);
+  assert.deepEqual(natjecanjaGroups(list, "uzivo", TODAY).map((g) => g.label), ["Danas", "Jučer"]);
+});
+
 test("Završeno: newest first, the team's place or Rezultati, Otkazano; a league night says which gathering it was and opens its Dnevni poredak", () => {
   const list = rows("zavrseno", {
     tournaments: [t({id: 1, phase: "finished", date: "2026-11-15", my_place: 3}), t({id: 2, phase: "finished", date: "2026-11-08"}), t({id: 3, phase: "cancelled", date: "2026-11-01"})],

@@ -110,7 +110,7 @@ export function nextCompetitions(input: {
   today: string;
   night?: string;
   tournaments: HomeTournament[];
-  otherLeagues: {league_id: number; nights: {date: string; time: string | null; place: boolean}[]}[];
+  otherLeagues: {league_id: number; nights: {date: string; time: string | null; place: boolean; played?: boolean}[]}[];
   max?: number;
 }): NextCompetition[] {
   const {today, tournaments, otherLeagues, max = 3} = input;
@@ -120,7 +120,8 @@ export function nextCompetitions(input: {
     .map((t) => ({kind: "tournament", id: t.id, date: t.date}));
   const nights: NextCompetition[] = [];
   for (const l of otherLeagues) {
-    for (const n of l.nights) if (n.date >= night && n.time && n.place) nights.push({kind: "league", league_id: l.league_id, night: n.date});
+    // tonight's night once its first Kolo is out is played (Natjecanja · Uživo), not coming
+    for (const n of l.nights) if (n.date >= night && n.time && n.place && !(n.date === night && n.played)) nights.push({kind: "league", league_id: l.league_id, night: n.date});
   }
   const date = (c: NextCompetition) => (c.kind === "tournament" ? c.date : c.night);
   return [...open, ...nights].sort((a, b) => date(a).localeCompare(date(b))).slice(0, max);
@@ -137,6 +138,6 @@ export function readsEvery30s(state: Pick<HomeState, "status" | "cards">, today:
 // A league night as Sljedeća natjecanja reads it, from the API's night row: the time and the place it is actually
 // played at (`time`, `place`: its own or the league's), not only the night's own overrides (`start_time`,
 // `location`), which a night playing at the league's usual time and place doesn't have
-export function nightForList(row: Pick<LeagueNightRow, "date" | "time" | "place" | "start_time" | "location">): {date: string; time: string | null; place: boolean} {
-  return {date: row.date, time: row.time, place: row.place != null};
+export function nightForList(row: Pick<LeagueNightRow, "date" | "time" | "place" | "start_time" | "location" | "rounds">): {date: string; time: string | null; place: boolean; played: boolean} {
+  return {date: row.date, time: row.time, place: row.place != null, played: row.rounds > 0};
 }

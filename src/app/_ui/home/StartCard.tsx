@@ -5,6 +5,7 @@ import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import {color, font, shadow, teamOnNavy, tint} from "@/app/_styles/tokens";
 import {SmokingMark} from "@/app/_ui/smoking/SmokingParts";
 import {koloLabel} from "@/app/_ui/home/TonightCards";
+import {startCardScore} from "@/app/_lib/ui/openTable";
 import {buttonBase, ellipsis, InitialsAvatar, Spinner, TeamDot} from "@/app/_ui/sp";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import SmokingRoomsRoundedIcon from "@mui/icons-material/SmokingRoomsRounded";
@@ -75,7 +76,8 @@ export function StartCard({table, starting, onStart, errorId}: {table: OpenTable
             {table.smoking && desk && <SmokingMark variant="onNavy" />}
             {(live || table.kolo) && (
               <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>
-                {[table.kolo ? koloLabel(table.kolo) : null, live ? `${table.score![0]} : ${table.score![1]}` : null].filter(Boolean).join(" · ")}
+                {/* a league's table on the phone: the table's wins; a tournament's and the computer: the match's points */}
+                {[table.kolo ? koloLabel(table.kolo) : null, startCardScore(table, desk)].filter(Boolean).join(" · ")}
               </Box>
             )}
           </Box>

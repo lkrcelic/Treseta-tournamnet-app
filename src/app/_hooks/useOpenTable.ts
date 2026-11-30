@@ -22,6 +22,8 @@ export type OpenTable = {
   score: [number, number] | null;
   // the two teams' conferences, the player's own team first (null: the team has none); null when the league has none
   conferences: [Conference | null, Conference | null] | null;
+  // the matches each team has won at the table so far, the player's own team first (the phone's "Kolo 1/3 · 1 : 0")
+  wins: [number, number];
   // the tournament a tournament's table is in; null for a league's
   tournamentId: number | null;
   // a league's table: which of its place's Kola tonight it is ("Kolo 1/3"); null for a tournament's
@@ -83,6 +85,7 @@ export default function useOpenTable(scope: OpenScope = "any"): {table: OpenTabl
           opponent: left ? t2 : t1,
           score: ongoingScore ? (left ? ongoingScore : [ongoingScore[1], ongoingScore[0]]) : null,
           conferences: conferences ? (left ? [conf(conferences[0]), conf(conferences[1])] : [conf(conferences[1]), conf(conferences[0])]) : null,
+          wins: left ? [round.team1_wins ?? 0, round.team2_wins ?? 0] : [round.team2_wins ?? 0, round.team1_wins ?? 0],
           tournamentId: tournamentId ?? null,
           kolo: nightKolo ?? null,
         });

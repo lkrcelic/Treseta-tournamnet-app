@@ -21,6 +21,7 @@ import {LeagueLivePanel, TournamentLivePanel} from "@/app/_ui/home/LivePanels";
 import InstallSheet from "@/app/_ui/install/InstallSheet";
 import {PlayerHeader} from "@/app/_ui/shell/PlayerHeader";
 import {PlayerTabBar} from "@/app/_ui/shell/PlayerTabBar";
+import useLiveNowStore from "@/app/_store/liveNowStore";
 import {buttonBase, Card, ellipsis, ErrorNote, Screen, SectionLabel} from "@/app/_ui/sp";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
@@ -57,6 +58,13 @@ export default function PhoneHome() {
   // the tournament being played: its Poredak i rezultati, read once for the blue box on top (the table just played,
   // Sljedeći stol) and the standings and Kola under it
   const liveTournament = state.status === 3 && state.live?.kind === "tournament" ? state.live.tournament : null;
+  // the Natjecanja tab's red dot while the player's competition is played (status 3), once the reads are in
+  const userId = useAuthStore((s) => s.user?.id ?? null);
+  const setLiveNow = useLiveNowStore((s) => s.set);
+  const known = schedule != null && tournaments != null;
+  useEffect(() => {
+    if (userId != null && known) setLiveNow(userId, state.status === 3);
+  }, [userId, known, state.status, setLiveNow]);
   const results = useTournamentResults(liveTournament?.id ?? null);
   // while one of the player's competitions is today (or played), everything Početna reads comes in again every 30 s:
   // the tournaments, the leagues' evenings, the player's tables (#85) and the tournament's results, so a published

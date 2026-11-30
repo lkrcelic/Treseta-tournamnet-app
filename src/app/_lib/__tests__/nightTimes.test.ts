@@ -17,7 +17,7 @@ import {
   START_TIME_ERROR,
 } from "../../_interfaces/league";
 import {LOCATION_NOT_FOUND, LocationCreateValidation, LocationUpdateValidation} from "../../_interfaces/location";
-import {leagueDateString} from "../dates";
+import {leagueNightString} from "../dates";
 import {
   effectiveLocation,
   effectiveTime,
@@ -273,7 +273,8 @@ test("a night that has passed or has rounds keeps its time and place", async () 
     await assert.rejects(updateLeagueNight(1, FUTURE, {location_id: null}), {message: PAST_NIGHT_ERROR});
     assert.equal(updates.length, 0);
   });
-  const yesterday = new Date(Date.parse(`${leagueDateString()}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  // the night before tonight's league night has passed (tonight's lasts until 08:00, DECISIONS 104, 118)
+  const yesterday = new Date(Date.parse(`${leagueNightString()}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   const {db: past} = fakeDb(0, [yesterday]);
   await withDb(past, async () => {
     const {updateLeagueNight} = await import("../service/league/nights");
