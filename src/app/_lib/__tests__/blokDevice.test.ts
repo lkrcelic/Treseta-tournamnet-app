@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {
+  addHand,
+  deviceGameView,
+  deviceSummary,
+  editHand,
+  finishGame,
+  GAME_NOT_OVER,
+  GAME_OVER,
+  newMiVi,
+  nextGame,
+  openGame,
+  parseDeviceMiVi,
+  restartGame,
+} from "@/app/_lib/blok/device";
+import type {BlokHandInput} from "@/app/_lib/blok/rules";
+
+// A guest's Mi · Vi on the phone (Bela's answer 8): hands follow the league's rules (Treseta's: 11 a hand, zvanja 3 and
+// 4, section 10), a partija ends at the target with Završi partiju, Restart starts the partija again from 0 : 0, and a
+// copy read back from the phone is checked again
+
+const T0 = new Date("2026-11-30T18:00:00Z");
+const NONE = {3: 0, 4: 0};
+// 11 : 0 and a three for Mi: 14
+const win: BlokHandInput = {gamePoints: [11, 0], zvanja: [{3: 1, 4: 0}, {...NONE}], custom: false, dosta: null};
+
+function playTo31() {
+  let s = newMiVi(31, true, T0);
+  for (let i = 0; i < 3; i++) s = addHand(s, win, T0);
+  return s;
+}
+
+test("hands add up and the partija can be finished once a side reaches the target", () => {
+  const s = playTo31();
+  assert.deepEqual(deviceSummary(s).open?.score, [42, 0]);
+  assert.throws(() => addHand(s, win), new RegExp(GAME_OVER));
+  const done = finishGame(s, T0);
+  assert.equal(openGame(done), null);
+  assert.deepEqual(deviceSummary(done).wins, [1, 0]);
+  assert.deepEqual(deviceSummary(done).points, [42, 0]);
+});
+
+test("Završi partiju refuses a partija nobody has won yet", () => {
+  assert.throws(() => finishGame(addHand(newMiVi(41, true, T0), win)), new RegExp(GAME_NOT_OVER));
+});
+
+test("a hand is corrected in place, and a wrong hand is refused", () => {
+  const s = editHand(playTo31(), 1, {gamePoints: [4, 7], zvanja: [{...NONE}, {...NONE}], custom: false, dosta: null});
+  assert.deepEqual(deviceSummary(s).open?.score, [14 + 4 + 14, 7]);
+  assert.throws(() => addHand(s, {...win, gamePoints: [7, 5]}), /11/);
+});
+
+test("Restart starts the partija again from 0 : 0 and keeps the serija's tally", () => {
+  let s = nextGame(finishGame(playTo31(), T0), T0);
+  s = addHand(s, win);
+  s = restartGame(s);
+  assert.equal(openGame(s)?.hands.length, 0);
+  assert.deepEqual(deviceSummary(s).wins, [1, 0]);
+  // an empty partija isn't an unfinished one on Blok's home
+  assert.equal(deviceSummary(s).open, null);
+});
+
+test("a copy read back from the phone is checked again; a broken one is dropped", () => {
+  const s = finishGame(playTo31(), T0);
+  assert.deepEqual(parseDeviceMiVi(JSON.parse(JSON.stringify(s))), s);
+  assert.equal(parseDeviceMiVi({...s, target: 501}), null);
+  const forged = {...s, games: [{...s.games[0], hands: [{...win, gamePoints: [12, 0]}]}]};
+  assert.equal(parseDeviceMiVi(forged), null);
+  // a partija claimed finished that nobody won
+  const early = {...s, games: [{...s.games[0], hands: [win]}]};
+  assert.equal(parseDeviceMiVi(early), null);
+  assert.equal(parseDeviceMiVi("x"), null);
+});
+
+test("a guest's scorepad shows the open partija, the serija's tally and the finished partije's stats, and no public link", () => {
+  const lose: BlokHandInput = {gamePoints: [0, 11], zvanja: [{...NONE}, {3: 0, 4: 1}], custom: false, dosta: null};
+  const s = addHand(nextGame(finishGame(playTo31(), T0), T0), lose, T0);
+  const v = deviceGameView(s);
+  assert.deepEqual(v.score, [0, 15]);
+  assert.equal(v.winner, null);
+  assert.deepEqual(v.hands.map((h) => h.id), [0]);
+  assert.deepEqual(v.series.tally, [1, 0]);
+  // Ukupno: only the finished partija (three hands with a three for Mi), not the open one's four
+  assert.deepEqual([v.series.stats[0].zvanja, v.series.stats[1].zvanja], [9, 0]);
+  assert.deepEqual([v.stats[0].zvanja, v.stats[1].zvanja], [0, 4]);
+  // a guest's Mi · Vi has no copy on the server: Podijeli offers no Poveznica
+  assert.equal(v.publicId, null);
+  assert.equal(v.series.publicId, null);
+  assert.deepEqual(v.series.sides.map((x) => x.name), ["Mi", "Vi"]);
+});
+
+// Treseta's own: "s ovim dosta" on a guest's phone follows the league's rule, standing only with the custom hand that
+// reaches the target
+test("a \"s ovim dosta\" that doesn't reach the target is refused, and one that does wins the partija", () => {
+  const s = addHand(addHand(newMiVi(41, true, T0), win, T0), win, T0); // 28 : 0
+  assert.throws(() => addHand(s, {gamePoints: [10, 0], zvanja: [{...NONE}, {...NONE}], custom: true, dosta: 1}), /mora s tom igrom doći do 41/);
+  const called = addHand(s, {gamePoints: [13, 2], zvanja: [{...NONE}, {...NONE}], custom: true, dosta: 1}, T0);
+  assert.deepEqual(deviceSummary(called).open?.score, [41, 2]);
+  assert.deepEqual(deviceSummary(finishGame(called, T0)).wins, [1, 0]);
+});
+
