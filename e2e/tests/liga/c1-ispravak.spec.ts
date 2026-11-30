@@ -4,8 +4,9 @@
 // Once on a table of the test's own Kolo in "E2E · Novo kolo", once on tables.correction (league "E2E · Scorepad",
 // the first match with 4 hands), whose hands the `correction` fixture puts back afterwards.
 // A hand's total is its points and its zvanja (3 and 4 each); a normal hand's points are 11 between the teams.
+// On tables.correction the admin's phone scorepad also times a step of its correction (#82).
 import {expect, pickTeams, sidesOf, test} from "../../helpers/c1";
-import {addHands, correctHand, expectTotal, handRow, handRows, publishTable, startMatch, type SavedHand} from "../../helpers/scorepad";
+import {addHands, correctHand, escape, expectTotal, handRow, handRows, openHand, publishTable, startMatch, type SavedHand} from "../../helpers/scorepad";
 
 test("a corrected hand is still one hand, with the new points and zvanja in the list, the score and the database", async ({as, api, db, night, healthy}) => {
   const {home, away, phone} = await pickTeams(db, night.league.id);
@@ -104,5 +105,33 @@ test("tables.correction: the second of the seeded hands corrected on team1's pho
   );
   const match = await db.ongoingMatch.findUniqueOrThrow({where: {id: matchId}});
   expect([match.player_pair1_score, match.player_pair2_score]).toEqual(running[3]);
+  await healthy(page);
+});
+
+// #82: a step of the admin's phone scorepad changes only the address's query (&korak=3). Its view transition used to
+// wait for a new path that never came, so the screen stayed frozen on the old step for the 1.5 s timeout before the
+// 280 ms slide. The transition (<html data-nav> while it runs) is now over well within a second of the tap. Treseta's
+// correction opens on Zvanja (korak=2; Bela's korak 1 is the trump caller), so the step timed is Zvanja → Igra.
+test("admin: korak Ispravi korak po korak dolazi odmah, ne čeka 1,5 s prijelaza (#82)", async ({as, correction, healthy}) => {
+  const {team1, team2, roundId} = correction;
+  const page = await as("admin");
+  await page.goto("/");
+  await page.getByRole("button", {name: /^Liga: .*\. Promijeni ligu$/}).click();
+  await page.getByRole("dialog", {name: "Odaberi ligu"}).getByRole("option", {name: /^E2E · Scorepad /}).click();
+  await page.getByRole("region", {name: "Još igraju"}).getByRole("link", {name: new RegExp(`^Stol \\d+: ${escape(team1)} – ${escape(team2)}`)}).click();
+  await expect(page.getByRole("heading", {name: /^Tko (igra|je igrao) ovu rundu\?$/})).toBeVisible();
+  await page.getByRole("button", {name: /^Potvrdi/}).click();
+  await expect(handRows(page)).toHaveCount(4);
+  await expect(page).toHaveURL(new RegExp(`/table/${roundId}`));
+  await openHand(page, 2);
+  await expect(page).toHaveURL(/[?&]korak=2(&|$)/);
+  await expect(page.getByRole("radiogroup", {name: /^Zvanja: .*upis za ekipu$/})).toBeVisible();
+  const transitionOver = () => expect(page.locator("html")).not.toHaveAttribute("data-nav", /./, {timeout: 1_000});
+  await transitionOver();
+
+  await page.getByRole("button", {name: /^(Dalje|Nema zvanja)$/i}).click();
+  await transitionOver();
+  await expect(page).toHaveURL(/[?&]korak=3(&|$)/);
+  await expect(page.getByRole("group", {name: "Bodovi igre"})).toBeVisible();
   await healthy(page);
 });

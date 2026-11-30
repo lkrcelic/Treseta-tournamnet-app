@@ -4,7 +4,9 @@
 //
 // document.startViewTransition takes a snapshot, runs the update and animates to the new state once the update's
 // promise resolves. A Next.js navigation is asynchronous, so the promise resolves when <RouteTransitions /> (in the
-// root layout) sees the new pathname committed — or after a short timeout, so a slow route never freezes the page.
+// root layout) sees the new pathname or query committed — or after a short timeout, so a slow route never freezes the
+// page. A step that changes only the query (the scorepad's &korak=) commits on its query: it used to sit out the
+// whole timeout, with the old step frozen on screen (#82).
 //
 // Directions (set on <html data-nav> for the CSS in theme.ts):
 //   forward  new page slides in from the right, the old one drifts left
@@ -13,8 +15,8 @@
 
 import {noteReplace, noteReplaceLoad, notePop, recordNavigation} from "@/app/_lib/navStack";
 import Link from "next/link";
-import {usePathname, useRouter} from "next/navigation";
-import React, {useCallback, useEffect, useLayoutEffect, useMemo} from "react";
+import {usePathname, useRouter, useSearchParams} from "next/navigation";
+import React, {Suspense, useCallback, useEffect, useLayoutEffect, useMemo} from "react";
 
 export type NavDirection = "forward" | "back" | "morph";
 
@@ -101,6 +103,20 @@ export function RouteTransitions() {
     recordNavigation(pathname, firstPage, firstPage ? loadType() : null);
     firstPage = false;
   }, [pathname]);
+  // useSearchParams needs a Suspense boundary, or a static page would render on the client only
+  return (
+    <Suspense fallback={null}>
+      <QueryCommits />
+    </Suspense>
+  );
+}
+
+// A navigation within the same page (only the query changes) is on screen once its query is committed
+function QueryCommits() {
+  const query = useSearchParams()?.toString();
+  useLayoutEffect(() => {
+    pendingCommit?.();
+  }, [query]);
   return null;
 }
 
