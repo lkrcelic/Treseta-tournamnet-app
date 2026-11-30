@@ -265,5 +265,16 @@ test("a finished tournament shows its winners, the final standings and every Kol
   await expect(top).toHaveCount(3);
   await expect(top.first()).toHaveText(row(1, first, [first.won, first.drawn, first.lost], first.points, first.diff));
   await expect(page.getByRole("tabpanel", {name: "Poredak"}).getByRole("listitem")).toHaveCount(14);
+
+  // every table of Kolo 1 ended (a guest reads them, nothing to open): a played one is završeno with its difference, a
+  // no-show names its state, Nedolazak, with no difference (Bela's DECISIONS 118, 4278d4fc), a skipped one Preskočeno
+  const kolo1 = tables.filter((r) => r.round_number === 1);
+  await page.getByRole("tab", {name: "Kolo 1"}).click();
+  const panel = page.getByRole("tabpanel", {name: "Kolo 1"});
+  await expect(panel.getByRole("listitem", {name: /^Stol \d+: /})).toHaveCount(kolo1.length);
+  for (const r of kolo1.filter((r) => r.attendance !== "SKIPPED")) {
+    const end = r.attendance === "NO_SHOW" ? "nedolazak$" : "završeno, razlika ";
+    await expect(panel.getByRole("listitem", {name: new RegExp(`^Stol ${r.table_number}: .*, ${end}`)})).toBeVisible();
+  }
   await healthy(page);
 });
