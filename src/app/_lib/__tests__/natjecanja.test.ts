@@ -333,8 +333,22 @@ test("a night's places for Karta: the player's team placed at the second or the 
 });
 
 test("a league team isn't at tonight's night when it has Potvrda dolaska and didn't say Tu smo or left; with Tu smo, or a night without Potvrda dolaska, it is", () => {
-  assert.equal(notHereNight({night: TODAY, arrival: null}), TODAY);
-  assert.equal(notHereNight({night: TODAY, arrival: {here: false}}), TODAY);
-  assert.equal(notHereNight({night: TODAY, arrival: {here: true}}), null);
-  assert.equal(notHereNight(undefined), null);
+  const mine = (arrival?: {here: boolean} | null, times: Record<string, string> = {[TODAY]: "19:00"}) => ({
+    nights: [TODAY],
+    times,
+    ...(arrival !== undefined ? {arrival: {night: TODAY, arrival}} : {}),
+  });
+  assert.equal(notHereNight(mine(null), TODAY), TODAY);
+  assert.equal(notHereNight(mine({here: false}), TODAY), TODAY);
+  assert.equal(notHereNight(mine({here: true}), TODAY), null);
+  assert.equal(notHereNight(mine(undefined, {}), TODAY), null);
+  assert.equal(notHereNight(undefined, TODAY), null);
+});
+
+test("on a two-place night the team whose place has played its Broj kola (no Potvrda dolaska card any more) doesn't play on, while the other place keeps the night in Uživo: Prati", () => {
+  // the night has a start time, so Potvrda dolaska; the card is gone because the team's place is over
+  const done = {nights: [TODAY], times: {[TODAY]: "19:00"}};
+  assert.equal(notHereNight(done, TODAY), TODAY);
+  const live = rows("uzivo", {leagues: [league({mine: true, notHere: notHereNight(done, TODAY), nights: [night(TODAY, {rounds: 2, over: false})]})]});
+  assert.deepEqual(live.map((r) => r.chip), [{kind: "prati"}]);
 });

@@ -1,5 +1,5 @@
 import {LeagueNightAdd, LeagueNightRow, LeagueNightUpdate, MAX_NIGHTS_ERROR, MOVE_TO_PAST_ERROR, NIGHT_TAKEN, PAST_NIGHT_ERROR, secondPlaceError} from "@/app/_interfaces/league";
-import {leagueDateString, leagueNightString} from "@/app/_lib/dates";
+import {leagueNightString} from "@/app/_lib/dates";
 import {tonightOver} from "@/app/_lib/leagueArrival";
 import {effectiveLocation, effectiveTime, LOCATION_SELECT, locationOf, MAX_NIGHTS, secondLocationOf} from "@/app/_lib/nights";
 import {locationRefused} from "@/app/_lib/service/location/locations";
@@ -249,9 +249,9 @@ export async function removeLeagueNight(leagueId: number, date: string, withRoun
 // the night as Datumi shows it, or null when the league doesn't have that night.
 export async function updateLeagueNight(leagueId: number, date: string, change: LeagueNightUpdate): Promise<LeagueNightRow | null> {
   const night = nightValue(date);
-  const today = leagueDateString();
   const moveTo = change.date !== undefined && change.date !== date ? change.date : null;
-  if (moveTo != null && moveTo < today) throw new InvalidResultError(MOVE_TO_PAST_ERROR);
+  // "today" is the league night, as Datumi's form has it (datesToday): until 08:00 a night may move to tonight's
+  if (moveTo != null && moveTo < leagueNightString()) throw new InvalidResultError(MOVE_TO_PAST_ERROR);
   return prisma.$transaction(async (tx) => {
     // creating a round holds the same lock, so no round lands on the night while it moves
     await lockLeague(tx, leagueId);

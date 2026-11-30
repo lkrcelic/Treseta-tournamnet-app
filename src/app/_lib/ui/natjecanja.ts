@@ -267,8 +267,16 @@ export function chipLabel(c: NatChip): {text: string; aria: string} {
   }
 }
 
-// A league team's night it isn't at (NatLeague.notHere): tonight's night when the team has Potvrda dolaska tonight and
-// didn't say Tu smo or left; null when it is here, or the night has no Potvrda dolaska (no start time: every team plays)
-export function notHereNight(arrival: {night: string; arrival: {here: boolean} | null} | null | undefined): string | null {
-  return arrival && !arrival.arrival?.here ? arrival.night : null;
+// A league team's night it doesn't play on (NatLeague.notHere), from the player's schedule entry for the league:
+// tonight's night (`night`) when the team has Potvrda dolaska tonight and didn't say Tu smo or left, and when tonight's
+// night has a start time (so Potvrda dolaska) but the team's card is gone, because its place has played its Broj kola
+// while the night's other place plays on (myTonight drops it); null when it is here, or the night has no start time
+// (every team plays)
+export function notHereNight(
+  mine: {nights: string[]; times: Record<string, string>; arrival?: {night: string; arrival: {here: boolean} | null}} | null | undefined,
+  night: string
+): string | null {
+  if (!mine) return null;
+  if (mine.arrival) return mine.arrival.arrival?.here ? null : mine.arrival.night;
+  return mine.nights.includes(night) && mine.times[night] ? night : null;
 }

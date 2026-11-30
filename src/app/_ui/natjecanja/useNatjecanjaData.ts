@@ -48,7 +48,7 @@ export default function useNatjecanjaData({places: wantPlaces = false}: {places?
           league_id: l.id,
           name: l.name,
           mine: mine != null,
-          notHere: notHereNight(mine?.arrival),
+          notHere: notHereNight(mine, night),
           nights: (nights[l.id] ?? []).map((n) => ({
             date: n.date,
             time: n.time,
@@ -61,7 +61,7 @@ export default function useNatjecanjaData({places: wantPlaces = false}: {places?
           })),
         };
       }),
-    [leagueList, nights, schedule, myPlaces.places]
+    [leagueList, nights, schedule, night, myPlaces.places]
   );
 
   const loading =

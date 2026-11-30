@@ -57,6 +57,14 @@ export function leaveUnder(state: BlueState, canLeave: boolean): "atTable" | "be
   return state === "table" ? "atTable" : "between";
 }
 
+// Which Odlazimo sheet a league team's card opens: the table's (Odlazimo nakon ovog kola) at a table; the leaving one
+// once the night has begun, after the start time or once a Kolo is out at the team's place (the server's koloOut,
+// DECISIONS 119.8); before both, the one that only takes the confirmation back (the server's withdrawal)
+export function leagueLeaveSheet(under: "atTable" | "between", phase: LeagueArrivalPhase | null, kola: number): "atTable" | "between" | "beforeStart" {
+  if (under === "atTable") return "atTable";
+  return phase === "started" || kola > 0 ? "between" : "beforeStart";
+}
+
 // The Lokacija row of the night's card: "19:30 · Kartaš", "Okupljanje od 19:00" under it (no address), and the place's
 // map link when it is a safe one
 export type PlaceRow = {title: string; sub: string | null; map: string | null};

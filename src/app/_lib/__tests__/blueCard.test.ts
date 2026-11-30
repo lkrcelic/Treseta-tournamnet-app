@@ -6,6 +6,7 @@ import {
   lastTournamentTable,
   leagueCanLeave,
   leagueCardState,
+  leagueLeaveSheet,
   leaguePlaceRow,
   leaveUnder,
   nextKoloOf,
@@ -55,12 +56,14 @@ test("the league's Potvrda dolaska: the button waits before the window, then Tu 
 test("the league after the start without the team: Niste potvrdili, Otišli ste, and once the last Kolo is out no way in (Liga 8, 9, 10)", () => {
   assert.equal(leagueCardState(league({arrival: arrival({phase: "started"}), evening: evening({kola: 1})})), "missed");
   assert.equal(leagueCardState(league({arrival: arrival({phase: "started", left: true}), evening: evening({kola: 1, lastTable: played(1, 1)})})), "left");
-  // before the start, with a Kolo already out (published early): the team that left has left, not "Potvrdite dolazak"
-  // (DECISIONS 119.8); without a Kolo it is asked again
-  assert.equal(leagueCardState(league({arrival: arrival({phase: "open", left: true}), evening: evening({kola: 1, lastTable: played(1, 1)})})), "left");
-  assert.equal(leagueCardState(league({arrival: arrival({phase: "open", left: false}), evening: evening({kola: 0})})), "arrivalOpen");
   assert.equal(leagueCardState(league({arrival: arrival({phase: "started", lastRound: true}), evening: evening({kola: 3})})), "tooLate");
   assert.equal(leagueCardState(league({arrival: arrival({phase: "started", left: true, lastRound: true}), evening: evening({kola: 3, lastTable: played(1, 3)})})), "tooLate");
+});
+
+test("before the start, a team that left once a Kolo was out early is Otišli ste; with no Kolo out it is asked again; a team that never came is still asked when a Kolo is out early (DECISIONS 119.8)", () => {
+  assert.equal(leagueCardState(league({arrival: arrival({phase: "open", left: true}), evening: evening({kola: 1, lastTable: played(1, 1)})})), "left");
+  assert.equal(leagueCardState(league({arrival: arrival({phase: "open", left: true}), evening: evening({kola: 0})})), "arrivalOpen");
+  assert.equal(leagueCardState(league({arrival: arrival({phase: "open"}), evening: evening({kola: 1})})), "arrivalOpen");
 });
 
 test("a two-place night that hasn't placed the team asks it to call the admin, in every phase (Liga 11); a ban comes first", () => {
@@ -146,6 +149,13 @@ test("the table's shape and Odlazimo under it: at a table after this Kolo, betwe
   assert.equal(leaveUnder("excluded", true), null);
   assert.equal(leaveUnder("done", true), null);
   assert.equal(leaveUnder("arrivalOpen", true), null);
+});
+
+test("a league team's Odlazimo before the start only takes Tu smo back; once a Kolo is out, or after the start, it leaves; at a table it is after this Kolo (DECISIONS 119.8)", () => {
+  assert.equal(leagueLeaveSheet("between", "open", 0), "beforeStart");
+  assert.equal(leagueLeaveSheet("between", "open", 1), "between");
+  assert.equal(leagueLeaveSheet("between", "started", 0), "between");
+  assert.equal(leagueLeaveSheet("atTable", "open", 1), "atTable");
 });
 
 test("the team's latest table among a tournament's published Kolos, its side, score and a bye; a draft doesn't count", () => {

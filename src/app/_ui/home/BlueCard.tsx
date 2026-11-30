@@ -11,7 +11,7 @@ import {isByeTeam} from "@/app/_lib/bye";
 import {asksAdmin, leagueArrivalPhase} from "@/app/_lib/leagueArrival";
 import {nightLabel, nightTimeLabel} from "@/app/_lib/nights";
 import {formatLabel} from "@/app/_lib/tournaments";
-import {blueTitle, isTableShape, lastTournamentTable, leagueCanLeave, leagueCardState, leaguePlaceRow, leaveUnder, nextKoloOf, tournamentCanLeave, tournamentCardState, tournamentPlaceRow, type BlueKind, type BlueState, type PlaceRow} from "@/app/_lib/ui/blueCard";
+import {blueTitle, isTableShape, lastTournamentTable, leagueCanLeave, leagueCardState, leagueLeaveSheet, leaguePlaceRow, leaveUnder, nextKoloOf, tournamentCanLeave, tournamentCardState, tournamentPlaceRow, type BlueKind, type BlueState, type PlaceRow} from "@/app/_lib/ui/blueCard";
 import {tableKolo} from "@/app/_lib/ui/livePanel";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
@@ -377,6 +377,9 @@ const WORDS = {
 // Odlazimo before the start: only the confirmation is taken back, so the team may still say it came
 const LEAVE_BEFORE_START = {label: "Odlazimo", title: "Odlazite?", text: "Potvrda dolaska se poništava. Ako ipak ostanete, ponovno potvrdite dolazak."};
 
+// a league team's Odlazimo sheet, as leagueLeaveSheet picks it
+const LEAGUE_LEAVE = {atTable: LEAVE_AT_TABLE, between: LEAVE_BETWEEN, beforeStart: LEAVE_BEFORE_START};
+
 const EXCLUDED_NOTE = "Organizator je vašu ekipu isključio iz turnira, najčešće zbog nedolaska za stol. Ako mislite da je riječ o pogrešci, javite se organizatoru.";
 
 // ---------- the card's own feedback ----------
@@ -481,9 +484,7 @@ export function LeagueBlueCard({league, night, today, openTable, onChanged}: {le
   const leaveKind = leaveUnder(state, leagueCanLeave(team));
   const leave = leaveKind && (
     <LeaveRow
-      // before the start and before any Kolo Odlazimo only takes the confirmation back (the server's withdrawal); once a
-      // Kolo is out the team leaves (arrivalEffect's koloOut)
-      {...(leaveKind === "atTable" ? LEAVE_AT_TABLE : team?.phase === "started" || (evening?.kola ?? 0) > 0 ? LEAVE_BETWEEN : LEAVE_BEFORE_START)}
+      {...LEAGUE_LEAVE[leagueLeaveSheet(leaveKind, team?.phase ?? null, evening?.kola ?? 0)]}
       onLeave={async () => {
         await leagueArrivalAPI(league.league_id, league.team_id, "leave");
         onChanged();
