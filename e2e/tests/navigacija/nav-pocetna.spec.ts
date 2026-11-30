@@ -1,5 +1,5 @@
 // Početna on the phone in its three statuses (REDESIGN_PLAN.md package 2, DECISIONS 109): 1 for a guest (Trešeta blok,
-// Lige i turniri, Sljedeća natjecanja), 2 for a player signed up for something coming (a blue card per competition,
+// Natjecanja, Sljedeća natjecanja), 2 for a player signed up for something coming (a blue card per competition,
 // then Sljedeća natjecanja), 3 while one of the player's competitions is played (its blue box on top). The old switch
 // Turniri · Liga, the tiles, the Burza card and the sponsors are gone.
 import {expect, test} from "../../helpers/fixtures";
@@ -24,10 +24,12 @@ async function expectNoOldParts(page: Page) {
   await expect(page.getByRole("region", {name: /[Ss]ponzor/})).toHaveCount(0);
 }
 
-test("gostova Početna je stanje 1: Trešeta blok, Lige i turniri i sljedeća natjecanja, sa Sva na Natjecanja", async ({as, db, world, healthy}) => {
+test("gostova Početna je stanje 1: Trešeta blok, Natjecanja i sljedeća natjecanja; kartica Natjecanja i Sva vode na Natjecanja", async ({as, db, world, healthy}) => {
   const page = await as("guest");
   await page.goto("/");
-  await expect(page.getByRole("region", {name: "Lige i turniri"})).toBeVisible();
+  // the card under Trešeta blok is a link to Natjecanja (the user, 30.11.), not the tab bar's Natjecanja
+  const competitions = page.getByRole("link", {name: /^Natjecanja\s*Igraj za rejting na turnirima i u ligama\.$/});
+  await expect(competitions).toBeVisible();
   await expect(page.getByRole("region", {name: "Tvoja natjecanja"})).toHaveCount(0);
   await expectNoOldParts(page);
 
@@ -63,6 +65,9 @@ test("gostova Početna je stanje 1: Trešeta blok, Lige i turniri i sljedeća na
   await page.goBack();
 
   await next.getByRole("link", {name: "Sva"}).click();
+  await expect(page).toHaveURL(/\/natjecanja$/);
+  await page.goBack();
+  await competitions.click();
   await expect(page).toHaveURL(/\/natjecanja$/);
   await page.goBack();
   await page.getByRole("link", {name: "Trešeta blok"}).click();

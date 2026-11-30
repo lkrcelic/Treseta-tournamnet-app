@@ -8,6 +8,8 @@ type CardProps = {
   children?: React.ReactNode;
   sx?: SxProps<Theme>;
   component?: React.ElementType;
+  // with component={TransitionLink}: a card that is a link
+  href?: string;
   id?: string;
   "aria-labelledby"?: string;
   "aria-label"?: string;

@@ -30,7 +30,7 @@ import React, {useEffect, useMemo, useRef, useState} from "react";
 
 // Početna on the phone ("Belatronika — navigacija" PocS1a, PocS2, PocS2b, PocS3*; REDESIGN_PLAN.md package 2), for a
 // player and for a guest (who always has status 1). homeState (_lib/ui/homeStatus.ts) picks the status:
-// 1 · signed up for nothing: Bela blok, Lige i turniri and Sljedeća natjecanja
+// 1 · signed up for nothing: Bela blok, Natjecanja and Sljedeća natjecanja
 // 2 · signed up: a blue card per competition, swiped sideways, nearest first, then Sljedeća natjecanja
 // 3 · a competition of the player's is being played: its blue box (Započni igru, Sljedeći stol, Ovo kolo pauzirate…)
 // and its standings and Kola under it
@@ -124,7 +124,8 @@ export default function PhoneHome() {
 
 // ---------- status 1 ----------
 
-// Bela blok first (PocS1a: "Igraš doma? Blok broji umjesto tebe."), then a line on the leagues and tournaments
+// Bela blok first (PocS1a: "Igraš doma? Blok broji umjesto tebe."), then Natjecanja: the leagues and tournaments, a
+// link to the Natjecanja tab (the user, 30.11.: "da piše Natjecanja … i da vodi na natjecanja")
 function Welcome() {
   return (
     <>
@@ -148,18 +149,19 @@ function Welcome() {
           <ChevronRightRoundedIcon aria-hidden />
         </Box>
       </Box>
-      <Card component="section" aria-label="Lige i turniri" sx={{p: "16px 18px", display: "flex", alignItems: "center", gap: "14px"}}>
+      <Card component={TransitionLink} href="/natjecanja" sx={{p: "16px 18px", display: "flex", alignItems: "center", gap: "14px", color: color.ink, textDecoration: "none"}}>
         <Box component="span" aria-hidden sx={{width: 48, height: 48, flex: "none", borderRadius: "14px", background: tint.green[12], color: color.green, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 24}}}>
           <EmojiEventsRoundedIcon />
         </Box>
-        <Box sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
+        <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
           <Box component="strong" sx={{fontSize: 16}}>
-            Lige i turniri
+            Natjecanja
           </Box>
           <Box component="span" sx={{fontSize: 13, color: color.muted}}>
             Igraj za rejting na turnirima i u ligama.
           </Box>
         </Box>
+        <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 22, color: color.faint}} />
       </Card>
     </>
   );
