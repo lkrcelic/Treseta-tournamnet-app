@@ -7,6 +7,7 @@ import useLeagues, {useSelectedLeagueId} from "@/app/_hooks/useLeagues";
 import useMySchedule from "@/app/_hooks/useMySchedule";
 import useNavStack from "@/app/_hooks/useNavStack";
 import {leagueNightString} from "@/app/_lib/dates";
+import {askableNights} from "@/app/_lib/burzaStatus";
 import {
   gatheringLabel,
   isSafeUrl,
@@ -53,8 +54,8 @@ type Shown = {
   slots: Record<string, Slot>;
   // the nights with their own time or place (marked with "!")
   own: Set<string>;
-  // the team's next night can get a substitute
-  canAsk: boolean;
+  // the night Nađi zamjenu asks for: the team's next night, the one after once tonight is played out (#75); null: none
+  askNight: string | null;
 };
 
 // A league tab's name: up to two lines, centred, then "…" (the whole name is its title)
@@ -115,7 +116,7 @@ export default function RasporedPage() {
       secondPlaces: current.secondPlaces ?? {},
       slots: current.slots ?? {},
       own: new Set(current.ownPlace ?? []),
-      canAsk: current.active,
+      askNight: current.active ? askableNights(current.nights, today, current.tonightPlayedOut === true)[0] ?? null : null,
     };
   } else if (otherId != null && other.nights) {
     shown = {
@@ -132,7 +133,7 @@ export default function RasporedPage() {
       secondPlaces: {},
       slots: {},
       own: new Set(other.nights.filter((n) => n.start_time || n.gathering_time || n.location).map((n) => n.date)),
-      canAsk: false,
+      askNight: null,
     };
   }
 
@@ -311,10 +312,10 @@ function Schedule({shown, today, desktop}: {shown: Shown; today: string; desktop
     </Box>
   );
 
-  const ask = shown.canAsk && next && (
+  const ask = shown.askNight && (
     <Box
       component={TransitionLink}
-      href={`/burza/novi/zamjena?league=${shown.leagueId}&night=${next}`}
+      href={`/burza/novi/zamjena?league=${shown.leagueId}&night=${shown.askNight}`}
       sx={{...buttonBase, flex: "none", height: 52, borderRadius: "16px", border: `1.5px solid ${color.borderControl}`, background: color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 16, fontWeight: 600, textDecoration: "none", "& svg": {fontSize: 22}}}
     >
       <PersonSearchRoundedIcon aria-hidden />

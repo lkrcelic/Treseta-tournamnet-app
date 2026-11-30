@@ -7,7 +7,7 @@ import {leagueNightString} from "@/app/_lib/dates";
 import {myTonight} from "@/app/_lib/service/league/arrival";
 import {effectiveLocation, effectiveTime, LOCATION_SELECT, nextNightIndex, NightLocation, secondLocationOf} from "@/app/_lib/nights";
 import {prisma} from "@/app/_lib/prisma";
-import {playedNightKeys} from "@/app/_lib/service/league/nights";
+import {playedNightKeys, tonightOverLeagues} from "@/app/_lib/service/league/nights";
 import {displayName} from "@/app/_lib/players/names";
 import {Viewer} from "@/app/_lib/players/privacy";
 import {PLAYER_PHOTO, photoContext} from "@/app/_lib/service/players/photos";
@@ -131,6 +131,9 @@ export async function mySchedule(viewer: Viewer): Promise<MySchedule> {
     const evening = evenings.get(`${l.league_id}|${l.team_id}`);
     if (evening) l.tonight = evening;
   }
+  // tonight's played-out nights (DECISIONS 104, 115): no substitute for them any more (#75)
+  const over = await tonightOverLeagues(Array.from(new Set(leagues.filter((l) => l.nights.includes(tonight)).map((l) => l.league_id))), tonight);
+  for (const l of leagues) if (over.has(l.league_id)) l.tonightPlayedOut = true;
 
   const next = (l: MyLeague) => {
     const i = nextNightIndex(l.nights, today);

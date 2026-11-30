@@ -6,7 +6,8 @@ import {invalidateMyBurza} from "@/app/_hooks/useMyBurza";
 import {LeagueOption} from "@/app/_hooks/useLeagues";
 import {BurzaCreateRequest, BurzaKind, BurzaPost, MyLeague} from "@/app/_interfaces/burza";
 import {leagueNightString} from "@/app/_lib/dates";
-import {nextNightIndex, nightLabel} from "@/app/_lib/nights";
+import {nightLabel} from "@/app/_lib/nights";
+import {askableNights} from "@/app/_lib/burzaStatus";
 import {isValidPhone, savesToProfile} from "@/app/_lib/phone";
 import {substituteRoster} from "@/app/_lib/ui/burza";
 import {color, font, tint} from "@/app/_styles/tokens";
@@ -72,15 +73,17 @@ export function SubstituteForm({
 }: FormProps & {leagues: MyLeague[]; preset: {league?: number; team?: number; night?: string; with?: number; note?: string}}) {
   // the night being played (until 08:00 still last evening's), so tonight is still the first choice under Večer (#19)
   const today = leagueNightString();
+  // the nights a league's team can ask for: from tonight on, without tonight once it is played out (#75)
+  const askable = (l: MyLeague) => askableNights(l.nights, today, l.tonightPlayedOut === true);
   // the leagues where the player's team is active and has nights left
-  const options = leagues.filter((l) => l.active && nextNightIndex(l.nights, today) >= 0);
+  const options = leagues.filter((l) => l.active && askable(l).length > 0);
   // the given league (and team, when the player's two teams play in it), else the first
   const [pick, setPick] = useState(() => {
     const exact = options.findIndex((l) => l.league_id === preset.league && l.team_id === preset.team);
     return exact >= 0 ? exact : Math.max(0, options.findIndex((l) => l.league_id === preset.league));
   });
   const league = options[pick] ?? null;
-  const nights = league ? league.nights.slice(nextNightIndex(league.nights, today)).slice(0, NIGHT_CHOICES) : [];
+  const nights = league ? askable(league).slice(0, NIGHT_CHOICES) : [];
   const [night, setNight] = useState<string | null>(() => (preset.night && nights.includes(preset.night) ? preset.night : nights[0] ?? null));
   // the team's active players, the player first ("Ja · ...") and picked: mostly they ask for themselves
   const players = league ? substituteRoster(league.players) : [];
@@ -98,7 +101,7 @@ export function SubstituteForm({
   const pickLeague = (i: number) => {
     const l = options[i];
     setPick(i);
-    const first = l.nights[nextNightIndex(l.nights, today)] ?? null;
+    const first = askable(l)[0] ?? null;
     setNight(first);
     setWithId(substituteRoster(l.players)[0]?.id ?? null);
   };

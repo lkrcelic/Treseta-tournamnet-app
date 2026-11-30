@@ -15,6 +15,7 @@ import {
   stillUpIds,
   SubstituteFacts,
   substituteError,
+  askableNights,
   twinFields,
 } from "../burzaStatus";
 import {
@@ -544,4 +545,28 @@ test("after midnight tonight's league night is still today for Raspored and Burz
   assert.equal(postStatus(ad, ctx), "ACTIVE");
   // a night that has really passed still expires
   assert.equal(nightGone({...ad, night: "2026-10-20"}, ctx), true);
+});
+
+// #75: tonight's night played out (every Kolo played, every table closed) is over for Burza before 08:00 makes it an
+// earlier night: Trebam zamjenu no longer offers it, a new ad for it is refused, and its ads are no longer up
+test("a played-out tonight is no longer a night to ask a substitute for, and its ads are over", () => {
+  const nights = ["2026-10-06", "2026-10-13", "2026-10-20", "2026-10-27"];
+  assert.deepEqual(askableNights(nights, "2026-10-13", false), ["2026-10-13", "2026-10-20", "2026-10-27"]);
+  assert.deepEqual(askableNights(nights, "2026-10-13", true), ["2026-10-20", "2026-10-27"]);
+  // a night that isn't tonight is offered as before
+  assert.deepEqual(askableNights(nights, "2026-10-14", true), ["2026-10-20", "2026-10-27"]);
+  assert.deepEqual(askableNights(["2026-10-13"], "2026-10-13", true), []);
+
+  const tonight: StatusPost = {...substitute, night: "2026-10-13"};
+  const over = {...ctx, playedOut: new Set([2])};
+  assert.equal(postStatus(tonight, over), "EXPIRED");
+  assert.ok(nightGone(tonight, over));
+  // next week's ad of the same league, and tonight's of another league, stay up
+  assert.equal(postStatus(substitute, over), "ACTIVE");
+  assert.equal(postStatus(tonight, {...ctx, playedOut: new Set([5])}), "ACTIVE");
+
+  const facts: SubstituteFacts = {admin: false, onTeam: true, teamInLeague: true, withOnTeam: true, night: "2026-10-13", leagueNight: true, today: "2026-10-13"};
+  assert.equal(substituteError(facts, "create"), null);
+  assert.equal(substituteError({...facts, playedOut: true}, "create"), "Ta večer je već odigrana.");
+  assert.equal(substituteError({...facts, playedOut: true}, "repost"), "Odaberi novu večer.");
 });

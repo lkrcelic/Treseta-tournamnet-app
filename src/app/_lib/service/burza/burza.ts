@@ -23,7 +23,7 @@ import {prisma} from "@/app/_lib/prisma";
 import {PhotoContext, photoContext, PLAYER_PHOTO, TEAM_PHOTO} from "@/app/_lib/service/players/photos";
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
 import {isAdmin} from "@/app/_lib/service/auth/requireUser";
-import {nightValue} from "@/app/_lib/service/league/nights";
+import {nightValue, tonightOverLeagues} from "@/app/_lib/service/league/nights";
 import {displayName} from "@/app/_lib/players/names";
 import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {Player, Prisma} from "@prisma/client";
@@ -82,7 +82,10 @@ async function statusContext(db: Tx, posts: {kind: BurzaKind; league_id: number 
   const nightRows = leagueIds.length
     ? await db.leagueNight.findMany({where: {league_id: {in: leagueIds}, night: {gte: nightValue(today)}}, select: {league_id: true, night: true}})
     : [];
-  return {today, nights: new Set(nightRows.map((n) => `${n.league_id}|${isoDate(n.night)}`))};
+  // a league whose night tonight is played out has no substitute ads for it any more (#75)
+  const tonightIds = Array.from(new Set(nightRows.filter((n) => isoDate(n.night) === today).map((n) => n.league_id)));
+  const playedOut = await tonightOverLeagues(tonightIds, today, db);
+  return {today, nights: new Set(nightRows.map((n) => `${n.league_id}|${isoDate(n.night)}`)), playedOut};
 }
 
 async function viewContext(viewer: Player | null, posts: PostRow[]): Promise<ViewContext> {
@@ -300,6 +303,7 @@ async function substituteFacts(
   });
   if (!team) return null;
   const players = team.teamPlayers.map((tp) => tp.player_id);
+  const today = leagueNightString();
   const leagueNight = ad.night != null && (await tx.leagueNight.count({where: {league_id: ad.league_id, night: nightValue(ad.night)}})) > 0;
   return {
     admin: isAdmin(user),
@@ -309,7 +313,8 @@ async function substituteFacts(
     withOnTeam: team.teamPlayers.some((tp) => tp.player_id === ad.with_player_id && tp.player.active),
     night: ad.night,
     leagueNight,
-    today: leagueNightString(),
+    today,
+    playedOut: ad.night === today && leagueNight && (await tonightOverLeagues([ad.league_id], today, tx)).has(ad.league_id),
   };
 }
 

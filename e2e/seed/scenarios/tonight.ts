@@ -263,13 +263,54 @@ export async function seedScenarioLeagues(ctx: Ctx, people: People, freeTeams: T
   }
   ctx.catalog.leagues.scorepad.tonight = ctx.tonightString;
 
+  // Tonight played out (#75): both Kolos published and every table closed, so Burza no longer takes tonight; next
+  // week is still on the calendar. The first team's first active player has an open substitute ad for tonight, posted
+  // while the night was being played.
+  const playedOutTeams = take(4);
+  const playedOut = await scenarioLeague(ctx, people, "playedOut", "E2E · Odigrana večer", playedOutTeams, null);
+  const playedOutId = playedOut.built.league.league_id;
+  const nextWeek = addDays(ctx.tonight, 7);
+  await ctx.prisma.leagueNight.create({data: {league_id: playedOutId, night: nextWeek}});
+  await ctx.prisma.league.update({where: {league_id: playedOutId}, data: {end_date: nextWeek}});
+  await batch(ctx, playedOut.built, playedOutTeams.map((t) => t.team_id), 2, [], new Map());
+  await approveNight(playedOutId, ctx.tonightString);
+  await publishNight(playedOutId, ctx.tonightString);
+  for (const r of await tonightTables(ctx, playedOutId)) {
+    if (r.team2_id === BYE_TEAM_ID) continue;
+    await playLiveTable(
+      ctx,
+      rng,
+      {roundId: r.id, team1: r.team1_id, team2: r.team2_id, matchesPerRound: 2, declarations: true, edge: edgeOf(playedOut.strength, r.team1_id, r.team2_id)},
+      people.activeRosters,
+      {finished: 2},
+    );
+  }
+  ctx.catalog.leagues.playedOut.tonight = ctx.tonightString;
+  const [asker, mate] = people.activeRosters.get(playedOutTeams[0].team_id)!;
+  const askerRow = await ctx.prisma.player.findUniqueOrThrow({where: {id: asker}});
+  ctx.catalog.accounts.playedOut = {id: asker, username: askerRow.username, role: askerRow.player_role, teams: [playedOutTeams[0].team_id]};
+  ctx.catalog.teams.playedOut = {id: playedOutTeams[0].team_id, name: playedOutTeams[0].team_name};
+  const ad = await ctx.prisma.marketPost.create({
+    data: {
+      kind: "SUBSTITUTE",
+      player_id: asker,
+      league_id: playedOutId,
+      team_id: playedOutTeams[0].team_id,
+      night: ctx.tonight,
+      with_player_id: mate,
+      phone: askerRow.phone ?? "+385 91 234 5678",
+      created_at: new Date(ctx.now.getTime() - 2 * 3_600_000),
+    },
+  });
+  ctx.catalog.ads.substitutePlayedOut = {id: ad.id, kind: ad.kind, open: false};
+
   // Each scenario team has a player who opens Početna without the birth-date or "Pušiš li?" sheet, so a test can log
   // that team in on Početna: its first active player finishes onboarding (the generated ones are like production,
   // ~60% with a birth date, ~45% answered)
-  const firstActive = [...newRoundTeams, ...arrivalTeams, ...scorepadTeams].map((t) => (people.activeRosters.get(t.team_id) ?? [])[0]).filter((id) => id != null);
+  const firstActive = [...newRoundTeams, ...arrivalTeams, ...scorepadTeams, ...playedOutTeams].map((t) => (people.activeRosters.get(t.team_id) ?? [])[0]).filter((id) => id != null);
   await ctx.prisma.player.updateMany({where: {id: {in: firstActive}, birth_date: null}, data: {birth_date: new Date("1986-05-14")}});
   await ctx.prisma.player.updateMany({where: {id: {in: firstActive}, smoker_answered: false}, data: {smoker_answered: true, smoker: false}});
-  ctx.log(`scenario leagues: newRound, arrival, scorepad (${tables.length} tables)`);
+  ctx.log(`scenario leagues: newRound, arrival, scorepad, playedOut (${tables.length} tables)`);
   return pool;
 }
 

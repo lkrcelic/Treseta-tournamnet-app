@@ -15,12 +15,21 @@ export type StatusContext = {
   today: string;
   // "leagueId|YYYY-MM-DD" of the league nights from today on (a substitute ad whose night was removed is over)
   nights: Set<string>;
+  // the leagues whose night `today` is already played out (DECISIONS 104, 115): its substitute ads are over (#75)
+  playedOut?: Set<number>;
 };
 
 // A substitute ad whose night has passed or was taken off the league's nights: publishing it again needs a new night
 export function nightGone(p: StatusPost, ctx: StatusContext): boolean {
   if (p.kind !== "SUBSTITUTE" || !p.night) return false;
+  if (p.night === ctx.today && p.league_id != null && ctx.playedOut?.has(p.league_id)) return true;
   return p.night < ctx.today || !ctx.nights.has(`${p.league_id}|${p.night}`);
+}
+
+// The nights Trebam zamjenu offers, in date order: from today on, without tonight once its night is played out (#75:
+// every Kolo played, so no team needs a substitute for it any more, though until 08:00 it is still "today")
+export function askableNights(nights: string[], today: string, tonightPlayedOut: boolean): string[] {
+  return nights.filter((n) => n > today || (n === today && !tonightPlayedOut));
 }
 
 // Closed by hand beats expired. A substitute ad expires after its night (it is still up on the night itself), a
@@ -54,6 +63,7 @@ export type SubstituteFacts = {
   night: string | null; // the night the ad goes up on
   leagueNight: boolean; // the league plays that night
   today: string;
+  playedOut?: boolean; // the night is tonight's and already played out (#75)
 };
 
 // The same rules for a new ad and for one published again (Moji oglasi), each said its own way
@@ -63,6 +73,7 @@ const SUBSTITUTE_COPY = {
     league: "Ekipa ne igra u ovoj ligi.",
     with: "Igrač s kojim zamjena igra mora biti u ekipi.",
     past: "Ta večer je već prošla.",
+    over: "Ta večer je već odigrana.",
     night: "Liga te večeri ne igra.",
   },
   repost: {
@@ -70,6 +81,7 @@ const SUBSTITUTE_COPY = {
     league: "Ekipa više ne igra u toj ligi.",
     with: "Igrač s kojim zamjena igra više nije u ekipi.",
     past: "Odaberi novu večer.",
+    over: "Odaberi novu večer.",
     night: "Odaberi novu večer.",
   },
 } as const;
@@ -81,6 +93,7 @@ export function substituteError(f: SubstituteFacts, mode: "create" | "repost"): 
   if (!f.teamInLeague) return copy.league;
   if (!f.withOnTeam) return copy.with;
   if (!f.night || f.night < f.today) return copy.past;
+  if (f.night === f.today && f.playedOut) return copy.over;
   if (!f.leagueNight) return copy.night;
   return null;
 }

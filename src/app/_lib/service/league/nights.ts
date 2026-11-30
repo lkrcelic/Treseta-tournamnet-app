@@ -43,8 +43,11 @@ function checkSecondPlace(first: number | null, leagueFirst: number | null, seco
 type TonightTable = {league_id: number; round_number: number | null; open: boolean; location_slot: number | null; team1_id: number; team2_id: number};
 
 // Tonight's published tables of these leagues, as tonightOver reads them
-async function tonightTables(leagueIds: number[], tonight: string): Promise<TonightTable[]> {
-  return prisma.$queryRaw<TonightTable[]>`
+// db: a transaction's client when read inside one (Burza's checks), else the shared client
+type Db = Prisma.TransactionClient | typeof prisma;
+
+async function tonightTables(leagueIds: number[], tonight: string, db: Db = prisma): Promise<TonightTable[]> {
+  return db.$queryRaw<TonightTable[]>`
       SELECT lr.league_id, r.round_number, r.open, r.location_slot, r.team1_id, r.team2_id
       FROM "LeagueRound" lr
                JOIN "Round" r ON r.id = lr.round_id
@@ -55,10 +58,10 @@ async function tonightTables(leagueIds: number[], tonight: string): Promise<Toni
 
 // The places of tonight's two-place nights that have something tonight: a team Podjela put there, or a table of any
 // status (a Skica too), by league
-async function slotsInUse(leagueIds: number[], tonight: string): Promise<Map<number, Set<number>>> {
+async function slotsInUse(leagueIds: number[], tonight: string, db: Db = prisma): Promise<Map<number, Set<number>>> {
   const used = new Map<number, Set<number>>();
   if (leagueIds.length === 0) return used;
-  const rows = await prisma.$queryRaw<{league_id: number; slot: number}[]>`
+  const rows = await db.$queryRaw<{league_id: number; slot: number}[]>`
       SELECT league_id, slot
       FROM "LeagueNightTeam"
       WHERE league_id IN (${Prisma.join(leagueIds)})
@@ -97,18 +100,18 @@ function playedOut(tables: TonightTable[], night: TonightNight | null, leagueRou
 
 // The leagues (of those given) whose night tonight is played out (playedOut). Before 08:00 that ends the night for
 // Natjecanja (Uživo → Završeno) as Potvrda dolaska already ends it; at 08:00 the date does.
-export async function tonightOverLeagues(leagueIds: number[], tonight: string = leagueNightString()): Promise<Set<number>> {
+export async function tonightOverLeagues(leagueIds: number[], tonight: string = leagueNightString(), db: Db = prisma): Promise<Set<number>> {
   const over = new Set<number>();
   if (leagueIds.length === 0) return over;
   const [tables, leagues] = await Promise.all([
-    tonightTables(leagueIds, tonight),
-    prisma.league.findMany({
+    tonightTables(leagueIds, tonight, db),
+    db.league.findMany({
       where: {league_id: {in: leagueIds}},
       select: {league_id: true, rounds_per_night: true, nights: {where: {night: nightValue(tonight)}, select: {rounds_per_night: true, second_location_id: true}}},
     }),
   ]);
   const twoPlaces = leagues.filter((l) => l.nights[0]?.second_location_id != null).map((l) => l.league_id);
-  const used = await slotsInUse(twoPlaces, tonight);
+  const used = await slotsInUse(twoPlaces, tonight, db);
   for (const l of leagues) {
     const n = l.nights[0];
     const own = tables.filter((t) => Number(t.league_id) === l.league_id);
