@@ -7,7 +7,7 @@ import useNightDraft from "@/app/_hooks/useNightDraft";
 import {DraftRound} from "@/app/_interfaces/round";
 import {isByeTeam} from "@/app/_lib/bye";
 import {ConferenceOf} from "@/app/_lib/conferences";
-import {draftCounts, publishedAtLabel, publishLabel, publishNote, roundName, RoundStatus} from "@/app/_lib/roundStatus";
+import {draftCounts, draftGone, draftGoneNote, publishedAtLabel, publishLabel, publishNote, roundName, RoundStatus} from "@/app/_lib/roundStatus";
 import {draftTableRows, tableCount} from "@/app/_lib/ui/tables";
 import {ConfirmRemove, EditToggle, NewTableButton, PairDialog, RowActions, useTableEdits} from "@/app/league/[leagueId]/daily-standings/ui/RoundEditing";
 import {count, NOUN, weekdayDate} from "@/app/_lib/ui/text";
@@ -100,6 +100,8 @@ export default function DraftView({
   const counts = draftCounts(rounds);
   const allOut = counts.unpublished === 0;
   const lastOut = rounds.map((r) => r.publishedAt).filter((t): t is string => t != null).sort().pop() ?? null;
+  const gone = draftGone(rounds, night.gone ?? []);
+  const publishable = counts.approved > 0 && !gone.blocks;
 
   return (
     <Box sx={grid}>
@@ -175,26 +177,27 @@ export default function DraftView({
                   </Box>
                 )}
               </Box>
+              {gone.names.length > 0 && <GoneAlert names={gone.names} />}
               <Box
                 component="button"
                 type="button"
                 onClick={publish}
-                disabled={counts.approved === 0 || busy != null}
+                disabled={!publishable || busy != null}
                 aria-busy={busy === "publish" || undefined}
                 sx={{
                   ...buttonBase,
                   height: 60,
                   borderRadius: "18px",
-                  background: counts.approved ? color.navy : color.lineFill,
-                  color: counts.approved ? color.white : color.faint,
+                  background: publishable ? color.navy : color.lineFill,
+                  color: publishable ? color.white : color.faint,
                   fontSize: 18,
                   fontWeight: 600,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   gap: "10px",
-                  boxShadow: counts.approved ? shadow.action : "none",
-                  "&:disabled": {cursor: counts.approved ? "progress" : "not-allowed"},
+                  boxShadow: publishable ? shadow.action : "none",
+                  "&:disabled": {cursor: publishable ? "progress" : "not-allowed"},
                   "& svg": {fontSize: 24},
                 }}
               >
@@ -218,6 +221,16 @@ export default function DraftView({
           </>
         )}
       </Box>
+    </Box>
+  );
+}
+
+// A team of the Skica isn't here any more (DECISIONS 121): red, over Objavi, as a tournament's stale draft (DECISIONS 71)
+export function GoneAlert({names}: {names: string[]}) {
+  return (
+    <Box role="alert" sx={{flex: "none", display: "flex", gap: "8px", p: "10px 12px", borderRadius: "14px", background: tint.red[10], color: color.red, fontSize: 14, lineHeight: 1.4, fontWeight: 600, "& svg": {fontSize: 20, flex: "none"}}}>
+      <WarningRoundedIcon aria-hidden />
+      {draftGoneNote(names)}
     </Box>
   );
 }

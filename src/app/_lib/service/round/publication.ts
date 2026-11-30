@@ -4,8 +4,9 @@ import {teamLabel} from "@/app/_lib/bye";
 import {recalcTeamScores} from "@/app/_lib/service/admin/recalc";
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
 import {nightValue} from "@/app/_lib/service/league/nights";
+import {lockArrivals, notHereTonight} from "@/app/_lib/service/league/arrival";
 import {InvalidResultError} from "@/app/_lib/validation/validateResult";
-import {approvalStatus, draftLetters, NO_DRAFT, NOTHING_APPROVED, placeLastPublished, PUBLISHED_ROUND, publishNumbers, RoundStatus, roundStatusOf, roundsToApprove, roundsToDiscard, roundsToPublish} from "@/app/_lib/roundStatus";
+import {approvalStatus, draftGone, draftGoneNote, draftLetters, NO_DRAFT, NOTHING_APPROVED, placeLastPublished, PUBLISHED_ROUND, publishNumbers, RoundStatus, roundStatusOf, roundsToApprove, roundsToDiscard, roundsToPublish} from "@/app/_lib/roundStatus";
 import {Slot} from "@/app/_lib/locations";
 import {DraftNight, DraftRound} from "@/app/_interfaces/round";
 
@@ -48,6 +49,9 @@ export async function getDraftNight(leagueId: number, date: string, slot: Slot |
     },
   });
   if (tables.length === 0) return null;
+  // tonight's teams of the Skica that aren't here any more (DECISIONS 121)
+  const waiting = tables.filter((t) => t.status !== "PUBLISHED");
+  const gone = await notHereTonight(leagueId, date, waiting.flatMap((t) => [t.team1.team_id, t.team2.team_id]));
 
   const byNumber = new Map<number, typeof tables>();
   for (const t of tables) byNumber.set(t.round_number!, [...(byNumber.get(t.round_number!) ?? []), t]);
@@ -69,7 +73,7 @@ export async function getDraftNight(leagueId: number, date: string, slot: Slot |
       })),
     };
   });
-  return {date, slot, rounds};
+  return {date, slot, rounds, gone};
 }
 
 export type RoundApproval = {leagueId: number; date: string; roundNumber: number; status: RoundStatus};
@@ -124,12 +128,22 @@ export async function publishNight(leagueId: number, date: string, slot: Slot | 
   return prisma.$transaction(
     async (tx) => {
       await lockLeague(tx, leagueId);
+      // and the arrivals', so a team's Ipak otkazujemo or Odlazimo is either before Objavi (and stops it below) or
+      // after it (and is then a leave, as once a Kolo is out: DECISIONS 119.8)
+      await lockArrivals(tx, leagueId);
       const tables = await tx.round.findMany({
         where: nightTables(leagueId, date, slot),
-        select: {id: true, round_number: true, status: true, open: true, team1_id: true, team2_id: true, draft_order: true},
+        select: {id: true, round_number: true, status: true, open: true, team1_id: true, team2_id: true, draft_order: true, team1: {select: {team_name: true}}, team2: {select: {team_name: true}}},
       });
       const approved = roundsToPublish(tables);
       if (approved.length === 0) throw new InvalidResultError(NOTHING_APPROVED);
+      // a team that isn't here any more on a night with Potvrda dolaska is moved (Uredi stolove) before it goes out
+      // (Bela's DECISIONS 121; Treseta has no bans on league nights, so no ban check here)
+      const gone = await notHereTonight(leagueId, date, approved.flatMap((t) => [t.team1_id, t.team2_id]), tx);
+      if (gone.length > 0) {
+        const named = [{status: "APPROVED" as const, tables: approved.map((t) => ({team1: {id: t.team1_id, name: t.team1.team_name}, team2: {id: t.team2_id, name: t.team2.team_name}}))}];
+        throw new InvalidResultError(`Skica se ne može objaviti. ${draftGoneNote(draftGone(named, gone).names)}`);
+      }
 
       const last = slot == null ? await lastPublished(tx, leagueId) : await placeLast(tx, leagueId, date, slot);
       const waiting = new Map<number, typeof tables>();

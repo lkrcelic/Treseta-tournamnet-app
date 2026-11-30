@@ -5,6 +5,8 @@ import {test} from "node:test";
 import {
   approvalStatus,
   draftCounts,
+  draftGone,
+  draftGoneNote,
   draftLetter,
   draftLetters,
   NOTHING_APPROVED,
@@ -198,3 +200,34 @@ test("approved rounds are numbered in their letter order after the league's last
   assert.deepEqual([numbers.get(18), numbers.get(20), numbers.get(19)], [5, 6, 7]);
 });
 
+
+// DECISIONS 121: a team that took Tu smo back, pressed Odlazimo or was switched off after Novo kolo paired it
+const table = (a: [number, string], b: [number, string]) => ({team1: {id: a[0], name: a[1]}, team2: {id: b[0], name: b[1]}});
+const LAV: [number, string] = [1, "Lav"];
+const ORAO: [number, string] = [2, "Orao"];
+const VUK: [number, string] = [3, "Vuk"];
+const ZEC: [number, string] = [4, "Zec"];
+
+test("a team that isn't here any more is named in the Skica, and Objavi waits only while it sits at an approved round", () => {
+  const night = (a: RoundStatus, b: RoundStatus) => [
+    {status: a, tables: [table(LAV, ORAO), table(VUK, ZEC)]},
+    {status: b, tables: [table(LAV, VUK), table(ORAO, ZEC)]},
+  ];
+  // nobody left: nothing to say
+  assert.deepEqual(draftGone(night("APPROVED", "APPROVED"), []), {names: [], blocks: false});
+  // Lav left: named once, though it sits in both rounds; an approved round with it holds Objavi
+  assert.deepEqual(draftGone(night("APPROVED", "DRAFT"), [LAV[0]]), {names: ["Lav"], blocks: true});
+  // only drafts: the Skica says so, Objavi has nothing approved to hold anyway
+  assert.deepEqual(draftGone(night("DRAFT", "DRAFT"), [LAV[0]]), {names: ["Lav"], blocks: false});
+  // a round already out doesn't count: what was played was played
+  assert.deepEqual(draftGone(night("PUBLISHED", "DRAFT"), [ZEC[0]]), {names: ["Zec"], blocks: false});
+  assert.deepEqual(draftGone([{status: "PUBLISHED", tables: [table(LAV, ORAO)]}], [LAV[0]]), {names: [], blocks: false});
+  // two teams in the order of the tables
+  assert.deepEqual(draftGone(night("APPROVED", "APPROVED"), [ZEC[0], ORAO[0]]), {names: ["Orao", "Zec"], blocks: true});
+});
+
+test("the Skica's words for teams that aren't here: one, two or three of them", () => {
+  assert.equal(draftGoneNote(["Lav"]), "Nakon što je skica složena, Lav više nije tu. Uredi stolove ili odbaci skicu pa složi kolo ponovo.");
+  assert.equal(draftGoneNote(["Lav", "Orao"]), "Nakon što je skica složena, Lav i Orao više nisu tu. Uredi stolove ili odbaci skicu pa složi kolo ponovo.");
+  assert.equal(draftGoneNote(["Lav", "Orao", "Vuk"]), "Nakon što je skica složena, Lav, Orao i Vuk više nisu tu. Uredi stolove ili odbaci skicu pa složi kolo ponovo.");
+});

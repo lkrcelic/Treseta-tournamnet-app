@@ -9,10 +9,10 @@ import useLeagueRounds from "@/app/_hooks/useLeagueRounds";
 import useNightPlaces from "@/app/_hooks/useNightPlaces";
 import {Slot} from "@/app/_lib/locations";
 import {PlaceSegment} from "@/app/_ui/league/PlacePicker";
-import {DraftPlace} from "@/app/league/[leagueId]/manage/DraftView";
+import {DraftPlace, GoneAlert} from "@/app/league/[leagueId]/manage/DraftView";
 import {DraftRound} from "@/app/_interfaces/round";
 import {nightLabel} from "@/app/_lib/nights";
-import {draftCounts, publishedTimeLabel, publishLabel, publishNote, roundName, RoundStatus} from "@/app/_lib/roundStatus";
+import {draftCounts, draftGone, publishedTimeLabel, publishLabel, publishNote, roundName, RoundStatus} from "@/app/_lib/roundStatus";
 import {draftTableRows, tableCount, TableRow} from "@/app/_lib/ui/tables";
 import {isByeTeam} from "@/app/_lib/bye";
 import {count, NOUN} from "@/app/_lib/ui/text";
@@ -86,6 +86,9 @@ function DraftPhoneAt({leagueId, date, place, placeSwitch, onChanged}: {leagueId
   const counts = draftCounts(rounds);
   const allOut = rounds.length > 0 && counts.unpublished === 0;
   const lastOut = rounds.map((r) => r.publishedAt).filter((t): t is string => t != null).sort().pop() ?? null;
+  // a team of the Skica that isn't here any more holds Objavi (DECISIONS 121)
+  const gone = draftGone(rounds, night?.gone ?? []);
+  const publishable = counts.approved > 0 && !gone.blocks;
 
   // Uredi stolove: a round not published yet; another round (or this one published) ends it
   const editable = round != null && round.status !== "PUBLISHED";
@@ -223,14 +226,15 @@ function DraftPhoneAt({leagueId, date, place, placeSwitch, onChanged}: {leagueId
                       </Box>
                     )}
                   </Box>
+                  {gone.names.length > 0 && <GoneAlert names={gone.names} />}
                   <PrimaryButton
                     icon={<PublishRoundedIcon />}
                     onClick={d.publish}
-                    disabled={counts.approved === 0}
+                    disabled={!publishable}
                     loading={d.busy === "publish"}
-                    bg={counts.approved ? color.navy : color.lineFill}
-                    ink={counts.approved ? color.white : color.faint}
-                    sx={counts.approved ? undefined : {opacity: 1, boxShadow: "none"}}
+                    bg={publishable ? color.navy : color.lineFill}
+                    ink={publishable ? color.white : color.faint}
+                    sx={publishable ? undefined : {opacity: 1, boxShadow: "none"}}
                   >
                     {publishLabel(counts)}
                   </PrimaryButton>

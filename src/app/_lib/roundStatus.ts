@@ -125,6 +125,28 @@ export function draftCounts(rounds: {status: RoundStatus}[]): DraftCounts {
   };
 }
 
+// Skica on a night with Potvrda dolaska: the teams at its rounds not published yet that aren't here any more (gone:
+// their ids, from the server). After Novo kolo paired them a team took Tu smo back, pressed Odlazimo or was switched
+// off; as a tournament's stale draft (DECISIONS 71), the Skica says so and Objavi waits while one of them sits at an
+// approved round, until Uredi stolove moves it, the Skica is made again or the team is here again (DECISIONS 121).
+// names: in the order of the tables; blocks: Objavi has to wait.
+export function draftGone(
+  rounds: {status: RoundStatus; tables: {team1: {id: number; name: string}; team2: {id: number; name: string}}[]}[],
+  gone: readonly number[]
+): {names: string[]; blocks: boolean} {
+  const out = new Set(gone);
+  const at = (r: (typeof rounds)[number]) => r.tables.flatMap((t) => [t.team1, t.team2]).filter((team) => out.has(team.id));
+  const waiting = rounds.filter((r) => r.status !== "PUBLISHED");
+  const names = Array.from(new Set(waiting.flatMap((r) => at(r).map((team) => team.name))));
+  return {names, blocks: waiting.some((r) => r.status === "APPROVED" && at(r).length > 0)};
+}
+
+// The words of it, over Objavi and in the server's refusal: "Nakon što je skica složena, Lav više nije tu. …"
+export function draftGoneNote(names: readonly string[]): string {
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} i ${names[names.length - 1]}` : (names[0] ?? "");
+  return `Nakon što je skica složena, ${list} ${names.length > 1 ? "više nisu tu" : "više nije tu"}. Uredi stolove ili odbaci skicu pa složi kolo ponovo.`;
+}
+
 // The publish button: "Objavi odobrena kola · 1/2" (approved / not published yet)
 export function publishLabel(c: DraftCounts): string {
   return `Objavi odobrena kola · ${c.approved}/${c.unpublished}`;

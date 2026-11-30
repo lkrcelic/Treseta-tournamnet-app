@@ -120,8 +120,9 @@ test("liga na Početnoj nakon početka: Odlazimo između kola pita prije, ekipa 
   const rounds = await setNightRounds(night.admin, night.league.id, night.night, 2);
   try {
     await db.leagueNight.update({where: {league_id_night: key}, data: {gathering_time: null, start_time: "00:00"}});
-    // the team said Tu smo before it sat down, as every team at a table of a night with a start time has
-    await db.leagueArrival.create({data: {...key, team_id: home.id}});
+    // both teams said Tu smo before they sat down, as every team at a table of a night with a start time has (Objavi
+    // refuses a Skica with a team that isn't here: DECISIONS 121)
+    await db.leagueArrival.createMany({data: [home.id, away.id].map((team_id) => ({...key, team_id}))});
     const table = await publishTable(night.admin, db, night.league.id, night.night, [home.id, away.id]);
     await playLeagueTable(night.admin, db, table.roundId);
     const page = await as(phone);
@@ -165,7 +166,8 @@ test("liga na Početnoj prije početka, a kolo je već izašlo: Odlazimo između
   const rounds = await setNightRounds(night.admin, night.league.id, night.night, 2);
   try {
     await db.leagueNight.update({where: {league_id_night: key}, data: {gathering_time: "00:00", start_time: "23:59"}});
-    await db.leagueArrival.create({data: {...key, team_id: home.id}});
+    // both teams said Tu smo before they sat down (Objavi refuses a Skica with a team that isn't here: DECISIONS 121)
+    await db.leagueArrival.createMany({data: [home.id, away.id].map((team_id) => ({...key, team_id}))});
     const table = await publishTable(night.admin, db, night.league.id, night.night, [home.id, away.id]);
     await playLeagueTable(night.admin, db, table.roundId);
     const page = await as(phone);

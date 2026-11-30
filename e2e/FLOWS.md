@@ -8,6 +8,7 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | --- | --- | --- |
 | Prijava kroz API i Početna | igrač | `tests/smoke/baza.spec.ts` › a player logged in through the API lands on Početna |
 | Novo kolo → Tko igra večeras → Kreiraj → Skica → Odobri sva → Objavi → Dnevni poredak | admin | `tests/liga/c1-novo-kolo.spec.ts` › the admin creates tonight's Kolo with Novo kolo, approves and publishes it, and Dnevni poredak shows it |
+| Skica s ekipom koja više nije tu (Odlazimo nakon Skice): Objavi odbijen, Skica je imenuje, objava kad je ekipa opet tu (Belin DECISIONS 121) | admin, igrač | `tests/liga/c1-skica-nije-tu.spec.ts` › ekipa iz odobrene Skice koja stisne Odlazimo: Objavi je odbijen, Skica je imenuje i ne da objaviti dok ekipa nije opet tu |
 | Tko igra (zamjena igrača) i upis igre: Zvanja 3/4, 11-split | igrač | `tests/liga/c1-stol.spec.ts` › Tko igra starts the table, and hands entered with zvanja and the keypad are listed with their totals |
 | Ručno i „s ovim dosta” (pobjeda s manje bodova, Završi meč) | igrač | `tests/liga/c1-stol.spec.ts` › a custom hand that takes both teams past 41 asks "s ovim dosta", and the team that called it wins with fewer points |
 | Ručno bez poziva („Ne, nitko nije zvao”) | igrač | `tests/liga/c1-stol.spec.ts` › a custom hand below the target asks nothing, and "Ne, nitko nije zvao" leaves the match to the points |

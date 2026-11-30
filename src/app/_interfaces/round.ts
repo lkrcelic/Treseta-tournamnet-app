@@ -80,7 +80,8 @@ export type DraftRound = {
   tables: DraftTable[];
 };
 
-// slot: the place of a two-place night whose Skica it is (null: a one-place night)
-export type DraftNight = {date: string; slot: Slot | null; rounds: DraftRound[]};
+// slot: the place of a two-place night whose Skica it is (null: a one-place night); gone: the teams of its rounds not
+// published yet that aren't here any more on tonight's night with Potvrda dolaska (draftGone, DECISIONS 121)
+export type DraftNight = {date: string; slot: Slot | null; rounds: DraftRound[]; gone: number[]};
 export type RoundResponse = z.infer<typeof RoundResponseValidation>;
 export type RoundExtendedResponse = z.infer<typeof RoundExtendedResponseValidation>;

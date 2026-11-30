@@ -9,6 +9,7 @@ import {displayName} from "@/app/_lib/players/names";
 import {Viewer} from "@/app/_lib/players/privacy";
 import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
+import {isByeTeam} from "@/app/_lib/bye";
 
 // Potvrda dolaska in the league (DECISIONS #73): Tu smo on a night of the league that has a start time, from half an
 // hour before it until 08:00; Ipak otkazujemo before the start and Odlazimo after it; and the admin's switches in Novo
@@ -18,9 +19,11 @@ type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
 
 // pg_advisory_xact_lock(ARRIVAL_LOCK, leagueId): one arrival change of a league at a time. The two-number form never
-// meets the league's one-number lock, which round creation holds while it pairs.
+// meets the league's one-number lock, which round creation holds while it pairs. Objavi (publishNight) takes both, the
+// league's first, so a team's Ipak otkazujemo or Odlazimo comes before or after it, never in the middle; nothing takes
+// them the other way round.
 const ARRIVAL_LOCK = 7301;
-const lockArrivals = (tx: Tx, leagueId: number) => tx.$executeRaw`SELECT pg_advisory_xact_lock(${ARRIVAL_LOCK}::int, ${leagueId}::int)`;
+export const lockArrivals = (tx: Tx, leagueId: number) => tx.$executeRaw`SELECT pg_advisory_xact_lock(${ARRIVAL_LOCK}::int, ${leagueId}::int)`;
 
 const nightValue = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const timesOf = (w: LeagueArrivalWindow): LeagueArrivalTimes => ({opens: w.opens.toISOString(), start: w.start.toISOString(), closes: w.closes.toISOString()});
@@ -212,6 +215,19 @@ export async function teamArrivalAction(leagueId: number, teamId: number, viewer
     }
     return myTonightFor(tx, leagueId, teamId, tonight.night, tonight.window);
   });
+}
+
+// Skica (DECISIONS 121): of these teams, the ones that aren't here tonight (no Tu smo, or it left). Only tonight's night
+// of a league with Potvrda dolaska asks, the one Novo kolo pairs the teams that are here on; on another night, or one
+// without a start time, every team may play. The bye isn't a team that comes.
+export async function notHereTonight(leagueId: number, night: string, teamIds: number[], db: Db = prisma, now = new Date()): Promise<number[]> {
+  const ids = Array.from(new Set(teamIds.filter((id) => !isByeTeam(id))));
+  if (ids.length === 0) return [];
+  const tonight = await tonightOf(leagueId, now, db);
+  if (!tonight?.window || tonight.night !== night) return [];
+  const rows = await db.leagueArrival.findMany({where: {league_id: leagueId, night: nightValue(night), team_id: {in: ids}}, select: {team_id: true, left_at: true}});
+  const byTeam = new Map(rows.map((r) => [r.team_id, r]));
+  return ids.filter((id) => !isHere(byTeam.get(id)));
 }
 
 // The card of one team (after its button), read inside the button's transaction

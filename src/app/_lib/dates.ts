@@ -21,9 +21,20 @@ export const NIGHT_ENDS_AT_HOUR = 8;
 // and the live dot follow it, so a night that runs past midnight stays one night. The player's screens of the night
 // being played follow it too, so at 02:00 tonight is still "Večeras" and not "Odigrano": Raspored, Početna's Sljedeća
 // večer card and Burza's nights and ad expiry (#19). A plain calendar day (a birth date, the admin's Datumi, a
-// tournament's date) is leagueDateString.
+// tournament's date) is leagueDateString. It reads the Zagreb clock's hour, not eight hours back: on the Sundays the
+// clocks change those eight hours are seven or nine on the clock, and the night must still end at 08:00 on the clock,
+// as leagueArrivalWindow's closes and leagueMoment count it.
 export function leagueNightString(moment: Date = new Date()): string {
-  return leagueDateString(new Date(moment.getTime() - NIGHT_ENDS_AT_HOUR * 60 * 60 * 1000));
+  const day = leagueDateString(moment);
+  if (leagueHour(moment) >= NIGHT_ENDS_AT_HOUR) return day;
+  const before = new Date(`${day}T00:00:00.000Z`);
+  before.setUTCDate(before.getUTCDate() - 1);
+  return before.toISOString().slice(0, 10);
+}
+
+// The hour (0–23) a moment shows on the league's clock
+function leagueHour(moment: Date): number {
+  return Number(new Intl.DateTimeFormat("en-GB", {timeZone: LEAGUE_TIME_ZONE, hour: "2-digit", hourCycle: "h23"}).format(moment));
 }
 
 // The league night as a Date at UTC midnight, as a round's round_date is stored
