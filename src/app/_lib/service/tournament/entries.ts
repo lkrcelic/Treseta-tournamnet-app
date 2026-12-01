@@ -1,7 +1,7 @@
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/app/_lib/prisma";
 import {Viewer} from "@/app/_lib/players/privacy";
-import {isAdminRole} from "@/app/_lib/players/admin";
+import {canManageTournament} from "@/app/_lib/auth/ownership";
 import {displayName} from "@/app/_lib/players/names";
 import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
@@ -158,14 +158,15 @@ async function assertNotEntered(tx: Tx, tournamentId: number, playerIds: number[
   throw new InvalidResultError(`${displayName(who)} je već prijavljen s ekipom ${entry.team.team_name}.`);
 }
 
-// Odjavi ekipu (a player of the team) or Makni ekipu (an admin), before the tournament starts. A team that was in
-// frees its place for the first team waiting, which comes in without a notice.
+// Odjavi ekipu (a player of the team) or Makni ekipu (whoever manages the tournament: an admin, or the organizer on
+// their own, DECISIONS #86, #84), before the tournament starts. A team that was in frees its place for the first team
+// waiting, which comes in without a notice.
 export async function signOff(tournamentId: number, teamId: number, viewer: Viewer): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const t = await lockOpenTournament(tx, tournamentId);
     const entry = await tx.tournamentTeam.findUnique({where: {tournament_id_team_id: {tournament_id: tournamentId, team_id: teamId}}});
     if (!entry) throw new NotFoundError("Ekipa nije prijavljena na ovaj turnir.");
-    if (!isAdminRole(viewer)) {
+    if (!canManageTournament(viewer, t)) {
       const member = await tx.teamPlayer.count({where: {team_id: teamId, player_id: viewer.id}});
       if (!member) throw new InvalidResultError("Možeš odjaviti samo ekipu u kojoj igraš.");
     }

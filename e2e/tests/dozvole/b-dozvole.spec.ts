@@ -282,8 +282,7 @@ const ROWS: Row[] = [
   ...ownership({method: "POST", route: "/api/admin/tournaments/[id]/teams", body: INVALID, guard: MANAGE, allowed: refused(400, "Turnir je završen: prijave i lista čekanja se više ne mijenjaju.")}, (t) => ({id: t.id})),
   ...ownership({method: "PATCH", route: "/api/admin/tournaments/[id]/teams/[teamId]", body: INVALID, guard: MANAGE, allowed: refused(400, "Turnir je završen: prijave i lista čekanja se više ne mijenjaju.")}, (t) => ({id: t.id, teamId: t.team})),
   ...ownership({method: "DELETE", route: "/api/admin/tournaments/[id]/teams/[teamId]", guard: MANAGE, allowed: refused(400, "Turnir je završen: prijave i lista čekanja se više ne mijenjaju.")}, (t) => ({id: t.id, teamId: t.team})),
-  // BUG (Bela #84, open; shared code): Makni ekipu on the organizer's own tournament before its start, which DECISIONS #86
-  // gives them (sign-ups)
+  // Makni ekipu on the organizer's own tournament before its start, which DECISIONS #86 gives them (sign-ups; #84)
   {
     method: "DELETE",
     route: "/api/admin/tournaments/[id]/teams/[teamId]",
@@ -293,11 +292,7 @@ const ROWS: Row[] = [
     allowed: status(200),
     // the admin's would take the team out too
     as: {admin: SKIP},
-    bug: {
-      role: "organizer",
-      text: "Bela #84: signOff lets only the ADMIN role remove a team they don't play in, so the organizer's Makni ekipu on their own tournament is 400 Možeš odjaviti samo ekipu u kojoj igraš.",
-    },
-    // once it works the team is out: back in, as it was
+    // the team is out: back in, as it was
     keep: async (db, i) => {
       const key = {tournament_id_team_id: {tournament_id: i.upcomingOwnTournament.id, team_id: i.upcomingOwnTournament.team}};
       const entry = await db.tournamentTeam.findUniqueOrThrow({where: key});

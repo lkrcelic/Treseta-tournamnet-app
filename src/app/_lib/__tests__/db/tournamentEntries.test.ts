@@ -119,6 +119,25 @@ test("full: the team over the limit goes to WAITING, and a sign-off lets the fir
   assert.deepEqual([await statusOf(id, t.B), await statusOf(id, t.C), await statusOf(id, F)], ["REGISTERED", "REGISTERED", null]);
 });
 
+// #84: Makni ekipu is the tournament's manager's (DECISIONS #86): the organizer takes any team off their own tournament
+// before it starts, as the admin does, but not off another organizer's
+test("Makni ekipu: the organizer takes a team off their own tournament, not off someone else's", async () => {
+  const organizer = {id: await player("org1"), player_role: "ORGANIZER"};
+  const other = {id: await player("org2"), player_role: "ORGANIZER"};
+  const own = await tournament({max_teams: 2});
+  await prisma.tournament.update({where: {tournament_id: own}, data: {created_by: organizer.id}});
+  assert.equal(await adminAddTeam(own, t.A), "REGISTERED");
+  assert.equal(await adminAddTeam(own, t.B), "REGISTERED");
+  assert.equal(await adminAddTeam(own, t.C), "WAITING");
+
+  await assert.rejects(signOff(own, t.A, other), /samo ekipu u kojoj igraš/);
+  assert.equal(await statusOf(own, t.A), "REGISTERED", "another organizer's Makni changes nothing");
+
+  await signOff(own, t.A, organizer);
+  assert.equal(await statusOf(own, t.A), null);
+  assert.equal(await statusOf(own, t.C), "REGISTERED", "the first team waiting comes in, as after the admin's Makni");
+});
+
 test("Ubaci u turnir: a waiting team comes in and the limit grows by one", async () => {
   const id = await tournament({max_teams: 2});
   assert.equal(await adminAddTeam(id, t.A), "REGISTERED");
