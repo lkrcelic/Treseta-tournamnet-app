@@ -390,7 +390,7 @@ const handStep = (hand: "[resultId]" | "new", step: "zvanja" | "score"): Row => 
 const manageView = (view: string, label: string, admin: Expect): Row => ({
   route: `/league/[leagueId]/manage · ${label}`,
   path: (ids) => `/league/${ids.league}/manage?view=${view}`,
-  all: per(desktopOnly, says(NO_RIGHT)),
+  all: per(desktopOnly, "home"),
   admin,
 });
 
@@ -472,19 +472,13 @@ export const PAGES: Row[] = [
   },
   {route: "/league/current/[[...page]] · nepostojeća", path: () => "/league/current/nepostoji", all: notFound},
   // the league's admin screens: the admin's on both; anyone else's phone says it is edited on the computer, and the
-  // computer refuses
-  {route: "/league/[leagueId]/manage", path: (ids) => `/league/${ids.league}/manage`, all: per(desktopOnly, says(NO_RIGHT)), admin: h("Upravljanje ligom")},
+  // computer sends them to Početna (issue #87)
+  {route: "/league/[leagueId]/manage", path: (ids) => `/league/${ids.league}/manage`, all: per(desktopOnly, "home"), admin: h("Upravljanje ligom")},
   // Treseta's own views of it: the teams with their conferences, Podaci with the conferences card, the next night's
   // Podjela between two places, and the Kola merged across places (BELA_SYNC.md · Conferences, Lokacije). The world's
   // leagues have no conferences and no night at two places, so these are their empty states.
   manageView("teams", "Ekipe (konferencije)", h("Upravljanje ligom")),
-  // BUG (Bela #87): on the computer a player and an organizer get Podaci in full (the league's form, Okupljanje and the
-  // Konferencije card with Dodaj konferencije), since its reads are public and nothing refuses them. Shared code (the
-  // manage page lets anyone in on the computer), not fixed in Bela yet.
-  {
-    ...manageView("details", "Podaci (konferencije)", per(h("Upravljanje ligom"), h("Konferencije"))),
-    all: per(desktopOnly, bug("Bela #87: on the computer Upravljanje ligom · Podaci shows the league's form and Konferencije to a player and an organizer instead of refusing them", REFUSED)),
-  },
+  manageView("details", "Podaci (konferencije)", per(h("Upravljanje ligom"), h("Konferencije"))),
   // Podjela opens on the computer only when the next night has two places (manage/page.tsx), else it is Novo kolo; the
   // phone's Podjela ekipa says the night has one place
   manageView("split", "Podjela", per(h("Podjela ekipa"), h("Upravljanje ligom"))),
@@ -498,12 +492,7 @@ export const PAGES: Row[] = [
   {
     route: "/league/new",
     path: () => "/league/new",
-    // BUG (Bela #87): on the computer a player and an organizer get the admin's Nova liga form (with every team and its
-    // players). Shared code, not fixed in Bela yet.
-    all: per(
-      desktopOnly,
-      bug("Bela #87: on the computer /league/new shows the admin's Nova liga form to a player and an organizer instead of refusing them", REFUSED),
-    ),
+    all: per(desktopOnly, "home"),
     admin: h("Nova liga"),
   },
   // Lokacije (Treseta's own, lokacije/page.tsx): the admin's, who alone may change places (location.manage); anyone
@@ -597,8 +586,8 @@ export const PAGES: Row[] = [
   {
     route: "/turniri/novi",
     path: () => "/turniri/novi",
-    // BUG (Bela #87): on the computer a player gets the Novi turnir form. Shared code, not fixed in Bela yet.
-    player: per(desktopOnly, bug("Bela #87: on the computer /turniri/novi shows the Novi turnir form to a player instead of refusing them", REFUSED)),
+    // a player's phone says it is made on the computer, and the computer sends them to Početna (issue #87)
+    player: per(desktopOnly, "home"),
     all: h("Novi turnir"),
   },
 ];

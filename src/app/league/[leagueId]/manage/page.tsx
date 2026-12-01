@@ -1,5 +1,6 @@
 "use client";
 
+import useHomeUnless from "@/app/_hooks/useHomeUnless";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import ManagePhone from "@/app/_ui/admin/ManagePhone";
 import useLeagues from "@/app/_hooks/useLeagues";
@@ -102,11 +103,12 @@ function removalNote(played: number | null): string {
 }
 
 // Upravljanje ligom: the desktop's, or the admin's phone screens (DECISIONS #59); anyone else on the phone is told it
-// is edited on the computer
+// is edited on the computer; on the computer they are sent to Početna (issue #87)
 export default function ManageLeague() {
   const isDesktop = useIsDesktop();
   const adminPhone = useManagePhone("league.manage");
-  if (isDesktop) return <ManageLeagueDesktop />;
+  const allowed = useHomeUnless("league.manage", isDesktop);
+  if (isDesktop) return allowed ? <ManageLeagueDesktop /> : null;
   return adminPhone ? <ManagePhone /> : <DesktopOnlyNote />;
 }
 

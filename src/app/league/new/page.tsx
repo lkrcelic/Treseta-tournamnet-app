@@ -1,5 +1,6 @@
 "use client";
 
+import useHomeUnless from "@/app/_hooks/useHomeUnless";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import NewLeaguePhone from "@/app/_ui/admin/NewLeaguePhone";
 import {timesError, TimesFields} from "@/app/_ui/admin/GatheringForm";
@@ -49,11 +50,12 @@ const DAY_NAMES = ["ponedjeljak", "utorak", "srijeda", "četvrtak", "petak", "su
 type TeamItem = {id: number; name: string; players: string};
 
 // Nova liga: the desktop's, or the admin's phone screen (DECISIONS #59); anyone else on the phone is told it is made on
-// the computer
+// the computer; on the computer they are sent to Početna (issue #87)
 export default function CreateLeague() {
   const isDesktop = useIsDesktop();
   const adminPhone = useManagePhone("league.manage");
-  if (isDesktop) return <CreateLeagueDesktop />;
+  const allowed = useHomeUnless("league.manage", isDesktop);
+  if (isDesktop) return allowed ? <CreateLeagueDesktop /> : null;
   return adminPhone ? <NewLeaguePhone /> : <DesktopOnlyNote />;
 }
 
