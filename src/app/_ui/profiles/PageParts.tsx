@@ -201,9 +201,14 @@ export function PageStatus<T>({
 // ---------- the cream header card ----------
 
 // The phone name's size: 32 px, or smaller (down to 22 px) when its longest word would be wider than the name's box
-// (100cqi; it happens on a phone under about 380 px wide), so a team name breaks only between words (DECISIONS #44). A
-// letter of the display face is at most about .56 em wide ("VuglecBrežani" 6.7 em at 32 px); a longer word still breaks.
-const phoneTitleSize = (title: string) => `clamp(22px, calc(100cqi / ${Math.max(1, 0.56 * longestWord(title)).toFixed(2)}), 32px)`;
+// (100cqi less the room of a tag next to it; it happens on a phone under about 380 px wide), so a team name breaks only
+// between words (DECISIONS #44). A letter of the display face is at most about .56 em wide ("VuglecBrežani" 6.7 em at
+// 32 px); a longer word still breaks.
+const phoneTitleSize = (title: string, reserve: number) =>
+  `clamp(22px, calc((100cqi - ${reserve}px) / ${Math.max(1, 0.56 * longestWord(title)).toFixed(2)}), 32px)`;
+// The room a phone nameTag takes from the name: on the phone it is only the admin's 44 px rename pencil, after the
+// row's 10 px gap (#95)
+const PHONE_NAME_TAG = 44 + 10;
 
 // The header card of a Team page (13a/13f) and of a desktop Player page (13g): the initials, the name (and "Neaktivan"
 // after it), "Tvoja ekipa" in the top right corner, an optional block on the right (the player's rating) and the
@@ -301,7 +306,7 @@ export function HeroCard({
                   : // only a word longer than the whole line at the smallest size breaks
                     {
                       fontSize: 32,
-                      "@supports (width: 1cqi)": {fontSize: phoneTitleSize(title)},
+                      "@supports (width: 1cqi)": {fontSize: phoneTitleSize(title, nameTag != null ? PHONE_NAME_TAG : 0)},
                       lineHeight: 1.02,
                       letterSpacing: "-.02em",
                       textWrap: "pretty",
