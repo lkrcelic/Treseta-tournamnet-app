@@ -486,7 +486,8 @@ export const PAGES: Row[] = [
   {
     route: "/createRound",
     path: () => "/createRound",
-    all: per(desktopOnly, at("Novo kolo", novoKolo, says(NO_RIGHT))),
+    // on the computer it forwards to Upravljanje ligom, which sends whoever doesn't manage the league to Početna (#87)
+    all: per(desktopOnly, "home"),
     admin: per(at("Novo kolo", novoKolo, h("Novo kolo")), at("Novo kolo", novoKolo, h("Upravljanje ligom"))),
   },
   {
