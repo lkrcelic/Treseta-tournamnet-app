@@ -3,80 +3,24 @@ import {STATUS} from "@/app/_lib/statusCodes";
 import {prisma} from "@/app/_lib/prisma";
 import {requireUser} from "@/app/_lib/service/auth/requireUser";
 import {PUBLISHED_ROUND} from "@/app/_lib/roundStatus";
+import {roundsQuery} from "@/app/_lib/roundsQuery";
+import {errorResponse} from "@/app/_lib/apiErrors";
 import {photoContext, TEAM_PHOTO} from "@/app/_lib/service/players/photos";
 
 // A night's tables (Dnevni poredak, the menu's live dot): published rounds only, for admins too (their drafts are on
 // Upravljanje ligom · Skica). Each team comes with its photo_url for the tables' avatars (only a photo the viewer may
-// see; null = the team's letter).
+// see; null = the team's letter). Only for a night, a league or a team (roundsQuery, #97).
 export async function GET(request: NextRequest) {
   const auth = await requireUser(request);
   if (auth.response) return auth.response;
   try {
-    const searchParams = request.nextUrl.searchParams;
-
-    const roundDate = searchParams.get('round_date');
-    // open = the round isn't finished; active = one of its matches is being played right now
-    const open = searchParams.get('open');
-    const active = searchParams.get('active');
-    const roundNumber = searchParams.get('round_number');
-    const teamId = searchParams.get('team_id');
-    const leagueId = searchParams.get('league_id');
-
-    const whereClause: Record<string, unknown> = {...PUBLISHED_ROUND};
-    const includeExtra: Record<string, unknown> = {};
-
-    if (roundDate) {
-      const dateStr = new Date(roundDate).toISOString().split('T')[0];
-      whereClause.round_date = {
-        equals: new Date(dateStr)
-      };
-
-      includeExtra.ongoingMatches = {
-        select: {
-          id: true,
-          player_pair1_score: true,
-          player_pair2_score: true,
-          },
-        };
-      // the finished matches' scores: a closed table shows each team's point difference (as the standings count it)
-      includeExtra.matches = {
-        select: {
-          player_pair1_score: true,
-          player_pair2_score: true,
-        },
-      };
-    }
-
-    if (open !== null) {
-      whereClause.open = open === 'true';
-    }
-
-    if (active !== null) {
-      whereClause.active = active === 'true';
-    }
-
-    if (roundNumber) {
-      whereClause.round_number = parseInt(roundNumber);
-    }
-
-    if (teamId) {
-      const teamIdNum = parseInt(teamId);
-      whereClause.OR = [
-        {team1_id: teamIdNum},
-        {team2_id: teamIdNum}
-      ];
-    }
-
-    if (leagueId) {
-      whereClause.leagueRounds = {
-        some: {
-          league_id: parseInt(leagueId)
-        }
-      };
+    const query = roundsQuery(request.nextUrl.searchParams);
+    if ("error" in query) {
+      return NextResponse.json({error: query.error}, {status: STATUS.BadRequest});
     }
 
     const rounds = await prisma.round.findMany({
-      where: whereClause,
+      where: {...query.where, ...PUBLISHED_ROUND},
       include: {
         team1: {
           select: {
@@ -92,12 +36,20 @@ export async function GET(request: NextRequest) {
             ...TEAM_PHOTO,
           },
         },
-        ...(includeExtra as object),
+        // the night's tables: the scores of the match being played and of the finished ones (a closed table shows
+        // each team's point difference, as the standings count it)
+        ...(query.withScores
+          ? {
+              ongoingMatches: {select: {id: true, player_pair1_score: true, player_pair2_score: true}},
+              matches: {select: {player_pair1_score: true, player_pair2_score: true}},
+            }
+          : {}),
       },
       orderBy: [
         {round_number: 'asc'},
         {id: 'asc'}
       ],
+      take: query.take,
     });
 
     const photos = await photoContext(auth.user);
@@ -112,7 +64,6 @@ export async function GET(request: NextRequest) {
       {status: STATUS.OK}
     );
   } catch (error) {
-    console.error("Error fetching rounds:", error);
-    return NextResponse.json({error: "Kola se nisu učitala."}, {status: STATUS.BadRequest});
+    return errorResponse(error, "Kola se nisu učitala.");
   }
 }

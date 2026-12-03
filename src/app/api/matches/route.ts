@@ -1,28 +1,13 @@
 // src/app/api/matches/route.ts
 
-import {prisma} from "@/app/_lib/prisma";
 import {NextRequest, NextResponse} from "next/server";
 import {STATUS} from "@/app/_lib/statusCodes";
 import {MatchRequestValidation} from "@/app/_interfaces/match";
 import {finishOngoingMatch, MatchAlreadyFinishedError} from "@/app/_lib/service/match/finishOngoingMatch";
-import {canPlayRound, notYourRoundResponse, requireAdmin, requireUser} from "@/app/_lib/service/auth/requireUser";
+import {canPlayRound, notYourRoundResponse, requireUser} from "@/app/_lib/service/auth/requireUser";
 import {getRoundIdOfOngoingMatch} from "@/app/_lib/service/ongoingMatch/getRoundId";
 import {errorResponse} from "@/app/_lib/apiErrors";
 import {afterTableClosed} from "@/app/_lib/service/tournament/kola";
-
-export async function GET(request: NextRequest) {
-  const auth = await requireAdmin(request);
-  if (auth.response) return auth.response;
-
-  try {
-    // TODO?: implement limit/offset
-    const allMatches = await prisma.match.findMany();
-
-    return NextResponse.json(allMatches, {status: STATUS.OK});
-  } catch (error) {
-    return NextResponse.json({error: "Mečevi se nisu učitali."}, {status: STATUS.ServerError});
-  }
-}
 
 // Finishes an ongoing match. Responds with what happens next:
 // {roundId, roundFinished, nextOngoingMatchId} - either the next match to play or the finished round.
