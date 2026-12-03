@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {movementShown, rankMovement, TeamTotals} from "../movement";
+import {movementShown, rankMovement, TeamTotals, totalsUntil} from "../movement";
+import {BYE_TEAM_ID} from "../bye";
 import {leagueEnded} from "../league";
 import {movementNote, movementView, NO_MOVEMENT, readLeagueStandings, toStandingsRows} from "../ui/standings";
 
@@ -103,4 +104,31 @@ test("the standings answer: rows with their +/−, shown only with a night to co
   // a bare list (before the +/−) still reads, without it
   assert.equal(readLeagueStandings([row]).items.length, 1);
   assert.equal(toStandingsRows([{...row, movement: undefined}])[0].movement, null);
+});
+
+test("the table after an earlier night counts only the tables played by then, from the tables already read (#98)", () => {
+  const [A, B, C, D, E] = [1, 2, 3, 4, 5];
+  const table = (team1_id: number, team2_id: number, team1_wins: number, team2_wins: number, diff: number, round_date: string | null) =>
+    ({team1_id, team2_id, team1_wins, team2_wins, diff, round_date});
+  const tables = [
+    // an old table without a date counts as earlier than every night
+    table(D, E, 0, 2, -50, null),
+    // night 1: A beats B 2:0, C and D draw 1:1, E has the bye
+    table(A, B, 2, 0, 802, "2025-01-07"),
+    table(C, D, 1, 1, -100, "2025-01-07"),
+    table(E, BYE_TEAM_ID, 2, 0, 602, "2025-01-07"),
+    // night 2: B beats C 2:0
+    table(B, C, 2, 0, 2002, "2025-01-14"),
+  ];
+  // a win 2 points, a draw 1, a loss 0; the loser's difference is the winner's turned round; the bye gets no row
+  assert.deepEqual(Object.fromEntries(totalsUntil(tables, "2025-01-07")), {
+    [A]: {rounds_played: 1, score: 2, point_difference: 802},
+    [B]: {rounds_played: 1, score: 0, point_difference: -802},
+    [C]: {rounds_played: 1, score: 1, point_difference: -100},
+    [D]: {rounds_played: 2, score: 1, point_difference: 50},
+    [E]: {rounds_played: 2, score: 4, point_difference: 652},
+  });
+  assert.deepEqual(totalsUntil(tables, "2025-01-14").get(B), {rounds_played: 2, score: 2, point_difference: 1200});
+  // before any night only the undated table counts
+  assert.deepEqual(Array.from(totalsUntil(tables, "2024-12-31").keys()), [D, E]);
 });

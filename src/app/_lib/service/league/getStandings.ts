@@ -3,7 +3,7 @@ import {Prisma, TeamScore} from "@prisma/client";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import {leaguesEnded} from "@/app/_lib/service/league/ended";
 import {LEAGUE_DRAW_POINTS, LEAGUE_WIN_POINTS, LeagueRow, LeagueTable, needsHeadToHead, rankLeague} from "@/app/_lib/leagueOrder";
-import {movementShown, rankMovement, TeamTotals} from "@/app/_lib/movement";
+import {movementShown, rankMovement, TeamTotals, totalsUntil} from "@/app/_lib/movement";
 import {getRoundDatesByLeagueId} from "@/app/_lib/service/league/getRoundDatesById";
 
 export type LeagueStandingsRow = Omit<TeamScore, "id"> & {id: number | null; team: {team_name: string}};
@@ -109,9 +109,9 @@ export async function getLeagueStandingsWithMovement(league_id: number): Promise
   if (!show || since == null) return {standings: rows.map((r) => ({...r, movement: null})), showMovement: false, movementSince: null};
 
   const current: TeamTotals[] = rows.map(numbersOf);
-  // the head-to-head then counts the tables played by then, as standingsUntil counts the numbers
+  // the numbers and the head-to-head then count the tables played by then, from the tables already read (#98)
   const tablesThen = tables.filter((t) => t.round_date == null || t.round_date <= since);
-  const movement = rankMovement(current, await standingsUntil(league_id, since), tablesThen);
+  const movement = rankMovement(current, totalsUntil(tables, since), tablesThen);
   return {standings: rows.map((r) => ({...r, movement: movement.get(r.team_id) ?? null})), showMovement: true, movementSince: since};
 }
 
@@ -120,6 +120,8 @@ type Totals = Omit<TeamTotals, "team_id" | "name">;
 // The season table as it was after a night: what TeamScore holds (update_team_score), counting only the published
 // rounds closed on or before that date. A round without a date counts as earlier, as it counts in TeamScore. Points by
 // LEAGUE_WIN_POINTS / LEAGUE_DRAW_POINTS, as update_team_score counts them (db/standings.test.ts compares the two).
+// Ukupni poredak's +/− takes these numbers from leagueTables' rows (totalsUntil, movement.ts) instead; this SQL stays as
+// the reference the db test holds totalsUntil and TeamScore to.
 export async function standingsUntil(league_id: number, night: string): Promise<Map<number, Totals>> {
   const rows = await prisma.$queryRaw<(Totals & {team_id: number})[]>`
       WITH closed AS (SELECT r.id, r.team1_id, r.team2_id, r.team1_wins, r.team2_wins

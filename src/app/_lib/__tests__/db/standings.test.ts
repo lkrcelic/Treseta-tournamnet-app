@@ -4,14 +4,16 @@ import {prisma} from "@/app/_lib/prisma";
 import {finishOngoingMatch} from "@/app/_lib/service/match/finishOngoingMatch";
 import {closeRound} from "@/app/_lib/service/round/finish";
 import {createByeMatches} from "@/app/_lib/service/round/insertPairRounds";
-import {getLeagueStandings, standingsUntil} from "@/app/_lib/service/league/getStandings";
+import {getLeagueStandings, leagueTables, standingsUntil} from "@/app/_lib/service/league/getStandings";
+import {totalsUntil} from "@/app/_lib/movement";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 
 // Ukupni poredak against a real Postgres: the numbers of the table come from TeamScore (update_team_score, the latest
 // one of the migrations) and the +/− from standingsUntil's own SQL. Both write "win 2, draw 1" (LEAGUE_WIN_POINTS in
 // leagueOrder.ts); this checks they agree on two nights of wins, draws, a loss and a bye, and that getLeagueStandings
-// orders them by points, then difference, with a team that hasn't played listed last with zeros. Run with
+// orders them by points, then difference, with a team that hasn't played listed last with zeros. totalsUntil, which
+// the +/− uses (#98), sums leagueTables' rows to the same numbers. Run with
 // `npm run test:db` and DATABASE_URL on a throwaway database with the migrations applied. Never point it at production.
 
 const tag = `st${Date.now()}`;
@@ -76,6 +78,7 @@ test("standingsUntil counts the points as TeamScore does, night by night", async
   await bye(E, night1);
 
   assert.deepEqual(await standingsUntil(leagueId, night1), await stored());
+  assert.deepEqual(totalsUntil(await leagueTables(leagueId), night1), await stored());
   assert.deepEqual(Object.fromEntries(await standingsUntil(leagueId, night1)), {
     [A]: {rounds_played: 1, score: 2, point_difference: 32},
     [B]: {rounds_played: 1, score: 0, point_difference: -32},
@@ -90,8 +93,10 @@ test("standingsUntil counts the points as TeamScore does, night by night", async
   await bye(D, night2);
 
   assert.deepEqual(await standingsUntil(leagueId, night2), await stored());
+  assert.deepEqual(totalsUntil(await leagueTables(leagueId), night2), await stored());
   // the night before still reads as it was
   assert.equal((await standingsUntil(leagueId, night1)).get(B)?.score, 0);
+  assert.deepEqual(totalsUntil(await leagueTables(leagueId), night1), await standingsUntil(leagueId, night1));
 });
 
 test("getLeagueStandings: points, then the difference, and a team that hasn't played last with zeros", async () => {
