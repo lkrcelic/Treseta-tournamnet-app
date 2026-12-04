@@ -27,3 +27,16 @@ export function runningHands(rows: {left: number; right: number}[]): RunningHand
     };
   });
 }
+
+// Which hand the admin's scorepad brings into view of its hand list (issue 102), the ids in the order played:
+// - a hand just corrected step by step: that hand;
+// - the list just shown (the table opened, or back from entering a hand: seen null): the newest;
+// - a hand that wasn't there before (Ručno, or another phone's, on the 15 s refresh): the newest;
+// - otherwise null, and the list stays where the admin scrolled it.
+export function handToShow(ids: number[], seen: number[] | null, corrected: number | null): number | null {
+  if (ids.length === 0) return null;
+  const newest = ids[ids.length - 1];
+  if (corrected != null && ids.includes(corrected)) return corrected;
+  if (seen == null) return newest;
+  return ids.some((id) => !seen.includes(id)) ? newest : null;
+}

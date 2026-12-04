@@ -3,6 +3,7 @@
 import {addHandAPI, deleteHandAPI, finishTableMatchAPI, getTablePadAPI, HandTarget, NoWinnerError, updateHandAPI} from "@/app/_fetchers/admin/daily";
 import {NoWinnerAsk, NoWinnerConfirm} from "./NoWinnerConfirm";
 import {PadHand, PadMatch, TablePad} from "@/app/_interfaces/adminHand";
+import {handToShow} from "@/app/_lib/ui/handRows";
 import {currentMatchNumber, matchSlots, matchTabSub, padPlayedHands, roundWins} from "@/app/_lib/tableOverview";
 import {
   addZvanje,
@@ -63,7 +64,7 @@ import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import {Box} from "@mui/material";
 import {useParams, useSearchParams} from "next/navigation";
 import {UnlockBox} from "@/app/_ui/admin/UnlockTable";
-import React, {useCallback, useEffect, useState} from "react";
+import React, {useCallback, useEffect, useRef, useState} from "react";
 
 const THRESHOLD = MATCH_THRESHOLD;
 // Bela's numbers: 2 the zvanja, 3 the players' keypad (the typed team's points and the rest of 11). 1 (Bela's trump
@@ -268,6 +269,34 @@ function MatchPhone({
   const editingId = igra && igra !== "new" ? Number(igra) : null;
   const editing = editingId != null ? match?.hands.find((h) => h.id === editingId) ?? null : null;
 
+  // The hand that matters, in view of the list (issue 102): on opening the table and after a new hand the newest, back
+  // from correcting a hand step by step that hand. seenHands: the hands the list showed last, null while it isn't on
+  // screen (the steps); corrected: the hand just corrected step by step. Only once the address is the board's again:
+  // a saved step shows the board for a moment before going back in history, and the steps open again over it.
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const seenHands = useRef<number[] | null>(null);
+  const corrected = useRef<number | null>(null);
+  const onBoard = match != null && !(korak && igra);
+  const handIds = onBoard ? match.hands.map((h) => h.id).join(",") : null;
+  useEffect(() => {
+    if (handIds == null) {
+      seenHands.current = null;
+      return;
+    }
+    const ids = handIds ? handIds.split(",").map(Number) : [];
+    const shown = seenHands.current != null;
+    const show = handToShow(ids, seenHands.current, corrected.current);
+    seenHands.current = ids;
+    corrected.current = null;
+    const list = listRef.current;
+    const row = show == null ? null : list?.querySelectorAll("li")[ids.indexOf(show)];
+    if (!list || !row) return;
+    const r = row.getBoundingClientRect();
+    const l = list.getBoundingClientRect();
+    const by = r.bottom > l.bottom ? r.bottom - l.bottom : r.top < l.top ? r.top - l.top : 0;
+    if (by) list.scrollBy({top: by, behavior: shown ? "smooth" : "auto"});
+  }, [handIds]);
+
   // the hand opened (or a reload in the middle of entering it): the entry starts from it, or empty. A custom hand
   // corrected on the keypad becomes a normal one: it starts afresh.
   useEffect(() => {
@@ -348,6 +377,7 @@ function MatchPhone({
         await reload();
         setNoWinner(null);
         setSaving(false);
+        corrected.current = editing ? editing.id : null;
         toBoard();
       } catch (e) {
         if (e instanceof NoWinnerError && !allow) setNoWinner({text: e.message, action: "Spremi svejedno", retry: () => save(true)});
@@ -495,7 +525,7 @@ function MatchPhone({
             none of this, whichever match is open */}
         {viewDone && <UnlockBox pad={pad} onDone={reload} />}
       </Box>
-      <HandList rows={match.hands.map((h) => ({id: h.id, left: h.total1, right: h.total2}))} onOpen={openSheet} sx={{mt: "14px"}} />
+      <HandList rows={match.hands.map((h) => ({id: h.id, left: h.total1, right: h.total2}))} onOpen={openSheet} listRef={listRef} sx={{mt: "14px"}} />
       {/* Upiši igru (Završi meč once the match being played is won) and Custom: a finished match takes hands too */}
       {action && (
         <Box sx={{flex: "none", pt: "14px", display: "flex", flexDirection: "column", gap: "10px"}}>
