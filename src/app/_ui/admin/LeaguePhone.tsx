@@ -13,7 +13,7 @@ import useNavStack from "@/app/_hooks/useNavStack";
 import {useLeagueStandings} from "@/app/_hooks/useStandings";
 import {isPlaying} from "@/app/_lib/createRoundDraft";
 import {leagueNightString} from "@/app/_lib/dates";
-import {exceptionLabel, gatheringLabel, NIGHT_STATUS_LABEL, NightStatus, nightLabel, nightsLeftLabel, nightStatus, playedNightRemovalText} from "@/app/_lib/nights";
+import {exceptionLabel, gatheringLabel, NIGHT_STATUS_LABEL, NightStatus, nightLabel, nightRemovalAsks, nightRemovalQuestion, nightsLeftLabel, nightStatus} from "@/app/_lib/nights";
 import {count, matchesQuery, NOUN} from "@/app/_lib/ui/text";
 import {shortTeamText} from "@/app/_lib/ui/shortTeam";
 import {inKolaRow, kolaRows} from "@/app/_lib/ui/adminTonight";
@@ -475,7 +475,7 @@ function DatesTab({leagueId, defaults}: {leagueId: number; defaults: GatheringDe
   const [open, setOpen] = useState<string | null>(null);
   // Dodaj večer's sheet
   const [creating, setCreating] = useState(false);
-  // the played night asked about in Obrisati odigranu večer?
+  // the night asked about (Obrisati odigranu večer?, or Maknuti večer? when teams are in)
   const [asking, setAsking] = useState<DatesNight | null>(null);
   const next = ld.nextIndex >= 0 ? ld.list[ld.nextIndex] : null;
   const opened = ld.list.find((n) => n.date === open) ?? null;
@@ -667,7 +667,14 @@ function DatesTab({leagueId, defaults}: {leagueId: number; defaults: GatheringDe
               height={52}
               tone={color.red}
               disabled={ld.removing != null || ld.saving != null}
+              aria-haspopup={nightRemovalAsks(opened) ? "dialog" : undefined}
               onClick={async () => {
+                // a night teams already said Tu smo for asks first, in its own sheet
+                if (nightRemovalAsks(opened)) {
+                  setOpen(null);
+                  setAsking(opened);
+                  return;
+                }
                 await ld.remove(opened.date);
                 setOpen(null);
               }}
@@ -684,10 +691,10 @@ function DatesTab({leagueId, defaults}: {leagueId: number; defaults: GatheringDe
               height={52}
               tone={color.red}
               disabled={ld.removing != null}
-              aria-haspopup={opened.played ? "dialog" : undefined}
+              aria-haspopup={nightRemovalAsks(opened) ? "dialog" : undefined}
               onClick={async () => {
-                // a played night asks first, in its own sheet
-                if (opened.played) {
+                // a played night, or one teams are in for, asks first, in its own sheet
+                if (nightRemovalAsks(opened)) {
                   setOpen(null);
                   setAsking(opened);
                   return;
@@ -707,11 +714,11 @@ function DatesTab({leagueId, defaults}: {leagueId: number; defaults: GatheringDe
         open={asking != null}
         onClose={() => setAsking(null)}
         onConfirm={async () => {
-          if (asking && (await ld.removePlayed(asking.date))) setAsking(null);
+          if (asking && (await ld.removeAsked(asking))) setAsking(null);
         }}
-        title="Obrisati odigranu večer?"
-        text={asking ? playedNightRemovalText(asking.date, asking.rounds) : ""}
-        action="Obriši večer i kola"
+        title={asking ? nightRemovalQuestion(asking).title : ""}
+        text={asking ? nightRemovalQuestion(asking).text : ""}
+        action={asking ? nightRemovalQuestion(asking).action : ""}
         icon={<WarningRoundedIcon />}
         busy={asking != null && ld.removing === asking.date}
         error={asking ? ld.removeError : null}

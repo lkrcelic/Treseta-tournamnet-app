@@ -28,7 +28,8 @@ export async function PATCH(request: NextRequest, {params}: {params: {id: string
   }
 }
 
-// Remove a night that has no rounds; ?with_rounds=1 removes a played one with its rounds and results (admin)
+// Remove a night that has no rounds; ?with_rounds=1 removes a played one with its rounds and results, ?with_arrivals=1
+// one teams have already said Tu smo for (the admin confirmed it) (admin)
 export async function DELETE(request: NextRequest, {params}: {params: {id: string; date: string}}) {
   const auth = await requireAdmin(request);
   if (auth.response) return auth.response;
@@ -36,7 +37,8 @@ export async function DELETE(request: NextRequest, {params}: {params: {id: strin
 
   try {
     const withRounds = request.nextUrl.searchParams.get("with_rounds") === "1";
-    if (!(await removeLeagueNight(Number(params.id), params.date, withRounds))) {
+    const withArrivals = request.nextUrl.searchParams.get("with_arrivals") === "1";
+    if (!(await removeLeagueNight(Number(params.id), params.date, withRounds, withArrivals))) {
       return nightNotFound();
     }
     return new NextResponse(null, {status: STATUS.NoContent});

@@ -16,7 +16,8 @@ import {
   nightsSummaryLabel,
   nightStatus,
   NightStatus,
-  playedNightRemovalText,
+  nightRemovalAsks,
+  nightRemovalQuestion,
   suggestedNightDate,
 } from "@/app/_lib/nights";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
@@ -87,7 +88,7 @@ export function useLeagueDates(leagueId: number, defaults: GatheringDefaults, da
   const [saveError, setSaveError] = useState<string | null>(null);
   // the date a night was just moved to: its form opens as saved
   const [movedTo, setMovedTo] = useState<string | null>(null);
-  // why a played night wasn't removed (shown in Obrisati odigranu večer?)
+  // why a night asked about wasn't removed (shown in its Obrisati odigranu večer? or Maknuti večer?)
   const [removeError, setRemoveError] = useState<string | null>(null);
   // a night the server already had (another admin added it meanwhile), until the list is fetched again
   const [takenNight, setTakenNight] = useState<string | null>(null);
@@ -141,6 +142,7 @@ export function useLeagueDates(leagueId: number, defaults: GatheringDefaults, da
         second_location,
         over: false,
         teams: null,
+        arrivals: 0,
       };
       setNights((prev) => [...(prev ?? []), row].sort(byDate));
       return true;
@@ -173,14 +175,16 @@ export function useLeagueDates(leagueId: number, defaults: GatheringDefaults, da
     setRemoving(null);
   };
 
-  // a played night with its rounds and their results (Obrisati odigranu večer?); resolves to whether it went
-  const removePlayed = async (date: string): Promise<boolean> => {
+  // a night removed once the admin confirmed it (nightRemovalQuestion): a played one with its rounds and their results,
+  // one with arrivals with the teams' Tu smo kept; resolves to whether it went
+  const removeAsked = async (night: DatesNight): Promise<boolean> => {
+    const {date} = night;
     setRemoving(date);
     setRemoveError(null);
     try {
-      await removeLeagueNightAPI(leagueId, date, true);
+      await removeLeagueNightAPI(leagueId, date, night.played, true);
       setNights((prev) => prev?.filter((n) => n.date !== date) ?? prev);
-      onRoundsGone?.();
+      if (night.played) onRoundsGone?.();
       return true;
     } catch (err) {
       setRemoveError(err instanceof Error ? err.message : "Večer nije uklonjena.");
@@ -253,7 +257,7 @@ export function useLeagueDates(leagueId: number, defaults: GatheringDefaults, da
     clearError,
     add,
     remove,
-    removePlayed,
+    removeAsked,
     update,
     taken,
   };
@@ -282,7 +286,7 @@ export default function DatesView({
   // (tonight's night with rounds is past changing, so the one after it)
   const [creating, setCreating] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
-  // the played night asked about in Obrisati odigranu večer?
+  // the night asked about (Obrisati odigranu večer?, or Maknuti večer? when teams are in)
   const [asking, setAsking] = useState<DatesNight | null>(null);
   const selected = creating ? null : (list.find((n) => n.date === picked) ?? list.find((n) => nightEditable(n, today)) ?? null);
   const pick = (date: string) => {
@@ -405,13 +409,13 @@ export default function DatesView({
                     component="button"
                     type="button"
                     onClick={(e: React.MouseEvent) => {
-                      // removing a night doesn't open it; a played one asks first
+                      // removing a night doesn't open it; a played one, or one teams are in for, asks first
                       e.stopPropagation();
-                      if (n.played) askRemove(n);
+                      if (nightRemovalAsks(n)) askRemove(n);
                       else remove(n.date);
                     }}
                     disabled={removing != null}
-                    aria-haspopup={n.played ? "dialog" : undefined}
+                    aria-haspopup={nightRemovalAsks(n) ? "dialog" : undefined}
                     aria-label={`${n.played ? "Obriši odigranu večer" : "Ukloni večer"} ${nightLabelLong(n.date)}`}
                     title={n.played ? "Obriši odigranu večer" : "Ukloni večer"}
                     sx={{...buttonBase, width: 44, height: 44, borderRadius: "12px", color: color.faint, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 22}, "&:hover": {background: tint.red[10], color: color.red}}}
@@ -491,8 +495,8 @@ export default function DatesView({
                 height={52}
                 tone={color.red}
                 disabled={removing != null}
-                aria-haspopup={selected.played ? "dialog" : undefined}
-                onClick={() => (selected.played ? askRemove(selected) : remove(selected.date))}
+                aria-haspopup={nightRemovalAsks(selected) ? "dialog" : undefined}
+                onClick={() => (nightRemovalAsks(selected) ? askRemove(selected) : remove(selected.date))}
                 sx={{fontSize: 16, borderWidth: "1.5px", borderColor: tint.red[35]}}
               >
                 <DeleteRoundedIcon aria-hidden sx={{fontSize: 20}} />
@@ -516,13 +520,13 @@ export default function DatesView({
         </Card>
       </Box>
       {asking && (
-        <RemovePlayedNightDialog
+        <RemoveNightDialog
           night={asking}
           busy={removing === asking.date}
           error={ld.removeError}
           onClose={() => setAsking(null)}
           onConfirm={async () => {
-            if (await ld.removePlayed(asking.date)) setAsking(null);
+            if (await ld.removeAsked(asking)) setAsking(null);
           }}
         />
       )}
@@ -530,9 +534,11 @@ export default function DatesView({
   );
 }
 
-// Obrisati odigranu večer? on the computer: the night's rounds and results go with it, Odustani and the red action
-function RemovePlayedNightDialog({night, busy, error, onClose, onConfirm}: {night: DatesNight; busy: boolean; error: string | null; onClose: () => void; onConfirm: () => void}) {
+// Obrisati odigranu večer? (its rounds and results go with it) or Maknuti večer? (teams are in) on the computer,
+// Odustani and the red action
+function RemoveNightDialog({night, busy, error, onClose, onConfirm}: {night: DatesNight; busy: boolean; error: string | null; onClose: () => void; onConfirm: () => void}) {
   const titleId = useId();
+  const question = nightRemovalQuestion(night);
   return (
     <Dialog
       open
@@ -542,12 +548,12 @@ function RemovePlayedNightDialog({night, busy, error, onClose, onConfirm}: {nigh
       PaperProps={{sx: {width: 520, maxWidth: "calc(100% - 32px)", borderRadius: "24px", p: "24px", display: "flex", flexDirection: "column", gap: "16px", boxShadow: shadow.dialog}}}
     >
       <Box component="h2" id={titleId} sx={{m: 0, fontFamily: font.display, fontSize: 26, fontWeight: 800, letterSpacing: "-.01em", lineHeight: 1.15}}>
-        Obrisati odigranu večer?
+        {question.title}
       </Box>
       <Box sx={{display: "flex", gap: "12px", alignItems: "flex-start", p: "14px", borderRadius: "16px", background: tint.red[8], "& > svg": {fontSize: 26, color: color.red, flex: "none"}}}>
         <WarningRoundedIcon aria-hidden />
         <Box component="p" sx={{m: 0, fontSize: 15, lineHeight: 1.5, color: color.ink, textWrap: "pretty"}}>
-          {playedNightRemovalText(night.date, night.rounds)}
+          {question.text}
         </Box>
       </Box>
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -556,7 +562,7 @@ function RemovePlayedNightDialog({night, busy, error, onClose, onConfirm}: {nigh
           Odustani
         </OutlineButton>
         <PrimaryButton height={52} bg={color.red} onClick={onConfirm} loading={busy} sx={{flex: 1, fontSize: 16, borderRadius: "16px", boxShadow: "none"}}>
-          Obriši večer i kola
+          {question.action}
         </PrimaryButton>
       </Box>
     </Dialog>

@@ -1,4 +1,4 @@
-import {LeagueNightAdd, LeagueNightRow, LeagueNightUpdate, MAX_NIGHTS_ERROR, MOVE_TO_PAST_ERROR, NIGHT_TAKEN, PAST_NIGHT_ERROR, secondPlaceError} from "@/app/_interfaces/league";
+import {LeagueNightAdd, LeagueNightRow, LeagueNightUpdate, MAX_NIGHTS_ERROR, NIGHT_HAS_ARRIVALS_ERROR, MOVE_TO_PAST_ERROR, NIGHT_TAKEN, PAST_NIGHT_ERROR, secondPlaceError} from "@/app/_interfaces/league";
 import {leagueNightString} from "@/app/_lib/dates";
 import {tonightOver} from "@/app/_lib/leagueArrival";
 import {effectiveLocation, effectiveTime, LOCATION_SELECT, locationOf, MAX_NIGHTS, secondLocationOf} from "@/app/_lib/nights";
@@ -133,8 +133,14 @@ async function publishedRounds(leagueId: number): Promise<Map<string, number>> {
   return new Map(rows.map((r) => [isoDate(r.night), r.rounds]));
 }
 
-// A league's nights in date order, each with its published rounds, when it starts and where it is played; null when
-// the league doesn't exist
+// How many teams are in for each night of a league (Tu smo, not left with Odlazimo), by "YYYY-MM-DD"
+async function arrivalsByNight(leagueId: number): Promise<Map<string, number>> {
+  const rows = await prisma.leagueArrival.groupBy({by: ["night"], where: {league_id: leagueId, left_at: null}, _count: {_all: true}});
+  return new Map(rows.map((r) => [isoDate(r.night), r._count._all]));
+}
+
+// A league's nights in date order, each with its published rounds, the teams already in, when it starts and where it
+// is played; null when the league doesn't exist
 export async function listLeagueNights(leagueId: number): Promise<LeagueNightRow[] | null> {
   const league = await prisma.league.findUnique({
     where: {league_id: leagueId},
@@ -147,7 +153,7 @@ export async function listLeagueNights(leagueId: number): Promise<LeagueNightRow
     },
   });
   if (!league) return null;
-  const published = await publishedRounds(leagueId);
+  const [published, arrivals] = await Promise.all([publishedRounds(leagueId), arrivalsByNight(leagueId)]);
   // tonight's night, once a Kolo is out: is it played out? (its tables only: the night and the league are read above)
   const tonight = leagueNightString();
   const tonightRow = league.nights.find((n) => isoDate(n.night) === tonight) ?? null;
@@ -178,6 +184,7 @@ export async function listLeagueNights(leagueId: number): Promise<LeagueNightRow
       // an earlier night with a Kolo is over by its date, tonight's once played out
       over: date < tonight ? rounds > 0 : date === tonight && overTonight,
       teams: date === tonight && teamsTonight > 0 ? teamsTonight : null,
+      arrivals: arrivals.get(date) ?? 0,
     };
   });
 }
@@ -217,9 +224,10 @@ export async function addLeagueNight(leagueId: number, night: LeagueNightAdd): P
 }
 
 // Removes a night that has no rounds (a draft counts too). withRounds (Obrisati odigranu večer?) removes a night that
-// has some, with its rounds and what was played at them; standings and ratings are recalculated. Returns false when
-// the league doesn't have that night.
-export async function removeLeagueNight(leagueId: number, date: string, withRounds = false): Promise<boolean> {
+// has some, with its rounds and what was played at them; standings and ratings are recalculated. A night teams have
+// already said Tu smo for goes only withArrivals (the admin confirmed Maknuti večer?); their arrivals stay. Returns
+// false when the league doesn't have that night.
+export async function removeLeagueNight(leagueId: number, date: string, withRounds = false, withArrivals = false): Promise<boolean> {
   const night = nightValue(date);
   if (withRounds) {
     return prisma.$transaction(
@@ -237,6 +245,9 @@ export async function removeLeagueNight(leagueId: number, date: string, withRoun
     throw new InvalidResultError("Odigrane večeri ne mogu se ukloniti ovdje. Prvo obriši njihova kola na kartici Kola.");
   }
   if (rounds.length) throw new InvalidResultError("Ova večer ima skicu kola. Prvo je odbaci na kartici Skica.");
+  if (!withArrivals && (await prisma.leagueArrival.count({where: {league_id: leagueId, night, left_at: null}})) > 0) {
+    throw new InvalidResultError(NIGHT_HAS_ARRIVALS_ERROR);
+  }
   const {count} = await prisma.leagueNight.deleteMany({where: {league_id: leagueId, night}});
   return count > 0;
 }
@@ -313,6 +324,7 @@ export async function updateLeagueNight(leagueId: number, date: string, change: 
       // only a night not played yet changes here
       over: false,
       teams: null,
+      arrivals: await tx.leagueArrival.count({where: {league_id: leagueId, night: nightValue(moveTo ?? date), left_at: null}}),
     };
   });
 }

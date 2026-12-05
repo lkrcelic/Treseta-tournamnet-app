@@ -25,6 +25,8 @@ import {
   gatheringLabel,
   isSafeUrl,
   isStartTime,
+  nightRemovalAsks,
+  nightRemovalQuestion,
   nightTimeLabel,
   ownTimeOf,
   playedNightRemovalText,
@@ -250,6 +252,8 @@ const shared = {
   marketPost: {updateMany: (args: Update) => current.marketPost.updateMany(args)},
   leagueNightTeam: {deleteMany: (args: unknown) => current.leagueNightTeam.deleteMany(args)},
   league: {findUnique: () => current.league.findUnique()},
+  // the moved or changed night's teams already in (Tu smo): none here
+  leagueArrival: {count: async () => 0},
   $executeRaw: async () => 0,
   $transaction: <T,>(run: (tx: typeof shared) => Promise<T>) => run(shared),
 };
@@ -435,6 +439,25 @@ test("removing a played night says how many rounds go with it", () => {
     "Večer sri 21. 10. 2026. ima 4 odigrana kola. Uz večer se brišu i sva ta kola sa svim upisanim rezultatima, a poredak lige i rejting igrača računaju se ponovno. Ovo se ne može poništiti."
   );
   assert.match(playedNightRemovalText("2026-10-29", 1), /ima 1 odigrano kolo\. Uz večer se brišu i to kolo /);
+});
+
+test("removing a night teams already said Tu smo for asks first, with how many are in; an empty night goes at once (#113)", () => {
+  assert.equal(nightRemovalAsks({played: false, arrivals: 0}), false);
+  assert.equal(nightRemovalAsks({played: false, arrivals: 3}), true);
+  assert.equal(nightRemovalAsks({played: true, arrivals: 0}), true);
+  assert.deepEqual(nightRemovalQuestion({date: "2026-11-30", played: false, rounds: 0, arrivals: 3}), {
+    title: "Maknuti večer?",
+    text: "3 ekipe su potvrdile dolazak na večer pon 30. 11. 2026. Ako je makneš, igrači je više neće vidjeti na Početnoj ni u Rasporedu.",
+    action: "Makni večer",
+  });
+  assert.match(nightRemovalQuestion({date: "2026-11-30", played: false, rounds: 0, arrivals: 1}).text, /^1 ekipa je potvrdila dolazak /);
+  assert.match(nightRemovalQuestion({date: "2026-11-30", played: false, rounds: 0, arrivals: 5}).text, /^5 ekipa je potvrdilo dolazak /);
+  // a played night is asked about its rounds, whoever is in
+  assert.deepEqual(nightRemovalQuestion({date: "2026-10-21", played: true, rounds: 4, arrivals: 2}), {
+    title: "Obrisati odigranu večer?",
+    text: playedNightRemovalText("2026-10-21", 4),
+    action: "Obriši večer i kola",
+  });
 });
 
 test("a night with its own time or place is marked, and says which", () => {

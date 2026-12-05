@@ -33,6 +33,7 @@ export function leagueNameTaken(leagues: {id: number; name: string}[], name: str
 }
 // A league can't have the same night twice
 export const NIGHT_TAKEN = "Ta je večer već na popisu.";
+export const NIGHT_HAS_ARRIVALS_ERROR = "Ekipe su već potvrdile dolazak na tu večer. Osvježi Datume i makni je ponovno.";
 export const MAX_NIGHTS_ERROR = `Liga može imati najviše ${count(MAX_NIGHTS, NOUN.večer)}.`;
 // ISO dates compare as strings; either date may be missing
 export const endsAfterStart = (start?: string | null, end?: string | null) => !start || !end || end > start;
@@ -169,6 +170,8 @@ export type LeagueNightRow = {
   over: boolean;
   // tonight's night once a Kolo is out: how many teams sit at its tables (the bye not counted); null on other nights
   teams: number | null;
+  // the teams that said Tu smo for the night and haven't left (Odlazimo); Makni večer asks first when there are any
+  arrivals: number;
 };
 
 export const LeagueTeamAddRequestValidation = z.object({

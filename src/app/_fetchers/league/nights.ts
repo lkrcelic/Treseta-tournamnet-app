@@ -30,8 +30,9 @@ export async function updateLeagueNightAPI(leagueId: number, date: string, chang
   return response.json();
 }
 
-// withRounds: a played night goes with its rounds and their results
-export async function removeLeagueNightAPI(leagueId: number, date: string, withRounds = false): Promise<void> {
-  const response = await apiFetch(`/api/leagues/${leagueId}/nights/${date}${withRounds ? "?with_rounds=1" : ""}`, {method: "DELETE"});
+// withRounds: a played night goes with its rounds and their results; withArrivals: one teams already said Tu smo for
+export async function removeLeagueNightAPI(leagueId: number, date: string, withRounds = false, withArrivals = false): Promise<void> {
+  const query = [withRounds && "with_rounds=1", withArrivals && "with_arrivals=1"].filter(Boolean).join("&");
+  const response = await apiFetch(`/api/leagues/${leagueId}/nights/${date}${query ? `?${query}` : ""}`, {method: "DELETE"});
   if (!response.ok) throw new Error(await responseErrorMessage(response, "Večer nije uklonjena."));
 }
