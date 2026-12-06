@@ -77,6 +77,7 @@ const ALLOWED_WITHOUT_ADMIN: Record<string, string> = {
   "matches/route.ts POST": "the players of the round finish their match (canPlayRound)",
   "teams/[id]/route.ts PATCH": "any player of the team chooses who sees its photo; renaming asks team.edit and blocking photos team.moderate in the handler",
   "teams/[id]/players/route.ts POST": "an admin or organizer adds a player to any team (team.edit), a player of the team to their own (REDESIGN_PLAN.md answer 16, checked in the handler)",
+  "teams/[id]/players/[playerId]/route.ts DELETE": "an admin or organizer takes anyone out of a team (team.edit), a player only themselves (Izađi iz ekipe, #119, checked in the handler)",
   "teams/[id]/photo/route.ts PUT": "any player of the team sets its photo (teamPhotoChangeError); an admin may not",
   "teams/[id]/photo/route.ts DELETE": "a player of the team or an admin removes its photo (teamPhotoChangeError)",
   "tournaments/[id]/registrations/route.ts POST": "a player signs up a team they play in, or a new one with a partner (signUp checks it)",

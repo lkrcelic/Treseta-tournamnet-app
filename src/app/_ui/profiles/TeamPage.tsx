@@ -61,6 +61,7 @@ import {
   TEAM_STACKED_GRID,
 } from "./PageParts";
 import {TeammateAdd} from "@/app/_ui/teams/TeammateAdd";
+import {LeaveTeam} from "@/app/_ui/teams/LeaveTeam";
 import {AddError, DeleteTeam, NameButton, NameEditing, RemoveButton, TeamAdmin, TeamNameInput, useNameFocus, useTeamAdmin} from "./TeamAdmin";
 import BanSection from "./BanSection";
 
@@ -198,6 +199,8 @@ export function TeamPagePhone({teamId}: {teamId: number}) {
   const photo = useTeamPhoto(overview);
   const [photoOpen, setPhotoOpen] = useState(false);
   const settings = photoSettings(team);
+  // the viewer's own row: they play in this team
+  const me = team?.players.find((p) => p.me) ?? null;
   return (
     <PhoneFrame eyebrow="Ekipa" nav={nav}>
       {team ? (
@@ -222,6 +225,8 @@ export function TeamPagePhone({teamId}: {teamId: number}) {
           )}
           <PhoneNights nights={team.nights} teamId={team.team.id} />
           {admin && canDelete && <DeleteTeam team={team} phone />}
+          {/* the team's own player takes themselves out (issue 119); an admin or organizer removes players in the list above */}
+          {!admin && me && <LeaveTeam teamId={team.team.id} teamName={team.team.name} playerId={me.id} onLeft={overview.reload} />}
         </>
       ) : (
         <PageStatus kind="team" overview={overview} nav={nav} />

@@ -358,7 +358,9 @@ const ROWS: Row[] = [
   // a player adds a teammate to their own team (REDESIGN_PLAN.md answer 16), not to another team
   {method: "POST", route: "/api/teams/[id]/players", params: (i) => ({id: i.playerTeam.id}), body: INVALID, guard: "user", allowed: status(400)},
   {method: "POST", route: "/api/teams/[id]/players", note: "tuđa ekipa", params: (i) => ({id: i.bannedTeam}), body: INVALID, guard: "user", allowed: status(400), as: {player: refused(403, "Igrače u ekipu dodaju njezini igrači.")}},
-  {method: "DELETE", route: "/api/teams/[id]/players/[playerId]", note: "igrač koji nije u ekipi", params: (i) => ({id: i.playerTeam.id, playerId: NONE}), guard: {can: "team.edit"}, allowed: refused(404, "Igrač nije u ovoj ekipi.")},
+  // an admin or organizer takes anyone out of a team (team.edit), a player only themselves: Izađi iz ekipe (#119)
+  {method: "DELETE", route: "/api/teams/[id]/players/[playerId]", note: "igrač koji nije u ekipi", params: (i) => ({id: i.playerTeam.id, playerId: NONE}), guard: "user", allowed: refused(404, "Igrač nije u ovoj ekipi."), as: {player: DENIED}},
+  {method: "DELETE", route: "/api/teams/[id]/players/[playerId]", note: "sebe iz ekipe u kojoj nije", params: (i, me) => ({id: i.bannedTeam, playerId: me}), guard: "user", allowed: refused(404, "Igrač nije u ovoj ekipi.")},
   {method: "GET", route: "/api/teams/[id]/photo", params: (i) => ({id: i.teamPhotoForAll}), guard: "user", allowed: status(200)},
   // a team's photo is set by its players alone, the admin included
   {method: "PUT", route: "/api/teams/[id]/photo", params: (i) => ({id: i.playerTeam.id}), body: INVALID, guard: "user", allowed: refused(403, "Sliku ekipe mogu mijenjati samo njezini igrači."), as: {player: status(400)}},

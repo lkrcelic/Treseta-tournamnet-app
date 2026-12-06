@@ -33,8 +33,9 @@ export async function addPlayerToTeam(team_id: number, player_id: number) {
   );
 }
 
-// Takes a player out of the team (admin). The founder columns keep who founded it, and the team's finished rounds
-// keep counting for the player (freezeRosterLineups). Returns false when they weren't in it.
+// Takes a player out of the team (an admin, or the player themselves: Izađi iz ekipe). The founder columns keep who
+// founded it, and the team's finished rounds keep counting for the player (freezeRosterLineups). Returns false when they
+// weren't in it.
 export async function removePlayerFromTeam(team_id: number, player_id: number): Promise<boolean> {
   if (!isDbId(team_id) || !isDbId(player_id)) return false;
   return prisma.$transaction(
