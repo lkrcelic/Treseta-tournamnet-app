@@ -206,6 +206,54 @@ test("home, the teams to pick, Povijest and the public pages read the serije of 
   await assert.rejects(publicGame("nema-takve"), /Partija ne postoji/);
 });
 
+test("a finished partija's win screen counts the serija as it stood after it, and Blok's row opens the last finished partija", async () => {
+  // a serija of its own to 31: A wins the first partija 42 : 0 (three hands of 11 with a three), B the second 0 : 33, the third is started and left without a hand
+  const first = await startTeamSeries(P(0), {team1Id: teams[0], team2Id: teams[1], target: 31, declarations: true, players: lineup()});
+  const seriesId = (await prisma.blokGame.findUniqueOrThrow({where: {id: first}})).series_id;
+  for (let i = 0; i < 3; i++) await addBlokHand(P(0), first, win, null);
+  await finishBlokGame(P(0), first);
+  const second = await nextTeamGame(P(3), seriesId, lineup());
+  for (let i = 0; i < 3; i++) await addBlokHand(P(3), second, lose, null);
+  await finishBlokGame(P(3), second);
+  const third = await nextTeamGame(P(0), seriesId, lineup());
+
+  // the first partija's screen (as from Povijest): the serija 1 : 0 after it, not today's 1 : 1
+  const old = await gameView(first, P(0));
+  assert.deepEqual([old.winner, old.score, old.series.tally, old.series.points, old.series.games], [1, [42, 0], [1, 0], [42, 0], 1]);
+  assert.deepEqual(old.series.stats[0].zvanja, 9);
+  assert.equal((await gameView(first, P(3))).series.viewerSide, 2);
+  const last = await gameView(second, P(0));
+  assert.deepEqual([last.winner, last.series.tally, last.series.points], [2, [1, 1], [42, 33]]);
+  // the partija being played counts every finished one
+  assert.deepEqual((await gameView(third, P(4))).series.tally, [1, 1]);
+
+  // the row: no hand in the third partija, so it opens the second's win screen
+  const row = (await homeSeries(P(4))).find((r) => r.id === seriesId)!;
+  assert.deepEqual([row.open, row.lastGameId], [null, second]);
+  await addBlokHand(P(4), third, lose, null);
+  const playing = (await homeSeries(P(4))).find((r) => r.id === seriesId)!;
+  assert.deepEqual([playing.open?.gameId, playing.lastGameId], [third, second]);
+
+  // Mi · Vi: its last finished partija, also once Nova partija has started the next
+  await startMiVi(P(7), 31, true);
+  assert.equal(await getMiVi(P(7), "result"), null);
+  assert.equal((await homeSeries(P(7)))[0].lastGameId, null);
+  const miVi = (await getMiVi(P(7)))!.id;
+  for (let i = 0; i < 3; i++) await addBlokHand(P(7), miVi, win, null);
+  await finishBlokGame(P(7), miVi);
+  await nextMiVi(P(7));
+  const next = (await getMiVi(P(7)))!.id;
+  assert.notEqual(next, miVi);
+  // Nova partija again (from the win screen Blok's row opens) goes on with that empty partija, not a third
+  await nextMiVi(P(7));
+  assert.equal((await getMiVi(P(7)))!.id, next);
+  assert.equal(await prisma.blokGame.count({where: {series: {kind: "MI_VI", owner_id: P(7).id}}}), 2);
+  const result = (await getMiVi(P(7), "result"))!;
+  assert.deepEqual([result.id, result.winner, result.score, result.series.tally], [miVi, 1, [42, 0], [1, 0]]);
+  const miViRow = (await homeSeries(P(7)))[0];
+  assert.deepEqual([miViRow.kind, miViRow.open, miViRow.lastGameId], ["MI_VI", null, miVi]);
+});
+
 test("Izreka dana: five waiting at most per player; the approved ones take turns a day in approval order, @username only if kept and the author still there", async () => {
   for (let i = 0; i < MAX_PENDING; i++) await sendSaying(P(5), {text: `${tag} izreka ${i}`, suit: "KOPE", showUsername: i % 2 === 0});
   await assert.rejects(sendSaying(P(5), {text: `${tag} još jedna`, suit: "SPADE", showUsername: true}), (e: Error) => e.message === TOO_MANY_PENDING);

@@ -32,6 +32,7 @@ export async function homeSeries(viewer: Viewer): Promise<BlokSeriesRow[]> {
       const figures = seriesFigures(s.games.map((g) => ({...g, hands: []})));
       const open = s.games.find((g) => g.finished_at == null);
       const last = latest(s.created_at, ...s.games.map((g) => g.finished_at ?? g.played_at));
+      const lastFinished = s.games.reduce<(typeof s.games)[number] | null>((best, g) => (g.finished_at && (!best?.finished_at || g.finished_at >= best.finished_at) ? g : best), null);
       return {
         id: s.id,
         kind: s.kind,
@@ -44,6 +45,7 @@ export async function homeSeries(viewer: Viewer): Promise<BlokSeriesRow[]> {
         createdAt: s.created_at.toISOString(),
         lastPlayedAt: (last ?? s.created_at).toISOString(),
         open: open && open._count.hands > 0 ? {gameId: open.id, score: [open.score1, open.score2], hands: open._count.hands, playedAt: open.played_at.toISOString()} : null,
+        lastGameId: lastFinished?.id ?? null,
       };
     })
   );

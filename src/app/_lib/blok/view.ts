@@ -111,11 +111,29 @@ export function viewerSideOf(teamIds: Pair<number | null>, myTeamIds: number[]):
   return 1;
 }
 
-// Where a serija's row goes: Mi · Vi's scorepad, a team serija's unfinished partija, or Tko igra ovu partiju? for its
-// next partija (Nastavi seriju)
-export function seriesHref(r: {kind: string; id: number; open: {gameId: number} | null}): string {
+// Nastavi seriju (Nova partija's list, the navy card): Mi · Vi's scorepad, a team serija's unfinished partija, or Tko
+// igra ovu partiju? for its next partija
+export function continueHref(r: {kind: string; id: number; open: {gameId: number} | null}): string {
   if (r.kind === "MI_VI") return "/blok/mi-vi";
   return r.open ? `/blok/partija/${r.open.gameId}` : `/blok/serija/${r.id}`;
+}
+
+// A serija's row on Blok's home (DECISIONS 125): its unfinished partija goes on; else the win screen of its last
+// finished partija, where the player picks Nova partija or Nova serija; a serija with nothing finished yet goes on as
+// Nastavi seriju does
+export function seriesHref(r: {kind: string; id: number; open: {gameId: number} | null; lastGameId: number | null}): string {
+  if (r.open || r.lastGameId == null) return continueHref(r);
+  return r.kind === "MI_VI" ? "/blok/mi-vi/rezultat" : `/blok/partija/${r.lastGameId}`;
+}
+
+// Nova serija on the win screen (answer 35): Mi · Vi's settings with this one's target and zvanja (it replaces this
+// one), or the same two teams with the viewer's first, straight to the settings
+export function newSeriesHref(s: {kind: string; target: number; declarations: boolean; viewerSide: number; sides: Pair<{teamId: number | null}>}): string {
+  const settings = `do=${s.target}&zvanja=${s.declarations ? 1 : 0}`;
+  if (s.kind === "MI_VI") return `/blok/mi-vi/nova?${settings}`;
+  const [team1, team2] = [s.sides[0].teamId, s.sides[1].teamId];
+  const [mine, other] = s.viewerSide === 1 ? [team1, team2] : [team2, team1];
+  return `/blok/ekipe?korak=postavke&ekipa1=${mine}&ekipa2=${other}&${settings}`;
 }
 
 const MONTHS_OF = ["siječnja", "veljače", "ožujka", "travnja", "svibnja", "lipnja", "srpnja", "kolovoza", "rujna", "listopada", "studenoga", "prosinca"];

@@ -6,34 +6,26 @@ import {color, font, teamColor, tint} from "@/app/_styles/tokens";
 import {BRAND} from "@/app/_lib/brand";
 import {buttonBase} from "@/app/_ui/sp";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
 import IosShareRoundedIcon from "@mui/icons-material/IosShareRounded";
 import LinkRoundedIcon from "@mui/icons-material/LinkRounded";
 import {Box, Modal} from "@mui/material";
-import React, {useState} from "react";
+import React, {useEffect, useState} from "react";
 import {Cup, type ResultData, ResultSides, ResultStats, STAT_ROWS} from "./Result";
 
 // Podijeli (canvas BlokDijeli, BlokDijeliUkupno, note d4): the result as a picture for a WhatsApp group or an Instagram
-// story, with the app's name, in three looks (Svijetla · Plava · Krem); Spremi sliku, Pošalji (the phone's sharing with
-// the picture) and Poveznica (the public page's link, answer 9; a guest's Mi · Vi has none, so it isn't offered).
+// story, with the app's name; Pošalji (the phone's sharing with the picture, where iPhone's Spremi sliku saves it to
+// Photos) and Poveznica (the public page's link, answer 9; a guest's Mi · Vi has none, so it isn't offered). One look,
+// and no Spremi sliku of its own (DECISIONS 125): a web page can't put a picture into an iPhone's Photos, and the
+// download it made did nothing in the app on the home screen.
 
-export type ShareLook = "svijetla" | "plava" | "krem";
-const LOOKS: {key: ShareLook; label: string}[] = [
-  {key: "svijetla", label: "Svijetla"},
-  {key: "plava", label: "Plava"},
-  {key: "krem", label: "Krem"},
-];
-
-function lookColors(look: ShareLook, leader: 0 | 1 | null) {
-  if (look === "plava") return {top: color.navy, bottom: color.navy, brand: color.cream, small: tint.white[70]};
-  if (look === "krem") return {top: color.cream, bottom: color.cream, brand: color.navy, small: color.muted};
-  // solid colours: the card sits on the dark sheet, and the picture has nothing under it
+// solid colours: the card sits on the dark sheet, and the picture has nothing under it
+function cardColors(leader: 0 | 1 | null) {
   return {top: leader == null ? color.lineFill : leader === 0 ? color.sideGreen : color.sideRed, bottom: color.paper2, brand: color.navy, small: color.muted};
 }
 
 // The card as the picture shows it (and the public page, at full width)
-export function ShareCard({data, lastPlayedAt, look = "svijetla", sx}: {data: ResultData; lastPlayedAt: string; look?: ShareLook; sx?: object}) {
-  const c = lookColors(look, data.leader);
+export function ShareCard({data, lastPlayedAt, sx}: {data: ResultData; lastPlayedAt: string; sx?: object}) {
+  const c = cardColors(data.leader);
   return (
     <Box sx={{borderRadius: "24px", background: `linear-gradient(to bottom, ${c.top}, ${c.bottom})`, p: "18px 16px", display: "flex", flexDirection: "column", gap: "10px", ...sx}}>
       <Box component="span" sx={{fontFamily: font.display, fontSize: 15, fontWeight: 800, color: c.brand}}>
@@ -100,7 +92,7 @@ function drawCup(ctx: CanvasRenderingContext2D, cx: number, cy: number, ink: str
   ctx.fill();
 }
 
-export async function drawShareImage(data: ResultData, lastPlayedAt: string, look: ShareLook): Promise<Blob> {
+export async function drawShareImage(data: ResultData, lastPlayedAt: string): Promise<Blob> {
   try {
     await document.fonts.ready;
   } catch {
@@ -112,7 +104,7 @@ export async function drawShareImage(data: ResultData, lastPlayedAt: string, loo
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Slika se ne može napraviti na ovom uređaju.");
   ctx.scale(SCALE, SCALE);
-  const c = lookColors(look, data.leader);
+  const c = cardColors(data.leader);
   const bg = ctx.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, c.top);
   bg.addColorStop(1, c.bottom);
@@ -214,26 +206,45 @@ function fit(ctx: CanvasRenderingContext2D, text: string, width: number): string
 
 // ---------- the sheet ----------
 
+// the picture as a file to share
+async function pictureFile(data: ResultData, lastPlayedAt: string): Promise<File> {
+  const blob = await drawShareImage(data, lastPlayedAt);
+  return new File([blob], "treseta-rezultat.png", {type: "image/png"});
+}
+
+// a browser that can't share a file (a computer's) gets it as a download
+function download(file: File) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 export function BlokShareSheet({open, onClose, data, lastPlayedAt, link}: {open: boolean; onClose: () => void; data: ResultData; lastPlayedAt: string; link: string | null}) {
-  const [look, setLook] = useState<ShareLook>("svijetla");
+  const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useBackToClose(open, onClose, busy);
 
-  const picture = async () => {
-    const blob = await drawShareImage(data, lastPlayedAt, look);
-    return new File([blob], "treseta-rezultat.png", {type: "image/png"});
-  };
-  const download = (file: File) => {
-    const url = URL.createObjectURL(file);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  };
+  // The picture is drawn as the sheet opens, so Pošalji hands it to the phone's sharing within the tap itself: iPhone's
+  // Safari opens its sharing only from a tap's own moment, which drawing first would let pass
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    setFile(null);
+    setNote(null);
+    pictureFile(data, lastPlayedAt)
+      .then((f) => alive && setFile(f))
+      .catch((e) => alive && setNote(e instanceof Error ? e.message : "Slika se nije napravila."));
+    return () => {
+      alive = false;
+    };
+  }, [open, data, lastPlayedAt]);
+
   const run = async (action: () => Promise<string | null>) => {
     setBusy(true);
     setNote(null);
@@ -244,16 +255,12 @@ export function BlokShareSheet({open, onClose, data, lastPlayedAt, link}: {open:
     }
     setBusy(false);
   };
-  const save = () =>
-    run(async () => {
-      download(await picture());
-      return "Slika je spremljena.";
-    });
+  // the picture only, no words with it: with words iPhone's sharing leaves out Spremi sliku
   const send = () =>
     run(async () => {
-      const file = await picture();
+      if (!file) return null;
       if (navigator.canShare?.({files: [file]})) {
-        await navigator.share({files: [file], title: BRAND.name});
+        await navigator.share({files: [file]});
         return null;
       }
       download(file);
@@ -269,8 +276,11 @@ export function BlokShareSheet({open, onClose, data, lastPlayedAt, link}: {open:
   const dot = {width: 52, height: 52, borderRadius: "50%", background: tint.white[14], display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 24}} as const;
 
   return (
-    <Modal open={open} onClose={onClose} aria-labelledby="blok-share-title">
+    <Modal open={open} onClose={onClose}>
       <Box
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="blok-share-title"
         sx={{position: "fixed", inset: 0, background: color.ink, color: color.white, display: "flex", flexDirection: "column", gap: "18px", p: "calc(14px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))", outline: "none", overflowY: "auto"}}
       >
         <Box sx={{display: "flex", alignItems: "center", gap: "10px"}}>
@@ -281,36 +291,12 @@ export function BlokShareSheet({open, onClose, data, lastPlayedAt, link}: {open:
             Podijeli rezultat
           </Box>
         </Box>
-        <ShareCard data={data} lastPlayedAt={lastPlayedAt} look={look} sx={{alignSelf: "center", width: "100%", maxWidth: 300, color: color.ink}} />
-        <Box role="radiogroup" aria-label="Izgled slike" sx={{display: "flex", justifyContent: "center", gap: "14px"}}>
-          {LOOKS.map((l) => {
-            const c = lookColors(l.key, data.leader);
-            const on = look === l.key;
-            return (
-              <Box
-                key={l.key}
-                component="button"
-                type="button"
-                role="radio"
-                aria-checked={on}
-                aria-label={l.label}
-                onClick={() => setLook(l.key)}
-                sx={{...buttonBase, width: 44, height: 44, borderRadius: "50%", background: `linear-gradient(to bottom, ${c.top}, ${c.bottom})`, boxShadow: on ? `0 0 0 3px ${color.ink}, 0 0 0 5px ${color.white}` : "none"}}
-              />
-            );
-          })}
-        </Box>
+        <ShareCard data={data} lastPlayedAt={lastPlayedAt} sx={{alignSelf: "center", width: "100%", maxWidth: 300, color: color.ink}} />
         <Box aria-live="polite" sx={{minHeight: 20, textAlign: "center", fontSize: 14, color: color.cream}}>
           {note}
         </Box>
         <Box sx={{mt: "auto", display: "flex", justifyContent: "space-around"}}>
-          <Box component="button" type="button" onClick={save} disabled={busy} sx={action}>
-            <Box component="span" aria-hidden sx={dot}>
-              <DownloadRoundedIcon />
-            </Box>
-            Spremi sliku
-          </Box>
-          <Box component="button" type="button" onClick={send} disabled={busy} sx={action}>
+          <Box component="button" type="button" onClick={send} disabled={busy || !file} sx={action}>
             <Box component="span" aria-hidden sx={dot}>
               <IosShareRoundedIcon />
             </Box>

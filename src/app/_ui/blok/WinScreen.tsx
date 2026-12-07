@@ -7,13 +7,14 @@ import {buttonBase, ErrorNote, PrimaryButton, Screen, Segmented, tabular, visual
 import IosShareRoundedIcon from "@mui/icons-material/IosShareRounded";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import {Box} from "@mui/material";
-import React, {useState} from "react";
+import React, {useMemo, useState} from "react";
 import {Cup, resultOf, ResultSides, ResultStats, type ResultTab} from "./Result";
 import {BlokShareSheet} from "./Share";
 
 // The win screen of a finished partija (canvas BlokKraj, BlokKrajCrveni, BlokKrajUkupno, BlokSpMiViKraj): the cup in
 // the winner's colour, Ova partija · Ukupno (the serija's tally, grey when level), the stats, then Nova partija (the
-// same serija), Nova serija 0 : 0, Podijeli and Gotovo.
+// same serija), Nova serija 0 : 0, Podijeli and Gotovo. Završi partiju, Blok's serija row and Povijest all open it
+// (DECISIONS 125).
 export function BlokWinScreen({
   view,
   onNewGame,
@@ -29,7 +30,8 @@ export function BlokWinScreen({
 }) {
   const [tab, setTab] = useState<ResultTab>("partija");
   const [sharing, setSharing] = useState(false);
-  const data = resultOf(view, tab);
+  // the same data while view and tab stay, so Podijeli draws its picture once
+  const data = useMemo(() => resultOf(view, tab), [view, tab]);
   const wash = data.leader == null ? tint.navy[8] : teamTint[data.leader];
 
   return (

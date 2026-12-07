@@ -143,7 +143,9 @@ export const GAME_SELECT = {
 export type GameRow = Prisma.BlokGameGetPayload<{select: typeof GAME_SELECT}>;
 
 // A partija as the scorepad and its win screen read it, with its serija's tally and stats over the finished partije,
-// for a player who may play it (assertMayPlay); the public ids go with it for Podijeli's Poveznica
+// for a player who may play it (assertMayPlay); the public ids go with it for Podijeli's Poveznica. A finished partija's
+// win screen counts the serija as it stood when that partija ended (DECISIONS 125: an older one opened from Povijest
+// shows the screen as it was then), as its public page does.
 export async function gameView(gameId: number, viewer: Viewer): Promise<BlokGameView> {
   const game = await prisma.blokGame.findUnique({where: {id: gameId}, select: {...GAME_SELECT, series: {select: SERIES_SELECT}}});
   if (!game) throw new NotFoundError(GAME_NOT_FOUND);
@@ -155,7 +157,10 @@ export async function buildGameView(game: GameRow, series: SeriesRow, viewer: Vi
   const [teamIds, sides, all, photos] = await Promise.all([
     myTeamIds(viewer),
     sidesOf(series, viewer),
-    prisma.blokGame.findMany({where: {series_id: series.id, winner: {not: null}}, select: {winner: true, score1: true, score2: true, hands: {select: HAND_SELECT}}}),
+    prisma.blokGame.findMany({
+      where: {series_id: series.id, winner: {not: null}, ...(game.finished_at ? {finished_at: {lte: game.finished_at}} : {})},
+      select: {winner: true, score1: true, score2: true, hands: {select: HAND_SELECT}},
+    }),
     photoContext(viewer),
   ]);
   const figures = seriesFigures(all);

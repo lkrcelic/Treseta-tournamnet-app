@@ -2,7 +2,7 @@
 
 import {getBlokSeriesAPI, getSayingTodayAPI} from "@/app/_fetchers/blok";
 import type {BlokSeriesRow, SayingView} from "@/app/_interfaces/blok";
-import {bySeriesPlayed, latestOpen, seriesHref} from "@/app/_lib/blok/view";
+import {bySeriesPlayed, continueHref, latestOpen, seriesHref} from "@/app/_lib/blok/view";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import useGuestSheet from "@/app/_store/guestSheetStore";
 import {color, font, shadow} from "@/app/_styles/tokens";
@@ -17,9 +17,10 @@ import React, {useCallback, useEffect, useState} from "react";
 
 // Trešeta blok, the player's third tab on the phone (REDESIGN_PLAN.md package 5; canvas BlokPrazno, BlokDvoboji,
 // BlokA2Izreka). The first time, two big choices; then the unfinished partija played last in navy (answer 43), or
-// Izreka dana when none is unfinished, Nova partija, and every serija newest played first (answer 44). A guest's Mi ·
-// Vi lives on the phone and goes to the account after logging in (answers 8, 42). Public. The computer has no Blok
-// (answer 15) and goes to its Početna.
+// Izreka dana when none is unfinished, Nova partija, and every serija newest played first (answer 44); a serija's row
+// opens its unfinished partija, else its last partija's win screen (DECISIONS 125). A guest's Mi · Vi lives on the
+// phone and goes to the account after logging in (answers 8, 42). Public. The computer has no Blok (answer 15) and
+// goes to its Početna.
 
 export default function BlokPage() {
   const signedIn = useSignedIn();
@@ -97,7 +98,7 @@ export default function BlokPage() {
   const open = latestOpen(rows);
   return (
     <PlayerTabPage tab="blok" title="Blok" desktopHref="/">
-      {open ? <OpenGameCard row={open} href={seriesHref(open)} /> : saying && <SayingCard saying={saying} addHref={signedIn ? "/blok/izreka" : null} />}
+      {open ? <OpenGameCard row={open} href={continueHref(open)} /> : saying && <SayingCard saying={saying} addHref={signedIn ? "/blok/izreka" : null} />}
       <Box
         component={TransitionLink}
         href="/blok/nova"

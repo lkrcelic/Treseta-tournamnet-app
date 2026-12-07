@@ -2,7 +2,7 @@
 
 import {getBlokSeriesAPI} from "@/app/_fetchers/blok";
 import type {BlokSeriesRow} from "@/app/_interfaces/blok";
-import {bySeriesPlayed, seriesHref} from "@/app/_lib/blok/view";
+import {bySeriesPlayed, continueHref} from "@/app/_lib/blok/view";
 import {matchesQuery} from "@/app/_lib/ui/text";
 import useGuestSheet from "@/app/_store/guestSheetStore";
 import {color} from "@/app/_styles/tokens";
@@ -60,7 +60,7 @@ export default function BlokNewPage() {
               <Box component="ul" aria-label="Nastavi seriju" sx={{listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: "12px"}}>
                 {shown.map((r) => (
                   <Box component="li" key={`${r.kind}${r.id}`} sx={{display: "flex", flexDirection: "column"}}>
-                    <SeriesRowCard row={r} href={seriesHref(r)} />
+                    <SeriesRowCard row={r} href={continueHref(r)} />
                   </Box>
                 ))}
               </Box>

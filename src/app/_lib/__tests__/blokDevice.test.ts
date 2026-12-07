@@ -3,6 +3,7 @@ import {test} from "node:test";
 import {
   addHand,
   deviceGameView,
+  deviceResultView,
   deviceSummary,
   editHand,
   finishGame,
@@ -108,3 +109,26 @@ test("a copy read back from the phone with a \"s ovim dosta\" short of the targe
   assert.equal(parseDeviceMiVi(JSON.parse(JSON.stringify(forged))), null);
 });
 
+test("Blok's row opens a guest's last finished partija as its win screen, also after Nova partija started the next", () => {
+  // Vi takes 11 with a four
+  const lose: BlokHandInput = {gamePoints: [0, 11], zvanja: [{...NONE}, {3: 0, 4: 1}], custom: false, dosta: null};
+  // nothing finished yet: no win screen
+  assert.equal(deviceResultView(playTo31()), null);
+  const finished = finishGame(playTo31(), T0);
+  // the next partija started and played a little: the win screen is still the finished one's
+  const s = addHand(nextGame(finished, T0), lose, T0);
+  const v = deviceResultView(s)!;
+  assert.equal(v.winner, 1);
+  assert.deepEqual(v.score, [42, 0]);
+  assert.equal(v.finishedAt, T0.toISOString());
+  assert.deepEqual(v.hands.map((h) => h.totals), [
+    [14, 0],
+    [14, 0],
+    [14, 0],
+  ]);
+  assert.deepEqual([v.stats[0].zvanja, v.stats[1].zvanja], [9, 0]);
+  assert.deepEqual(v.series.tally, [1, 0]);
+  assert.deepEqual(v.series.points, [42, 0]);
+  // right after Završi partiju it is the same as the scorepad's own win screen
+  assert.deepEqual(deviceResultView(finished), deviceGameView(finished));
+});

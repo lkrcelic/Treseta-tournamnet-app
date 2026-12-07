@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {
   bySeriesPlayed,
+  continueHref,
   historyItems,
   latestOpen,
   longDate,
   miViReplaceNote,
+  newSeriesHref,
   orderOpponents,
   orderRoster,
   sayingIndex,
@@ -100,10 +102,31 @@ test("the shared result's date and the serija's points read as in Croatian", () 
   assert.equal(thousands(612), "612");
 });
 
-test("a serija's row opens Mi · Vi, a team serija's unfinished partija, or Tko igra for its next partija", () => {
-  assert.equal(seriesHref({kind: "MI_VI", id: 3, open: null}), "/blok/mi-vi");
-  assert.equal(seriesHref({kind: "TEAMS", id: 3, open: {gameId: 41}}), "/blok/partija/41");
-  assert.equal(seriesHref({kind: "TEAMS", id: 3, open: null}), "/blok/serija/3");
+test("Nastavi seriju opens Mi · Vi, a team serija's unfinished partija, or Tko igra for its next partija", () => {
+  assert.equal(continueHref({kind: "MI_VI", id: 3, open: null}), "/blok/mi-vi");
+  assert.equal(continueHref({kind: "TEAMS", id: 3, open: {gameId: 41}}), "/blok/partija/41");
+  assert.equal(continueHref({kind: "TEAMS", id: 3, open: null}), "/blok/serija/3");
+});
+
+test("a serija's row on Blok opens its last partija's win screen, not a new partija; an unfinished partija goes on", () => {
+  // nothing unfinished: the win screen of the last finished partija (DECISIONS 125)
+  assert.equal(seriesHref({kind: "TEAMS", id: 3, open: null, lastGameId: 40}), "/blok/partija/40");
+  assert.equal(seriesHref({kind: "MI_VI", id: 7, open: null, lastGameId: 12}), "/blok/mi-vi/rezultat");
+  // a guest's Mi · Vi on the phone: its partije have no id
+  assert.equal(seriesHref({kind: "MI_VI", id: 0, open: null, lastGameId: 0}), "/blok/mi-vi/rezultat");
+  // a partija with a hand in it is played on
+  assert.equal(seriesHref({kind: "TEAMS", id: 3, open: {gameId: 41}, lastGameId: 40}), "/blok/partija/41");
+  assert.equal(seriesHref({kind: "MI_VI", id: 7, open: {gameId: 13}, lastGameId: 12}), "/blok/mi-vi");
+  // nothing finished yet: as Nastavi seriju
+  assert.equal(seriesHref({kind: "TEAMS", id: 3, open: null, lastGameId: null}), "/blok/serija/3");
+  assert.equal(seriesHref({kind: "MI_VI", id: 7, open: null, lastGameId: null}), "/blok/mi-vi");
+});
+
+test("Nova serija on the win screen keeps the settings: Mi · Vi's own, or the same two teams with the viewer's first", () => {
+  const teams = {kind: "TEAMS", target: 701, declarations: false, sides: [{teamId: 5}, {teamId: 9}] as [{teamId: number}, {teamId: number}]};
+  assert.equal(newSeriesHref({...teams, viewerSide: 1}), "/blok/ekipe?korak=postavke&ekipa1=5&ekipa2=9&do=701&zvanja=0");
+  assert.equal(newSeriesHref({...teams, viewerSide: 2}), "/blok/ekipe?korak=postavke&ekipa1=9&ekipa2=5&do=701&zvanja=0");
+  assert.equal(newSeriesHref({kind: "MI_VI", target: 501, declarations: true, viewerSide: 1, sides: [{teamId: null}, {teamId: null}]}), "/blok/mi-vi/nova?do=501&zvanja=1");
 });
 
 // Tko igra ovu partiju?: players 1–4 in the viewer's team (1 is the viewer), 5–8 in the other

@@ -1,6 +1,7 @@
 "use client";
 
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
+import {newSeriesHref} from "@/app/_lib/blok/view";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {useMiVi} from "@/app/_ui/blok/data";
 import {BlokScorepad} from "@/app/_ui/blok/Scorepad";
@@ -50,8 +51,7 @@ export default function MiViPage() {
     );
 
   if (view.winner != null) {
-    const s = view.series;
-    return <BlokWinScreen view={view} onNewGame={act("next", miVi.next)} newGameBusy={busy === "next"} error={error} newSeriesHref={`/blok/mi-vi/nova?do=${s.target}&zvanja=${s.declarations ? 1 : 0}`} />;
+    return <BlokWinScreen view={view} onNewGame={act("next", miVi.next)} newGameBusy={busy === "next"} error={error} newSeriesHref={newSeriesHref(view.series)} />;
   }
   return (
     <BlokScorepad

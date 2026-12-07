@@ -2,6 +2,7 @@
 
 import {finishBlokGameAPI} from "@/app/_fetchers/blok";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
+import {newSeriesHref} from "@/app/_lib/blok/view";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {useBlokGame} from "@/app/_ui/blok/data";
 import {BlokScorepad} from "@/app/_ui/blok/Scorepad";
@@ -11,7 +12,7 @@ import {useParams} from "next/navigation";
 import {useEffect, useState} from "react";
 
 // A team partija (canvas BlokSpEkipe, BlokSpEkipeKraj) and, once finished, its win screen (BlokKraj, BlokKrajCrveni,
-// BlokKrajUkupno). Every player of either team plays it (answer 23); the other phone's hands come in every 15 s.
+// BlokKrajUkupno), which Blok's serija row and Povijest open too (DECISIONS 125). Every player of either team plays it (answer 23); the other phone's hands come in every 15 s.
 // Needs a login; the computer goes to its Početna (answer 15).
 export default function BlokGamePage() {
   const router = useTransitionRouter();
@@ -54,19 +55,8 @@ export default function BlokGamePage() {
       </Screen>
     );
   if (view.winner != null) {
-    const s = view.series;
-    const [team1, team2] = [s.sides[0].teamId, s.sides[1].teamId];
-    // Nova serija: the same two teams, the viewer's first, with this serija's settings (answer 35)
-    const [mine, other] = s.viewerSide === 1 ? [team1, team2] : [team2, team1];
-    return (
-      <BlokWinScreen
-        view={view}
-        onNewGame={() => router.push(`/blok/serija/${s.id}`)}
-        newGameBusy={false}
-        error={null}
-        newSeriesHref={`/blok/ekipe?korak=postavke&ekipa1=${mine}&ekipa2=${other}&do=${s.target}&zvanja=${s.declarations ? 1 : 0}`}
-      />
-    );
+    // Nova partija: Tko igra for the serija's next one; Nova serija: the same two teams with this serija's settings
+    return <BlokWinScreen view={view} onNewGame={() => router.push(`/blok/serija/${view.series.id}`)} newGameBusy={false} error={null} newSeriesHref={newSeriesHref(view.series)} />;
   }
   return <BlokScorepad view={view} base={`/blok/partija/${gameId}`} onFinish={finish} finishing={finishing} finishError={finishError} />;
 }

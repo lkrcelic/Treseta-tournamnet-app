@@ -30,7 +30,7 @@ export function isPublicLeaguePath(path: string): boolean {
 // its settings and hand entry, and the public result of a partija or a serija (answer 9: /blok/r/<id>, /blok/u/<id>,
 // on the computer too). Ekipe iz aplikacije, a team partija, Povijest and Nova izreka need a login.
 export function isPublicBlokPath(path: string): boolean {
-  return /^\/blok\/(nova|mi-vi|mi-vi\/nova|mi-vi\/igra|[ru]\/[\w-]{1,64})\/?$/.test(path);
+  return /^\/blok\/(nova|mi-vi|mi-vi\/nova|mi-vi\/igra|mi-vi\/rezultat|[ru]\/[\w-]{1,64})\/?$/.test(path);
 }
 
 // Pages that work without logging in (the client's session check doesn't send these to /login): Početna (a guest's,

@@ -25,9 +25,16 @@ const miViOf = (viewer: Viewer, tx: Tx | typeof prisma = prisma) =>
   tx.blokSeries.findFirst({where: {kind: "MI_VI", owner_id: viewer.id}, select: {...SERIES_SELECT, games: {select: GAME_SELECT, orderBy: {id: "desc"}, take: 1}}});
 
 // The viewer's Mi · Vi and its partija on the scorepad (the open one, or the last finished one: its win screen); null
-// without one
-export async function getMiVi(viewer: Viewer): Promise<BlokGameView | null> {
-  const series = await miViOf(viewer);
+// without one. "result": its last finished partija for the win screen Blok's row opens (DECISIONS 125), null while
+// none is finished.
+export async function getMiVi(viewer: Viewer, which: "current" | "result" = "current"): Promise<BlokGameView | null> {
+  const series =
+    which === "current"
+      ? await miViOf(viewer)
+      : await prisma.blokSeries.findFirst({
+          where: {kind: "MI_VI", owner_id: viewer.id},
+          select: {...SERIES_SELECT, games: {where: {winner: {not: null}}, select: GAME_SELECT, orderBy: [{finished_at: "desc"}, {id: "desc"}], take: 1}},
+        });
   const game = series?.games[0];
   if (!series || !game) return null;
   return buildGameView(game, series, viewer);

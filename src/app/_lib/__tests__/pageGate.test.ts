@@ -120,7 +120,7 @@ test("the player's tabs (Natjecanja, Blok, Zajednica) and Zajednica's Karta open
 });
 
 test("Bela blok's guest pages and its public results open without a login; teams, Povijest and Nova izreka need one", () => {
-  for (const path of ["/blok/nova", "/blok/mi-vi", "/blok/mi-vi/", "/blok/mi-vi/nova", "/blok/mi-vi/igra", "/blok/r/Ab3-x_9", "/blok/u/Ab3-x_9"]) {
+  for (const path of ["/blok/nova", "/blok/mi-vi", "/blok/mi-vi/", "/blok/mi-vi/nova", "/blok/mi-vi/igra", "/blok/mi-vi/rezultat", "/blok/r/Ab3-x_9", "/blok/u/Ab3-x_9"]) {
     assert.equal(isOpenPath(path), true, path);
     assert.equal(isPublicPagePath(path), true, path);
   }

@@ -16,6 +16,7 @@ import {
   addHand,
   deviceGameView,
   type DeviceMiVi,
+  deviceResultView,
   deviceSummary,
   editHand,
   finishGame,
@@ -71,6 +72,7 @@ export function deviceSeriesRow(): BlokSeriesRow | null {
     createdAt: d.createdAt,
     lastPlayedAt: s.lastPlayedAt,
     open: s.open ? {gameId: 0, ...s.open} : null,
+    lastGameId: d.games.some((g) => g.winner != null) ? 0 : null,
   };
 }
 
@@ -106,7 +108,7 @@ export function bringDeviceMiVi(): Promise<void> {
 }
 
 export type MiVi = {
-  // undefined while loading; null without a Mi · Vi
+  // undefined while loading; null without a Mi · Vi (with "result": without a finished partija)
   view: BlokGameView | null | undefined;
   error: string | null;
   guest: boolean;
@@ -121,8 +123,9 @@ export type MiVi = {
 };
 
 // The player's Mi · Vi: the phone's for a guest, the server's for a logged-in player. Every action reads the data
-// again, so the screen always shows what is saved.
-export function useMiVi(): MiVi {
+// again, so the screen always shows what is saved. view is the partija on the scorepad, or with "result" the last
+// finished one (its win screen, DECISIONS 125).
+export function useMiVi(which: "current" | "result" = "current"): MiVi {
   const signedIn = useSignedIn();
   const guest = signedIn === false;
   const [view, setView] = useState<BlokGameView | null | undefined>(undefined);
@@ -133,16 +136,16 @@ export function useMiVi(): MiVi {
     if (signedIn == null) return;
     if (guest) {
       const d = readDevice();
-      setView(d ? deviceGameView(d) : null);
+      setView(d ? (which === "result" ? deviceResultView(d) : deviceGameView(d)) : null);
       return;
     }
     try {
       await bringDeviceMiVi().catch(() => undefined);
-      setView(await getMiViAPI());
+      setView(await getMiViAPI(which));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Mi · Vi se nije učitao.");
     }
-  }, [guest, signedIn]);
+  }, [guest, signedIn, which]);
 
   useEffect(() => {
     reload();

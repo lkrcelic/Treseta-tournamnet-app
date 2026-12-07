@@ -16,7 +16,8 @@ import React, {useState} from "react";
 
 // Povijest (canvas BlokPovijest, note b3): only team partije (Mi · Vi isn't kept), searched by the opponent, chips for
 // the player's teams, by month newest first, each with its score, settings and the serija's tally after it; a new
-// serija is a divider. A row opens the partija's result page. Needs a login.
+// serija is a divider. A row opens the partija's win screen as it was when it ended, with Nova partija and Nova serija
+// (DECISIONS 125; not the public result page, which is for others). Needs a login.
 export default function BlokHistoryPage() {
   const {data, error, reload} = useRead(getBlokHistoryAPI, []);
   const [query, setQuery] = useState("");
@@ -81,7 +82,7 @@ function HistoryRow({g}: {g: BlokHistoryGame}) {
   return (
     <Box
       component={TransitionLink}
-      href={`/blok/r/${g.publicId}`}
+      href={`/blok/partija/${g.id}`}
       aria-label={`${sides[0].name} · ${sides[1].name}, ${score[0]} : ${score[1]}, serija ${tally[0]} : ${tally[1]}`}
       sx={{background: color.white, borderRadius: "20px", boxShadow: shadow.card, display: "flex", alignItems: "center", gap: "12px", p: "14px 16px", textDecoration: "none", color: color.ink, "&:focus-visible": rowFocus}}
     >

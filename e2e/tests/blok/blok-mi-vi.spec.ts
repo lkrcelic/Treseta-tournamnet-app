@@ -3,12 +3,14 @@
 // zvanja 3 and 4, Ručno, "s ovim dosta", a level score raising the target), a side reaching the target ends the partija
 // with Završi partiju, the win screen counts the serija, Restart starts only the partija again (note d1); a guest's
 // Mi · Vi goes to the account after logging in (answer 42), where it is kept on the server and played on through the
-// API (a correction, Završi partiju, Nova partija, Restart, and a new Mi · Vi replacing it).
+// API (a correction, Završi partiju, Nova partija, Restart, and a new Mi · Vi replacing it). Blok's
+// Mi · Vi row with no hand in its partija opens the last finished partija's win screen, on the phone and on the server
+// (DECISIONS 125).
 import {expect, PASSWORD, test} from "../../helpers/fixtures";
 import {blokPlayers, enterHand, handRow} from "../../helpers/blok";
 import {expectNewestFirst} from "../../helpers/scorepad";
 
-test("gost igra Mi · Vi do 31: igre, Kraj partije i Završi partiju, pobjeda, nova partija, a Restart briše samo partiju", async ({as, healthy}) => {
+test("gost igra Mi · Vi do 31: igre, Kraj partije i Završi partiju, pobjeda, nova partija, Restart briše samo partiju, a red na Bloku otvara ekran pobjede", async ({as, healthy}) => {
   const page = await as("guest");
   await page.goto("/blok");
   await expect(page.getByRole("heading", {name: "Tvoj trešeta blok"})).toBeVisible();
@@ -56,6 +58,20 @@ test("gost igra Mi · Vi do 31: igre, Kraj partije i Završi partiju, pobjeda, n
   await page.goto("/blok");
   await expect(page.getByRole("link", {name: /^Mi · Vi, 1 : 0/})).toBeVisible();
   await healthy(page);
+
+  // no hand in the partija: the row opens the finished partija's win screen, where the player picks what comes next
+  await page.getByRole("link", {name: /^Mi · Vi, 1 : 0/}).click();
+  await expect(page).toHaveURL(/\/blok\/mi-vi\/rezultat$/);
+  await expect(page.getByRole("heading", {name: "Pobjeda, Mi!"})).toBeAttached();
+  await expect(page.getByRole("tabpanel").getByRole("row", {name: /Zvanja/})).toHaveText(/9\s*Zvanja\s*0/);
+  await expect(page.getByRole("link", {name: /Nova serija/})).toHaveAttribute("href", "/blok/mi-vi/nova?do=31&zvanja=1");
+  await healthy(page);
+  // Nova partija goes on with the empty partija already started, not a third one
+  await page.getByRole("button", {name: "Nova partija"}).click();
+  await expect(page).toHaveURL(/\/blok\/mi-vi$/);
+  await expect(page.getByText("Još nema upisanih igara")).toBeVisible();
+  await expect(page.getByRole("img", {name: "Pobjede u seriji: 1"})).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem("blok-mi-vi") ?? "{}").games?.length)).toBe(2);
 });
 
 // Treseta's own: as at a league table, level at the target the partija goes on to 10 more, and a side that calls
@@ -100,7 +116,7 @@ test("Mi · Vi do 31 bez zvanja: izjednačeno na cilju igra se do 41, a „s ovi
   await healthy(page);
 });
 
-test("gostov Mi · Vi prelazi na račun nakon prijave, a na poslužitelju se igra dalje: ispravak igre, Završi partiju, nova partija i Restart", async ({as, db, world, healthy}) => {
+test("gostov Mi · Vi prelazi na račun nakon prijave, a na poslužitelju se igra dalje: ispravak igre, Završi partiju, nova partija, Restart i ekran pobjede iz reda na Bloku", async ({as, db, world, healthy}) => {
   const [me] = blokPlayers(world, 0, 1);
   await db.blokSeries.deleteMany({where: {owner_id: me.id}});
   try {
@@ -147,6 +163,21 @@ test("gostov Mi · Vi prelazi na račun nakon prijave, a na poslužitelju se igr
       [null, 0, 0, 0],
     ]);
     await healthy(page);
+
+    // Blok's row opens the finished partija's win screen from the server: Mi's zvanja 4 and 7, Vi's four
+    await page.goto("/blok");
+    await page.getByRole("link", {name: /^Mi · Vi, 1 : 0/}).click();
+    await expect(page).toHaveURL(/\/blok\/mi-vi\/rezultat$/);
+    await expect(page.getByRole("heading", {name: "Pobjeda, Mi!"})).toBeAttached();
+    await expect(page.getByRole("tabpanel").getByRole("row", {name: /Zvanja/})).toHaveText(/11\s*Zvanja\s*4/);
+    await expect(page.getByRole("link", {name: /Nova serija/})).toHaveAttribute("href", "/blok/mi-vi/nova?do=31&zvanja=1");
+    await healthy(page);
+    // Nova partija there goes on with the empty partija already open on the server, not a third one
+    await page.getByRole("button", {name: "Nova partija"}).click();
+    await expect(page).toHaveURL(/\/blok\/mi-vi$/);
+    await expect(page.getByText("Još nema upisanih igara")).toBeVisible();
+    const after = await db.blokGame.findMany({where: {series: {kind: "MI_VI", owner_id: me.id}}, orderBy: {id: "asc"}});
+    expect(after.map((g) => g.id)).toEqual(games.map((g) => g.id));
 
     // a new Mi · Vi from Nova partija replaces this one, as the line over Kreni says (answer 36)
     await page.goto("/blok/mi-vi/nova");

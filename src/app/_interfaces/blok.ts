@@ -64,6 +64,8 @@ export type BlokSeriesRow = {
   lastPlayedAt: string;
   // the unfinished partija with at least one hand
   open: {gameId: number; score: Pair<number>; hands: number; playedAt: string} | null;
+  // the last finished partija (its win screen), null while none is; 0 on a guest's phone, whose partije have no id
+  lastGameId: number | null;
 };
 
 export type BlokHandView = BlokHand & {id: number};

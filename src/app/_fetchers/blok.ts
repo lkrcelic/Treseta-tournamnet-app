@@ -49,7 +49,9 @@ async function send<T>(url: string, method: string, body: unknown, fallback: str
 export const isHandsChanged = (e: unknown) => e instanceof BlokError && e.code === "hands_changed";
 
 export const getBlokSeriesAPI = () => send<BlokSeriesRow[]>("/api/blok/series", "GET", undefined, "Serije se nisu učitale.");
-export const getMiViAPI = () => send<BlokGameView | null>("/api/blok/mi-vi", "GET", undefined, "Mi · Vi se nije učitao.");
+// "result": the last finished partija (the win screen Blok's row opens) instead of the one on the scorepad
+export const getMiViAPI = (which: "current" | "result" = "current") =>
+  send<BlokGameView | null>(which === "result" ? "/api/blok/mi-vi?rezultat=1" : "/api/blok/mi-vi", "GET", undefined, "Mi · Vi se nije učitao.");
 export const startMiViAPI = (target: BlokTarget, declarations: boolean) => send<null>("/api/blok/mi-vi", "POST", {target, declarations}, "Mi · Vi nije započet.");
 export const restartMiViAPI = () => send<null>("/api/blok/mi-vi/restart", "POST", undefined, "Partija nije krenula ispočetka.");
 export const nextMiViAPI = () => send<null>("/api/blok/mi-vi/next", "POST", undefined, "Partija nije započeta.");

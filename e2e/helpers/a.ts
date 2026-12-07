@@ -423,6 +423,7 @@ export const PAGES: Row[] = [
   {route: "/blok/mi-vi/nova", path: () => "/blok/mi-vi/nova", public: true, all: per(h("Mi · Vi"), "home")},
   {route: "/blok/mi-vi", path: () => "/blok/mi-vi", public: true, all: per(at("Mi · Vi", () => /^\/blok\/mi-vi\/nova$/, h("Mi · Vi")), "home")},
   {route: "/blok/mi-vi/igra", path: () => "/blok/mi-vi/igra", public: true, all: per(at("Mi · Vi", () => /^\/blok\/mi-vi\/nova$/, h("Mi · Vi")), "home")},
+  {route: "/blok/mi-vi/rezultat", path: () => "/blok/mi-vi/rezultat", public: true, all: per(at("Mi · Vi", () => /^\/blok\/mi-vi\/nova$/, h("Mi · Vi")), "home")},
   {route: "/blok/ekipe", path: () => "/blok/ekipe", all: per(h("Ekipe iz aplikacije"), "home")},
   {route: "/blok/serija/[id]", path: () => "/blok/serija/999999", all: per(says("Serija ne postoji."), "home")},
   {route: "/blok/partija/[id]", path: () => "/blok/partija/999999", all: per(says("Partija ne postoji."), "home")},

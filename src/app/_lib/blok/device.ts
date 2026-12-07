@@ -147,11 +147,22 @@ export function deviceSummary(s: DeviceMiVi): {wins: Pair<number>; points: Pair<
 // scorepad (the open one, else the last finished one), the hands numbered by their place, no public page
 export function deviceGameView(s: DeviceMiVi): BlokGameView {
   const game = currentGame(s) ?? {hands: [], startedAt: s.createdAt, playedAt: s.createdAt, finishedAt: null, winner: null};
+  return viewOf(s, game, s.games.length);
+}
+
+// The win screen of the guest's last finished partija, which Blok's row opens (DECISIONS 125): null while none is
+// finished. Only an open partija can come after it, so the serija's tally is the one it finished with.
+export function deviceResultView(s: DeviceMiVi): BlokGameView | null {
+  const at = s.games.map((g) => g.winner != null).lastIndexOf(true);
+  return at < 0 ? null : viewOf(s, s.games[at], at + 1);
+}
+
+function viewOf(s: DeviceMiVi, game: DeviceGame, id: number): BlokGameView {
   const summary = deviceSummary(s);
   const finished = s.games.filter((g) => g.winner != null);
   const stats = finished.reduce<Pair<SideStats>>((acc, g) => addStats(acc, handStats(g.hands)), [NO_STATS, NO_STATS]);
   return {
-    id: s.games.length,
+    id,
     publicId: null,
     series: {
       id: 0,

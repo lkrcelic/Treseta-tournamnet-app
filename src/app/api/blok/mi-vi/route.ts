@@ -8,12 +8,14 @@ import {parseSettings} from "@/app/_interfaces/blok";
 // read on every request (the session, or the day's saying), never at build time
 export const dynamic = "force-dynamic";
 
-// The logged-in player's Mi · Vi (answer 8: on the server for them) and its partija on the scorepad; null without one
+// The logged-in player's Mi · Vi (answer 8: on the server for them) and its partija on the scorepad; null without one.
+// ?rezultat=1: its last finished partija instead, for the win screen Blok's row opens (null while none is finished).
 export async function GET(request: NextRequest) {
   const auth = await requireUser(request);
   if (auth.response) return auth.response;
   try {
-    return NextResponse.json(await getMiVi(auth.user), {status: STATUS.OK});
+    const which = request.nextUrl.searchParams.get("rezultat") === "1" ? "result" : "current";
+    return NextResponse.json(await getMiVi(auth.user, which), {status: STATUS.OK});
   } catch (error) {
     return lookupErrorResponse(error, "Mi · Vi se nije učitao.");
   }
