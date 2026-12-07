@@ -8,6 +8,7 @@ import {
   completedKolos,
   daysUntilLabel,
   draftIsStale,
+  draftSmokers,
   isComingUp,
   feeLabel,
   formatLabel,
@@ -549,6 +550,14 @@ test("a draft of any Kolo is stale once the teams that play are not the ones at 
   assert.equal(draftIsStale(draft, [1, 2]), true, "a team left or was excluded");
   assert.equal(draftIsStale(draft, [1, 2, 4]), true, "one out, another in");
   assert.equal(draftIsStale([], [1, 2]), false, "no draft");
+});
+
+test("Skica kola's Pušački stolovi count the draft's smokers as its tables were seated: each team once, never the bye", () => {
+  const table = (team1_id: number, team2_id: number, team1_smokers: number, team2_smokers: number) => ({team1_id, team2_id, team1_smokers, team2_smokers});
+  assert.deepEqual(draftSmokers([table(1, 2, 2, 0), table(3, 4, 1, 1), table(5, BYE_TEAM_ID, 0, 0)]), {smokers: 4, teams: 3});
+  // a team the admin seated twice (Uredi stolove) is still one team
+  assert.deepEqual(draftSmokers([table(1, 2, 2, 0), table(1, 3, 2, 0)]), {smokers: 2, teams: 1});
+  assert.deepEqual(draftSmokers([]), {smokers: 0, teams: 0});
 });
 
 test("a tournament whose day passed without starting isn't coming up for the players", () => {

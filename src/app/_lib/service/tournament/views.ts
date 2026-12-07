@@ -18,7 +18,7 @@ import {
   TournamentWinner,
 } from "@/app/_interfaces/tournament";
 import {waitingList} from "@/app/_lib/tournamentEntries";
-import {draftIsStale, entriesHidden, koloTimes, lastKoloMade, signUpsOpenNow} from "@/app/_lib/tournaments";
+import {draftIsStale, draftSmokers, entriesHidden, koloTimes, lastKoloMade, signUpsOpenNow} from "@/app/_lib/tournaments";
 import {leagueClock} from "@/app/_lib/dates";
 import {displayName} from "@/app/_lib/players/names";
 import {arrivalPhase, DayEntry, isTournamentDay, koloTeams, startSwitch, TOO_FEW_TEAMS} from "@/app/_lib/tournamentDay";
@@ -358,6 +358,7 @@ export function adminView(s: Snapshot, viewer: Viewer): AdminTournament {
     ...cardView(s, viewer),
     rules_url: t.rules_url,
     smoking_tables: t.smoking_tables,
+    draft_smokers: draftSmokers(s.tables.filter((x) => x.status !== "PUBLISHED")),
     prizes: t.prizes.map((p) => ({place: p.place, prize: p.prize, description: p.description})),
     started_at: t.started_at?.toISOString() ?? null,
     cancelled_at: t.cancelled_at?.toISOString() ?? null,

@@ -69,8 +69,6 @@ export const TournamentRequestValidation = z
   hide_entries: z.boolean().default(false),
   // Telefon organizatora: required for a new tournament (checked by the service); an old one may stay without
   organizer_phone: z.string().trim().max(30).refine((v) => v === "" || isValidPhone(v), PHONE_ERROR).nullable().default(null),
-  // Pušački stolovi: the table numbers where smoking is allowed (DECISIONS 100); none when left out
-  smoking_tables: SmokingTablesValidation.default([]),
   })
   .superRefine((b, ctx) => {
     // a time in the wrong format is already refused by its field
@@ -102,7 +100,6 @@ export type TournamentRequest = {
   open_signups: boolean;
   hide_entries: boolean;
   organizer_phone: string | null;
-  smoking_tables: number[];
 };
 
 export const ORGANIZER_PHONE_REQUIRED = "Upiši telefon organizatora. Igrači ga zovu ako kasne.";
@@ -121,7 +118,8 @@ export const RegistrationsOpenValidation = z.object({open: z.boolean()});
 // Složi Kolo 1's card when it can be made: whenever the admin wants, from the teams that confirmed arrival (DECISIONS 103)
 export const KOLO_1_TEXT = "Kolo 1 se slaže nasumično, od ekipa koje su potvrdile dolazak.";
 
-export const KoloRequestValidation = z.object({redo: z.boolean().optional()});
+// Složi Kolo N, Složi ponovo (redo) and Skica kola's Pušački stolovi (smoking_tables, empty: none; DECISIONS 127)
+export const KoloRequestValidation = z.object({redo: z.boolean().optional(), smoking_tables: SmokingTablesValidation.optional()});
 export const KoloTableValidation = z.object({team1_id: z.number().int(), team2_id: z.number().int()});
 
 // ---------- answers ----------
@@ -359,8 +357,12 @@ export type CandidateTeam = {team_id: number; team_name: string; players: EntryP
 // Upravljanje turnirom: the tournament's fields, its entries, its Kolos and the standings
 export type AdminTournament = TournamentCard & {
   rules_url: string | null;
-  // Pušački stolovi, ascending (empty: none)
+  // Pušački stolovi as Skica kola last left them, ascending (empty: none): every Kolo made from now on is seated at
+  // them, also the ones made by themselves (DECISIONS 127)
   smoking_tables: number[];
+  // the waiting draft's smokers as its tables were seated: all of them, and the teams that have one (none without a
+  // draft), for its Pušački stolovi card
+  draft_smokers: {smokers: number; teams: number};
   prizes: TournamentPrizeView[];
   started_at: string | null;
   cancelled_at: string | null;

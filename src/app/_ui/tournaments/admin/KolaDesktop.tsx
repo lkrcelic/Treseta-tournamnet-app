@@ -35,6 +35,7 @@ import WarningRoundedIcon from "@mui/icons-material/WarningRounded";
 import {Box, Dialog} from "@mui/material";
 import {TableStates} from "./DayAdmin";
 import {KoloTimerChip, KoloTimerPanel} from "./KoloTimer";
+import {useKoloSmoking} from "./KoloSmoking";
 import React, {useEffect, useId, useRef, useState, useSyncExternalStore} from "react";
 
 // Upravljanje turnirom · Kola (Claude Design "Turniri admin" C1–C4): one Kolo's tables on the left with the Kolos 1…N
@@ -141,6 +142,8 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
   const [repeats, setRepeats] = useState<KoloPair[]>([]);
   const edits = useTableEdits(view ? {leagueId: 0, date: t.date, roundNumber: kolo, onChanged: reload, addTable: (a, b) => addKoloTableAPI(t.id, kolo, a, b)} : null);
   const visible = filterTables(rows, filter);
+  // Pušački stolovi under the draft's card (DECISIONS 127)
+  const smoking = useKoloSmoking(t, step === "draft" ? view : null, onChanged);
   const done = rows.filter((r) => r.done).length;
   const live = rows.filter((r) => r.live).length;
 
@@ -168,13 +171,23 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
     run(
       redo ? "redo" : "make",
       async () => {
+        // a Pušački stolovi change still on its way seats the draft first
+        await smoking.settle();
         const r = await makeKoloAPI(t.id, redo);
         setRepeats(r.made.repeats);
         return r.tournament;
       },
       (next) => onKolo(defaultKolo(next))
     );
-  const publish = () => run("publish", () => publishKoloAPI(t.id, kolo), () => setRepeats([]));
+  const publish = () =>
+    run(
+      "publish",
+      async () => {
+        await smoking.settle();
+        return publishKoloAPI(t.id, kolo);
+      },
+      () => setRepeats([])
+    );
   // Dodaj kolo: one more at the end (a finished tournament's new Kolo is drafted at once, so it opens); Obriši kolo:
   // the Kolo that is open, its results too after the warning
   const removal = koloRemoval(t, kolo);
@@ -402,6 +415,7 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
       </Card>
       <Box sx={{minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px"}}>
         <SideCard t={t} kolo={kolo} view={view} step={step} done={done} tables={rows.length} busy={busy} repeats={repeats} onMake={make} onPublish={publish} onPlayers={() => router.push(`/turniri/${t.id}/poredak`)} />
+        {step === "draft" && t.phase !== "finished" && smoking.card(false)}
         {view && view.published && <TableStates t={t} kolo={view} onChanged={onChanged} />}
         <InfoNote icon={<InfoRoundedIcon />}>
           {kolo === 1 && step !== "played" && step !== "live"

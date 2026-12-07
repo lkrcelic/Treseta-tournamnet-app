@@ -221,7 +221,6 @@ export async function tournamentRequest(db: Db, id: number) {
     auto_publish: t.auto_publish,
     open_signups: t.open_signups,
     organizer_phone: t.organizer_phone,
-    smoking_tables: t.smoking_tables,
   };
 }
 

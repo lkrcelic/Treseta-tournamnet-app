@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {formatSmokingTables, missedTitle, parseSmokingTables, planHeading, roundDotLabel, shareText, shareTitle, smokersLabel, smokingSummary} from "../ui/smoking";
+import {BYE_TEAM_ID} from "@/app/_lib/bye";
+import {missedTitle, planHeading, roundDotLabel, shareText, shareTitle, smokersLabel, smokingRequest, smokingStart, smokingSummary, smokingTableCount} from "../ui/smoking";
 
 test("Pušački stolovi card line: off, none picked, no smokers, and counts that agree after 'u'", () => {
   assert.equal(smokingSummary(false, [1, 2], 7, 6), "Isključeno · svi stolovi su nepušački");
@@ -47,23 +48,20 @@ test("rotation dots, the share in this league and missed nights (DECISIONS 101)"
   assert.equal(missedTitle(0), "0 večeri s pušačem, bez pušačkog stola");
 });
 
-test("a tournament's Pušački stolovi as typed: numbers and ranges, in any order, once each", () => {
-  assert.deepEqual(parseSmokingTables(""), []);
-  assert.deepEqual(parseSmokingTables("   "), []);
-  assert.deepEqual(parseSmokingTables("1, 2, 5"), [1, 2, 5]);
-  assert.deepEqual(parseSmokingTables("5 1 2"), [1, 2, 5]);
-  assert.deepEqual(parseSmokingTables("1-4, 7"), [1, 2, 3, 4, 7]);
-  // an en dash, as a phone keyboard may put it, and a range that overlaps a number
-  assert.deepEqual(parseSmokingTables("2–3; 3"), [2, 3]);
-  assert.deepEqual(parseSmokingTables("100"), [100]);
+test("Skica kola's Pušački stolovi start as the tournament left them, or off with tables 1 and 2 ready", () => {
+  assert.deepEqual(smokingStart([]), {on: false, picked: [1, 2]});
+  assert.deepEqual(smokingStart([4, 2]), {on: true, picked: [2, 4]});
 });
 
-test("Pušački stolovi that aren't table numbers are refused", () => {
-  for (const text of ["0", "101", "1, x", "4-2", "1.5", "-3", "1-", "stol 1"]) assert.equal(parseSmokingTables(text), null, text);
+test("Skica kola sends the picked tables while the switch is on, none while it is off", () => {
+  assert.deepEqual(smokingRequest(true, [3, 1, 3]), [1, 3]);
+  assert.deepEqual(smokingRequest(false, [1, 2]), []);
+  assert.deepEqual(smokingRequest(true, []), []);
 });
 
-test("the tables back in the form read as typed", () => {
-  assert.equal(formatSmokingTables([3, 1, 2]), "1, 2, 3");
-  assert.equal(formatSmokingTables([]), "");
-  assert.deepEqual(parseSmokingTables(formatSmokingTables([1, 2, 7])), [1, 2, 7]);
+test("a Kolo's Pušački stolovi chips are its tables without the bye's", () => {
+  const table = (team1_id: number, team2_id: number) => ({team1_id, team2_id});
+  assert.equal(smokingTableCount([table(1, 2), table(3, 4), table(5, BYE_TEAM_ID)]), 2);
+  assert.equal(smokingTableCount([table(BYE_TEAM_ID, 5), table(1, 2)]), 1);
+  assert.equal(smokingTableCount([]), 0);
 });

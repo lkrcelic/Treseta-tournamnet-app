@@ -1,5 +1,5 @@
 import {count, NOUN} from "./text";
-import {MAX_SMOKING_TABLES} from "@/app/_interfaces/smoking";
+import {isByeTeam} from "@/app/_lib/bye";
 
 // The copy of Novo kolo's Pušački stolovi card and the Pušački raspored (design 12g). Framework free so the counts
 // can be unit tested.
@@ -44,23 +44,18 @@ export const shareTitle = (smokingRounds: number, rounds: number): string => `${
 // The Propušteno cell's tooltip: "2 večeri s pušačem, bez pušačkog stola"
 export const missedTitle = (nights: number): string => `${count(nights, NOUN.večer)} s pušačem, bez pušačkog stola`;
 
-// Pušački stolovi in a tournament's form, as typed: numbers and ranges split by commas or spaces ("1, 2, 5",
-// "1-4, 7"). Empty: no smoking tables. null: something in it isn't a table number from 1 to MAX_SMOKING_TABLES.
-export const SMOKING_TABLES_ERROR = `Upiši brojeve stolova od 1 do ${MAX_SMOKING_TABLES}, npr. 1, 2 ili 1-4.`;
+// Skica kola's Pušački stolovi card on a tournament's draft (DECISIONS 127), as Novo kolo's in the league: on when the
+// tournament remembers smoking tables, and the tables 1 and 2 picked when it remembers none (the design's default)
+export const FIRST_SMOKING_TABLES = [1, 2];
 
-export function parseSmokingTables(text: string): number[] | null {
-  const tables = new Set<number>();
-  const parts = text.split(/[\s,;]+/).filter(Boolean);
-  for (const part of parts) {
-    const range = /^(\d+)(?:[-–](\d+))?$/.exec(part);
-    if (!range) return null;
-    const from = Number(range[1]);
-    const to = range[2] == null ? from : Number(range[2]);
-    if (from < 1 || to > MAX_SMOKING_TABLES || from > to) return null;
-    for (let t = from; t <= to; t++) tables.add(t);
-  }
-  return Array.from(tables).sort((a, b) => a - b);
+export function smokingStart(remembered: readonly number[]): {on: boolean; picked: number[]} {
+  return {on: remembered.length > 0, picked: remembered.length ? [...remembered].sort((a, b) => a - b) : FIRST_SMOKING_TABLES};
 }
 
-// The tables back in the form: "1, 2, 3"
-export const formatSmokingTables = (tables: readonly number[]): string => [...tables].sort((a, b) => a - b).join(", ");
+// What the card sends: the picked tables while it is on, none while it is off. Picks above this Kolo's tables are
+// sent too, so a later Kolo with more tables gets them.
+export const smokingRequest = (on: boolean, picked: readonly number[]): number[] => (on ? Array.from(new Set(picked)).sort((a, b) => a - b) : []);
+
+// The chips of a Kolo's card: its tables without the bye's (a smoking table is never the bye's)
+export const smokingTableCount = (tables: readonly {team1_id: number; team2_id: number}[]): number =>
+  tables.filter((t) => !isByeTeam(t.team1_id) && !isByeTeam(t.team2_id)).length;

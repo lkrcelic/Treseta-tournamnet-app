@@ -10,7 +10,7 @@ import {LeagueArrivals, LeagueArrivalView} from "@/app/_interfaces/leagueArrival
 import {leagueClock} from "@/app/_lib/dates";
 import {CreateRoundDraft, isPlaying, MAX_ROUNDS, MAX_WINDOW, switchTeams} from "@/app/_lib/createRoundDraft";
 import {onBeforeLogout} from "@/app/_utils/beforeLogout";
-import {smokingSummary} from "@/app/_lib/ui/smoking";
+import {FIRST_SMOKING_TABLES, smokingSummary} from "@/app/_lib/ui/smoking";
 import {withShortTeam} from "@/app/_lib/ui/shortTeam";
 import {newRoundsLabel, publishedLabel, PublishedTonight, tonightRoundsDefault, waitingLabel} from "@/app/_lib/ui/adminTonight";
 import {count, matchesQuery, NOUN, plural} from "@/app/_lib/ui/text";
@@ -25,8 +25,6 @@ import React, {useEffect, useId, useMemo, useRef, useState} from "react";
 import LeagueNotes from "./LeagueNotes";
 import {SmokingPlanOverlay, SmokingTablesCard} from "./SmokingTables";
 
-// the smoking tables picked when the switch goes on and the league remembers none (the design's default)
-const FIRST_SMOKING_TABLES = [1, 2];
 const SAVE_DELAY_MS = 500;
 // how often Novo kolo asks for tonight's arrivals, so a team's Tu smo switches it on by itself
 const ARRIVALS_POLL_MS = 15_000;

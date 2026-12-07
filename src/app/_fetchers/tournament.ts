@@ -90,8 +90,14 @@ export const restoreTableAPI = (id: number, tableId: number) => send<AdminTourna
 export const setTableOutcomeAPI = (id: number, tableId: number, outcome: "TEAM1" | "TEAM2" | "SKIPPED") =>
   send<AdminTournament>(`${admin(id)}/tables/${tableId}/outcome`, "POST", {outcome}, "Ishod nije spremljen.");
 export const admitTournamentTeamAPI = (id: number, teamId: number) => send<AdminTournament>(`${admin(id)}/teams/${teamId}/admit`, "POST", undefined, "Ekipa nije ubačena.");
-export const makeKoloAPI = (id: number, redo = false) =>
-  send<{made: {number: number; tables: number; repeats: KoloPair[]}; tournament: AdminTournament}>(`${admin(id)}/kola`, "POST", {redo}, "Kolo nije složeno.");
+// smokingTables: Skica kola's Pušački stolovi (empty: none); without redo they seat the waiting draft again
+export const makeKoloAPI = (id: number, redo = false, smokingTables?: number[]) =>
+  send<{made: {number: number; tables: number; repeats: KoloPair[]}; tournament: AdminTournament}>(
+    `${admin(id)}/kola`,
+    "POST",
+    {redo, ...(smokingTables && {smoking_tables: smokingTables})},
+    smokingTables && !redo ? "Pušački stolovi nisu spremljeni." : "Kolo nije složeno."
+  );
 export const publishKoloAPI = (id: number, kolo: number) => send<AdminTournament>(`${admin(id)}/kola/${kolo}/publish`, "POST", undefined, "Kolo nije objavljeno.");
 // Dodaj kolo: kolo is the new last one (the count + 1); Obriši kolo: kolo is the last one, withResults once the admin
 // saw the warning that its results go too

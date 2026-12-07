@@ -1,7 +1,8 @@
 // C7 · on the computer, the organizer's own tournament (tournaments.organizer) has no Otkaži, Vrati or Obriši turnir,
 // which stay the admin's (DECISIONS #99): Podaci's Turnir card, and a cancelled tournament's Upravljanje, Prijave and
-// its card in the Turniri list (Završeni). The admin on the same screens is the control: their buttons are there.
-import {expect, test} from "../../helpers/c7";
+// its card in the Turniri list (Završeni). The admin on the same screens is the control: their buttons are there. And
+// Skica kola's Pušački stolovi on the computer (DECISIONS 127).
+import {expect, markArrived, test} from "../../helpers/c7";
 import type {Page} from "@playwright/test";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -59,4 +60,34 @@ test("a tournament the admin cancelled shows the organizer on the computer no Vr
       expect(back.ok(), `put back: Vrati turnir: ${await back.text()}`).toBeTruthy();
     }
   }
+});
+
+test("on the computer Skica kola has Pušački stolovi: switched on, Stol 1 off and Objavi kolo at once publish Kolo 1 with Stol 2 as the only smoking table", async ({as, own, organizer, db, healthy}) => {
+  // DECISIONS 127: the league's card beside the Skica card; Objavi kolo waits for the last change to be saved
+  const t = await own({teams: 4});
+  await markArrived(organizer, t.id, t.teams);
+  const closed = await organizer.patch(`/api/admin/tournaments/${t.id}/registrations`, {data: {open: false}});
+  expect(closed.ok(), `Prijave zatvorene: ${await closed.text()}`).toBeTruthy();
+  const smokingOf = async () =>
+    (await db.round.findMany({where: {tournamentRounds: {some: {tournament_id: t.id}}, round_number: 1}, orderBy: {table_number: "asc"}})).map((r) => [r.table_number, r.status, r.smoking_table]);
+
+  const page = await as("organizer");
+  await page.goto(`/turniri/${t.id}/upravljanje?view=kola`);
+  await page.getByRole("button", {name: "Složi Kolo 1"}).click();
+  await expect(page.getByRole("heading", {name: "Skica Kola 1"})).toBeVisible();
+  const card = page.getByRole("region", {name: "Pušački stolovi"});
+  await expect(card).toContainText("Isključeno · svi stolovi su nepušački");
+
+  // switch on (Stol 1 and 2, as in the league), Stol 1 off and Objavi kolo, one after another, no waiting for the saves
+  await card.getByRole("switch", {name: "Pušački stolovi"}).click();
+  const chips = card.getByRole("group", {name: "Pušački stolovi"});
+  await chips.getByRole("button", {name: "Stol 1"}).click();
+  await page.getByRole("button", {name: "Objavi kolo"}).click();
+  await expect(page.getByRole("heading", {name: "Kolo 1 traje"})).toBeVisible();
+  expect(await smokingOf()).toEqual([
+    [1, "PUBLISHED", false],
+    [2, "PUBLISHED", true],
+  ]);
+  expect((await db.tournament.findUniqueOrThrow({where: {tournament_id: t.id}})).smoking_tables).toEqual([2]);
+  await healthy(page);
 });

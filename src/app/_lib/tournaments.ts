@@ -316,6 +316,18 @@ export function draftIsStale(draft: {team1Id: number; team2Id: number}[], playin
   return seated.size !== new Set(playing).size || playing.some((id) => !seated.has(id));
 }
 
+// The draft's smokers for Skica kola's Pušački stolovi card: each team's smokers as its table was seated, added up, and
+// the teams with at least one. A team is counted once, the bye never.
+export function draftSmokers(tables: {team1_id: number; team2_id: number; team1_smokers: number; team2_smokers: number}[]): {smokers: number; teams: number} {
+  const byTeam = new Map<number, number>();
+  for (const t of tables) {
+    if (!isByeTeam(t.team1_id)) byTeam.set(t.team1_id, t.team1_smokers);
+    if (!isByeTeam(t.team2_id)) byTeam.set(t.team2_id, t.team2_smokers);
+  }
+  const counts = Array.from(byTeam.values()).filter((n) => n > 0);
+  return {smokers: counts.reduce((sum, n) => sum + n, 0), teams: counts.length};
+}
+
 // ---------- standings ----------
 
 // A published table as the standings read it

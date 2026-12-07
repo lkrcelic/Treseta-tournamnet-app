@@ -91,6 +91,7 @@ import {FillBar} from "../TournamentParts";
 import {AddedMark, useCandidateSearch} from "./EntriesDesktop";
 import {canAddKolo, koloRemoval, koloRemovalAction, koloRemovalText, koloRemovalTitle, koloRows, STEP_LOOK, tableTeams} from "./KolaDesktop";
 import {defaultView, MANAGE_VIEWS, ManageView} from "./ManageTournamentDesktop";
+import {useKoloSmoking} from "./KoloSmoking";
 
 // Upravljanje turnirom on the admin's phone (Claude Design "Turniri admin" M2–M9, M11–M13), as Upravljanje ligom: the
 // navy card on top (Prijave otvorene with its switch until the start, then the Kolo being played), the tabs Prijave ·
@@ -754,6 +755,8 @@ function KoloPhone({t, kolo, onBack, onChanged, reload}: {t: AdminTournament; ko
   const removeRow = rows.find((r) => r.id === edits.confirmId) ?? null;
   const names = new Map(t.entries.map((e) => [e.team_id, e.team_name]));
   const editable = t.phase !== "finished";
+  // Pušački stolovi under the draft's tables (DECISIONS 127)
+  const smoking = useKoloSmoking(t, draft ? view : null, onChanged);
 
   // publishing ends the editing of the draft
   useEffect(() => {
@@ -773,14 +776,17 @@ function KoloPhone({t, kolo, onBack, onChanged, reload}: {t: AdminTournament; ko
     }
     setBusy(null);
   };
+  // both wait for a Pušački stolovi change still on its way, so the draft they take is seated by it
   const redo = () =>
     run("redo", async () => {
+      await smoking.settle();
       const r = await makeKoloAPI(t.id, true);
       setRepeats(r.made.repeats);
       return r.tournament;
     });
   const publish = () =>
     run("publish", async () => {
+      await smoking.settle();
       const next = await publishKoloAPI(t.id, kolo);
       setRepeats([]);
       return next;
@@ -854,7 +860,10 @@ function KoloPhone({t, kolo, onBack, onChanged, reload}: {t: AdminTournament; ko
             }}
           />
         ) : draft ? (
-          <DraftTableList rows={rows} label={`Skica Kola ${kolo}, stolovi`} />
+          <>
+            <DraftTableList rows={rows} label={`Skica Kola ${kolo}, stolovi`} />
+            {editable && smoking.card(true)}
+          </>
         ) : (
           <>
             <TableStates t={t} kolo={view} onChanged={onChanged} />

@@ -20,7 +20,8 @@ import {TOURNAMENT_NOT_FOUND} from "./tournaments";
 // one paired by the standings once the Kolo before it is played to the end. Only the teams that confirmed arrival are
 // in a Kolo (koloTeams, DECISIONS 103). Objavi kolo publishes it; publishing Kolo 1 starts the tournament. Players
 // never see a draft. With Pušački stolovi, the matches with the most smokers sit at them, counting this tournament's
-// Kolos only (DECISIONS 100, 101).
+// Kolos only (DECISIONS 100, 101). They are picked on Skica kola, as on the league's Novo kolo, and the tournament
+// remembers them for the Kolos made after it, by Složi or by themselves (DECISIONS 127).
 
 type Tx = Prisma.TransactionClient;
 
@@ -44,6 +45,7 @@ const roundSelect = {
   round_date: true,
   location_slot: true,
   round_number: true,
+  table_number: true,
   status: true,
   open: true,
   team1_id: true,
@@ -106,9 +108,35 @@ async function pairsFor(tx: Tx, number: number, rounds: RoundRow[], teamIds: num
   return swissPairs(ranked.map((t) => ({id: t.id, points: t.totals.points, difference: t.totals.difference, opponents: opponents.get(t.id) ?? []})));
 }
 
+// How a Kolo's tables are seated: the tournament's Pušački stolovi, the teams' smokers now, and every team's turns at a
+// smoking table in this tournament's published Kolos (one day, so no missed nights). null: no smoking tables.
+async function smokingOf(tx: Tx, t: {date: Date}, rounds: RoundRow[], teams: number[], tables: number[]) {
+  const smokers = await teamSmokers(teams, tx);
+  const records = smokingRecords(rounds.filter((r) => r.status === "PUBLISHED").map(toSmokingTable), t.date.toISOString().slice(0, 10));
+  return {smokers, setup: tables.length ? {tables, smokers, records} : null};
+}
+
+// Skica kola's Pušački stolovi changed: the waiting draft keeps its matches (also the ones the admin paired by hand) and
+// only sits again, as the pairing is made first and the smoking tables decide only where a match sits. Its tables are
+// numbered 1, 2, … in their order, the bye last.
+async function reseatDraft(tx: Tx, t: {date: Date}, rounds: RoundRow[], draft: RoundRow[], tables: number[]) {
+  const ordered = [...draft].sort((a, b) => (a.table_number ?? 0) - (b.table_number ?? 0) || a.id - b.id);
+  const teams = Array.from(new Set(ordered.flatMap((r) => [r.team1_id, r.team2_id]).filter((id) => !isByeTeam(id))));
+  const {smokers, setup} = await smokingOf(tx, t, rounds, teams, tables);
+  const [seated] = seatRounds([ordered.map((r) => ({id: r.id, teamOne: {id: r.team1_id}, teamTwo: {id: r.team2_id}}))], setup);
+  for (const s of seated) {
+    await tx.round.update({
+      where: {id: s.id},
+      data: {table_number: s.table, smoking_table: s.smoking, team1_smokers: smokers.get(s.teamOne.id) ?? 0, team2_smokers: smokers.get(s.teamTwo.id) ?? 0},
+    });
+  }
+}
+
 // Složi Kolo N (and Složi ponovo with redo): makes the next Kolo's draft, or makes the waiting one again. Without redo a
-// draft that is already there is kept (two taps make one draft).
-export async function makeKoloDraft(tournamentId: number, {redo = false}: {redo?: boolean} = {}): Promise<MadeKolo> {
+// draft that is already there is kept (two taps make one draft). smokingTables (Skica kola's Pušački stolovi, empty:
+// none) are remembered by the tournament for every Kolo made from now on; given without redo while a draft waits, they
+// seat the draft's matches again. Left out: the tournament's last ones.
+export async function makeKoloDraft(tournamentId: number, {redo = false, smokingTables}: {redo?: boolean; smokingTables?: number[]} = {}): Promise<MadeKolo> {
   return prisma.$transaction(async (tx) => {
     await lockTournament(tx, tournamentId);
     const t = await tx.tournament.findUnique({where: {tournament_id: tournamentId}});
@@ -119,8 +147,13 @@ export async function makeKoloDraft(tournamentId: number, {redo = false}: {redo?
     const last = lastPublished(rounds);
     const number = last + 1;
     if (number > t.rounds) throw new InvalidResultError("Sva kola su već objavljena.");
+    const tables = smokingTables ? Array.from(new Set(smokingTables)).sort((a, b) => a - b) : t.smoking_tables;
+    if (smokingTables) await tx.tournament.update({where: {tournament_id: tournamentId}, data: {smoking_tables: tables}});
     const draft = rounds.filter((r) => r.status !== "PUBLISHED");
-    if (draft.length > 0 && !redo) return {number, tables: draft.length, repeats: []};
+    if (draft.length > 0 && !redo) {
+      if (smokingTables) await reseatDraft(tx, t, rounds, draft, tables);
+      return {number, tables: draft.length, repeats: []};
+    }
 
     // Kolo 1 is made whenever the admin wants it, sign-ups open or not, before Okupljanje and Početak or after (DECISIONS
     // 103): it takes the confirmed teams there are now, and a team that confirms later makes the draft stale
@@ -135,12 +168,9 @@ export async function makeKoloDraft(tournamentId: number, {redo = false}: {redo?
     await dropTables(tx, draft.map((r) => r.id));
     const {pairs, repeats} = await pairsFor(tx, number, rounds, teams);
     // the tables in the pairing's order, the bye last; with Pušački stolovi the matches with the most smokers sit there,
-    // and of those with as many, the teams that sat at one fewer times in this tournament's published Kolos (one day, so
-    // no missed nights)
-    const smokers = await teamSmokers(teams, tx);
-    const records = smokingRecords(rounds.filter((r) => r.status === "PUBLISHED").map(toSmokingTable), t.date.toISOString().slice(0, 10));
-    const smoking = t.smoking_tables.length ? {tables: t.smoking_tables, smokers, records} : null;
-    const [seated] = seatRounds([pairs.map(([a, b]) => ({teamOne: {id: a}, teamTwo: {id: b}}))], smoking);
+    // and of those with as many, the teams that sat at one fewer times in this tournament's published Kolos
+    const {smokers, setup} = await smokingOf(tx, t, rounds, teams, tables);
+    const [seated] = seatRounds([pairs.map(([a, b]) => ({teamOne: {id: a}, teamTwo: {id: b}}))], setup);
     for (const s of seated) {
       const team1 = s.teamOne.id;
       const team2 = s.teamTwo.id;

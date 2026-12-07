@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {after, before, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
+import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import {leagueNight} from "@/app/_lib/dates";
 import {Team, TeamPair} from "@/app/_lib/matching/multipleRoundMatching";
 import {seatRounds} from "@/app/_lib/matching/smokingTables";
@@ -12,9 +13,9 @@ import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 import {GAME_MINUTES_DEFAULT} from "@/app/_lib/gameTime";
 
 // Smoking tables (DECISIONS 100, 101) against a real Postgres: the match with the most smokers gets the smoking table,
-// and of matches with as many, a league remembers its own missed nights, never another league's. A tournament has its
-// own Pušački stolovi: its Kolos are seated at them, counting only its own earlier Kolos, and new smoking tables drop
-// the waiting draft. Run with
+// and of matches with as many, a league remembers its own missed nights, never another league's. A tournament's
+// Pušački stolovi are picked on Skica kola (DECISIONS 127): a change seats the waiting draft's matches again, and its
+// Kolos are seated at them, counting only its own earlier Kolos. Run with
 // `npm run test:db` on a throwaway database with the migrations applied (it adds its own league, tournaments, teams
 // and players and removes them afterwards).
 
@@ -33,6 +34,8 @@ const id: Record<string, number> = {};
 const nameOf = (teamId: number) => Object.keys(id).find((k) => id[k] === teamId) ?? String(teamId);
 
 before(async () => {
+  // a tournament of five teams has a bye: its team, as in the app's database
+  await prisma.team.upsert({where: {team_id: BYE_TEAM_ID}, update: {}, create: {team_id: BYE_TEAM_ID, team_name: `${tag} Bye`}});
   locationId = (await prisma.location.create({data: {name: `${tag} Kartaš`}})).location_id;
   leagueId = (await prisma.league.create({data: {league_name: `${tag} liga`, location_id: locationId}})).league_id;
   otherLeagueId = (await prisma.league.create({data: {league_name: `${tag} druga liga`, location_id: locationId}})).league_id;
@@ -156,24 +159,55 @@ const draftOf = (tournamentId: number) =>
     orderBy: {table_number: "asc"},
   });
 
-test("a tournament seats Kolo 1's match with the most smokers at its smoking table; new smoking tables make the draft again", async () => {
-  const t = await tournament(["A", "B", "C", "D"], {smoking_tables: [2]});
-  await makeKoloDraft(t);
-  let draft = await draftOf(t);
-  // the draw is random, but A (two smokers) has the most smokers at any table it gets
-  assert.deepEqual(
-    draft.map((r) => [r.table_number, r.smoking_table]),
-    [
-      [1, false],
-      [2, true],
-    ]
-  );
-  const smoking = draft.find((r) => r.smoking_table)!;
-  assert.ok([smoking.team1_id, smoking.team2_id].includes(id.A), "A's match sits at the smoking table");
-  // each team's smokers are kept with the table
-  for (const r of draft) assert.deepEqual([r.team1_smokers, r.team2_smokers], [SMOKERS[nameOf(r.team1_id)], SMOKERS[nameOf(r.team2_id)]]);
+// A waiting Kolo 1 draft made by hand, so the test doesn't hang on the draw: A-B at Stol 1 (two smokers), C-D at Stol 2
+// (one), E with the bye at Stol 3, none a smoking table, each team's smokers as seated
+async function handDraft(tournamentId: number) {
+  const seat = async (a: number, b: number, table: number) =>
+    prisma.round.create({
+      data: {
+        round_number: 1,
+        round_date: today(),
+        team1_id: a,
+        team2_id: b,
+        table_number: table,
+        team1_smokers: SMOKERS[nameOf(a)] ?? 0,
+        team2_smokers: SMOKERS[nameOf(b)] ?? 0,
+        status: "DRAFT",
+        matches_per_round: 1,
+        tournamentRounds: {create: {tournament_id: tournamentId}},
+      },
+    });
+  await seat(id.A, id.B, 1);
+  await seat(id.C, id.D, 2);
+  await seat(id.E, BYE_TEAM_ID, 3);
+}
 
-  // Podaci: table 1 becomes the smoking table instead; the draft seated at table 2 goes
+// a draft's tables: "A-B@1*" is A and B at Stol 1, a smoking table (the bye by its id)
+const seatsOf = async (tournamentId: number) =>
+  (await draftOf(tournamentId)).map((r) => `${nameOf(r.team1_id)}-${nameOf(r.team2_id)}@${r.table_number}${r.smoking_table ? "*" : ""}`);
+
+test("Skica kola's Pušački stolovi seat the waiting draft again with the same matches, and the tournament keeps them for its next Kolos", async () => {
+  // DECISIONS 127: the smoking tables are picked on Skica kola, not in the tournament's form
+  const t = await tournament(["A", "B", "C", "D", "E"], {smoking_tables: []});
+  await handDraft(t);
+  const bye = `E-${BYE_TEAM_ID}@3`;
+
+  // Pušački stolovi on, Stol 2: A-B (two smokers) moves to Stol 2, C-D takes Stol 1, the bye stays last
+  await makeKoloDraft(t, {smokingTables: [2]});
+  assert.deepEqual(await seatsOf(t), ["C-D@1", "A-B@2*", bye]);
+  // each team's smokers are kept with the table
+  for (const r of await draftOf(t)) assert.deepEqual([r.team1_smokers, r.team2_smokers], [SMOKERS[nameOf(r.team1_id)] ?? 0, SMOKERS[nameOf(r.team2_id)] ?? 0]);
+  assert.deepEqual((await prisma.tournament.findUniqueOrThrow({where: {tournament_id: t}})).smoking_tables, [2]);
+
+  // Stol 1 instead: A-B moves back; switched off: no smoking table, the same matches in their order
+  await makeKoloDraft(t, {smokingTables: [1]});
+  assert.deepEqual(await seatsOf(t), ["A-B@1*", "C-D@2", bye]);
+  await makeKoloDraft(t, {smokingTables: []});
+  assert.deepEqual(await seatsOf(t), ["A-B@1", "C-D@2", bye]);
+  assert.deepEqual((await prisma.tournament.findUniqueOrThrow({where: {tournament_id: t}})).smoking_tables, []);
+
+  // Podaci · Spremi promjene no longer touches them: the draft and the tables the tournament keeps stay
+  await makeKoloDraft(t, {smokingTables: [1]});
   const request: TournamentRequest = {
     name: `${tag} turnir`,
     date: today().toISOString().slice(0, 10),
@@ -194,16 +228,20 @@ test("a tournament seats Kolo 1's match with the most smokers at its smoking tab
     open_signups: false,
     hide_entries: false,
     organizer_phone: null,
-    smoking_tables: [1],
   };
   await updateTournament(t, request);
-  assert.equal((await draftOf(t)).length, 0);
-  assert.deepEqual((await prisma.tournament.findUnique({where: {tournament_id: t}}))!.smoking_tables, [1]);
+  assert.deepEqual((await prisma.tournament.findUniqueOrThrow({where: {tournament_id: t}})).smoking_tables, [1]);
+  assert.deepEqual((await draftOf(t)).map((r) => r.smoking_table), [true, false, false]);
 
-  await makeKoloDraft(t);
-  draft = await draftOf(t);
-  assert.deepEqual(draft.map((r) => r.smoking_table), [true, false]);
-  assert.ok([draft[0].team1_id, draft[0].team2_id].includes(id.A));
+  // Složi ponovo (and every Kolo made by itself) takes the tables the tournament keeps: a new draw, and Stol 1, the
+  // only smoking table, goes to a match with the most smokers at any real table; the bye last, never a smoking table
+  await makeKoloDraft(t, {redo: true});
+  const redrawn = await draftOf(t);
+  const smokersAt = (r: (typeof redrawn)[number]) => r.team1_smokers + r.team2_smokers;
+  const real = redrawn.filter((r) => r.team1_id !== BYE_TEAM_ID && r.team2_id !== BYE_TEAM_ID);
+  assert.deepEqual(redrawn.map((r) => [r.table_number, r.smoking_table]), [[1, true], [2, false], [3, false]]);
+  assert.ok([redrawn[2].team1_id, redrawn[2].team2_id].includes(BYE_TEAM_ID), "the bye sits at the last table");
+  assert.equal(smokersAt(redrawn[0]), Math.max(...real.map(smokersAt)));
 });
 
 test("in a later Kolo, of matches with as many smokers the team that sat at the smoking table fewer times goes first", async () => {

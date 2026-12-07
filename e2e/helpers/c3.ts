@@ -171,7 +171,6 @@ export async function createTournament(admin: APIRequestContext, o: TournamentOp
       open_signups: false,
       hide_entries: o.hide_entries ?? false,
       organizer_phone: "+385 91 000 0001",
-      smoking_tables: [],
     },
   });
   expect(res.status(), `Novi turnir: ${await res.text()}`).toBe(201);

@@ -44,6 +44,9 @@ export type LoadedTable = {
   kolo: number;
   table_number: number | null;
   smoking_table: boolean;
+  // each team's smokers when it was seated here
+  team1_smokers: number;
+  team2_smokers: number;
   team1_id: number;
   team2_id: number;
   team1_wins: number;
@@ -142,6 +145,8 @@ export async function loadSnapshots(ids: number[], viewer: Viewer | null, db: Db
         round_number: true,
         table_number: true,
         smoking_table: true,
+        team1_smokers: true,
+        team2_smokers: true,
         team1_id: true,
         team2_id: true,
         team1_wins: true,
@@ -216,6 +221,8 @@ export async function loadSnapshots(ids: number[], viewer: Viewer | null, db: Db
         kolo: r.round_number ?? 0,
         table_number: r.table_number,
         smoking_table: r.smoking_table,
+        team1_smokers: r.team1_smokers,
+        team2_smokers: r.team2_smokers,
         team1_id: r.team1_id,
         team2_id: r.team2_id,
         team1_wins: r.team1_wins,
