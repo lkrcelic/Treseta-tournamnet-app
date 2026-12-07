@@ -58,6 +58,8 @@ export const tint = {
     70: "rgba(255,255,255,.7)",
     90: "rgba(255,255,255,.9)",
   },
+  // Bela blok's Upis igre: the strip at the foot of the picked side's box, on the team's colour
+  black: {14: "rgba(0,0,0,.14)"},
   // backdrops behind sheets, dialogs and the nav drawer
   scrim: {
     28: "rgba(21,24,31,.28)",
