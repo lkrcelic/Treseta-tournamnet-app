@@ -156,7 +156,10 @@ test("Početna reads the player's table again every 30 s while their tournament 
   const first = kolo.getByRole("listitem").first();
   await expect(first).toContainText(`Stol ${mine!.table}`);
   await expect(first).toContainText(me.name);
-  await expect(first).toContainText("Vaš stol");
+  // marked by the cream card alone: no "Vaš stol" pill (user 7.12.), and no Nije počelo in its place
+  await expect(first).toHaveAttribute("aria-current", "true");
+  await expect(first).not.toContainText("Vaš stol");
+  await expect(first).not.toContainText("Nije počelo");
   // every other table opens its Pregled stola
   const other = kolo2.find((t) => t.id !== mine!.id)!;
   await expect(kolo.getByRole("link", {name: new RegExp(`^Stol ${other.table}(, pušački)?: .*Otvori stol$`)})).toHaveAttribute("href", `/turniri/${id}/stol/${other.id}`);

@@ -198,9 +198,10 @@ test("igrač čiji se stol igra ima stanje 3: stol na vrhu, pa Poredak i kola ot
   const kolo = page.getByRole("tabpanel", {name: koloName});
   const first = kolo.getByRole("listitem").first();
   await expect(first).toContainText(team.team_name);
-  // as on the canvas (PocS3cK7): the box on top says Nastavi igru, so the table's own pill says Vaš stol; the button
-  // still names what a tap does
-  await expect(first).toContainText("Vaš stol");
+  // the box on top says Nastavi igru, so the table has no pill: the cream card marks it (no "Vaš stol", user 7.12.); the
+  // button still names what a tap does
+  await expect(first).toHaveAttribute("aria-current", "true");
+  await expect(first).not.toContainText("Vaš stol");
   await expect(first.getByRole("button", {name: /\. Nastavi igru$/})).toBeVisible();
   // under the box Odlazimo nakon ovog kola, which asks first
   await page.getByRole("button", {name: "Odlazimo nakon ovog kola"}).click();

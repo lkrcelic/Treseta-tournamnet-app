@@ -23,7 +23,8 @@ import React, {useRef, useState} from "react";
 // The Kolo being played has the red dot and is open first; "Vaše mjesto" sits on top of a standings list while it
 // scrolls (the canvas's floating card). The pills switch on a tap or a swipe across the panel: the canvas's
 // animations were previews (answer 5). As on the canvas: small pills, no Kolo heading over the tables (the pill names
-// it), the player's own table says Vaš stol, and the standings are one line a team (Standings below).
+// it), the player's own table is the cream card without a pill (user 7.12.), and the standings are one line a team
+// (Standings below).
 // The data comes in again as on Dnevni poredak and Poredak i rezultati (every 30 s while played); a tournament's is
 // Početna's own read, which its blue box reads too.
 
@@ -51,7 +52,7 @@ export function LeagueLivePanel({league, night, openTable}: {league: MyLeague; n
   const rows = tab > 0 ? mineFirst(toTableRows(nightTables.filter((r) => r.round_number === tab), mine, conferences.of)) : [];
   const target = (t: TableRow): TableTarget => {
     const cue = tableCue(openTable, t);
-    return cue ? {cue, onClick: game.start, badge: "Vaš stol"} : {href: `/league/${league.league_id}/daily-standings/table/${t.id}`};
+    return cue ? {cue, onClick: game.start, quiet: true} : {href: `/league/${league.league_id}/daily-standings/table/${t.id}`};
   };
 
   let body: React.ReactNode;
@@ -91,7 +92,7 @@ export function TournamentLivePanel({results, openTable}: {results: ReturnType<t
   const rows: TableRow[] = kolo ? mineFirst(toTableRows(kolo.tables).map((t) => ({...t, mine: myTeam != null && (t.teamAId === myTeam || t.teamBId === myTeam)}))) : [];
   const target = (t: TableRow): TableTarget => {
     const cue = tableCue(openTable, t);
-    return cue ? {cue, onClick: game.start, badge: "Vaš stol"} : {href: `/turniri/${r?.id}/stol/${t.id}`};
+    return cue ? {cue, onClick: game.start, quiet: true} : {href: `/turniri/${r?.id}/stol/${t.id}`};
   };
 
   return (

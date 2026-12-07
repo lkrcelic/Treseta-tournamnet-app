@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {count, displayDate, initials, loadMoreLabel, matchesQuery, NOUN, plural, weekdayDate} from "../ui/text";
 import {highlightParam, rankTone, splitPodium, standingsTeamHref, statsLine, statsParts, toStandingsRows} from "../ui/standings";
-import {draftTableRows, filterTables, koloProgress, liveCount, splitColumns, tableColumns, tableCount, tablesFor, toTableRows} from "../ui/tables";
+import {draftTableRows, filterTables, koloProgress, liveCount, splitColumns, tableColumns, tableCount, tableFigures, tablesFor, toTableRows} from "../ui/tables";
 import {BYE_TEAM_ID, teamLabel} from "../bye";
 
 test("initials from full names, usernames and empty values", () => {
@@ -132,6 +132,20 @@ test("a closed table carries each team's point difference over its matches; a ta
   assert.deepEqual([rows[4].diffA, rows[4].diffB], [null, null]);
   // without the matches from the API: nothing to show
   assert.equal(toTableRows(rounds)[0].diffA, null);
+});
+
+test("a table being played leads with its partija's points and the partije won aside; any other with the wins", () => {
+  const played = rounds.map((r) => (r.id === 10 ? {...r, matches: [{player_pair1_score: 1034, player_pair2_score: 748}, {player_pair1_score: 1001, player_pair2_score: 905}]} : r));
+  const [closed, live, even, notStarted] = toTableRows(played);
+  // live: 312 : 480 big, 1 : 0 in grey
+  assert.deepEqual(tableFigures(live), {lead: "points", main: [312, 480], aside: ["1", "0"]});
+  // closed: the wins big, each team's point difference in grey, as before
+  assert.deepEqual(tableFigures(closed), {lead: "wins", main: [2, 0], aside: ["+382", "−382"]});
+  // closed without the matches from the API, and not started: the wins alone
+  assert.deepEqual(tableFigures(even), {lead: "wins", main: [1, 1], aside: null});
+  assert.deepEqual(tableFigures(notStarted), {lead: "wins", main: [0, 0], aside: null});
+  // live before its partija has any points from the API: the wins
+  assert.deepEqual(tableFigures({...live, pointsA: null, pointsB: null}), {lead: "wins", main: [1, 0], aside: null});
 });
 
 test("a published round's tables carry the teams' photos for the avatars; rows without them (Skica) have none", () => {

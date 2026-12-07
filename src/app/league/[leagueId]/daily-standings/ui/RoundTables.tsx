@@ -1,6 +1,6 @@
 "use client";
 
-import {TableRow} from "@/app/_lib/ui/tables";
+import {tableFigures, TableRow} from "@/app/_lib/ui/tables";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {buttonBase, Card, Eyebrow, InitialsAvatar, LiveDot, LiveLabel, LivePill, rowFocus, tabular, TeamLabel} from "@/app/_ui/sp";
 import {teamInitial} from "@/app/_lib/ui/profiles";
@@ -23,13 +23,14 @@ function TableAvatar({name, photo, bye, size}: {name: string; photo: string | nu
 }
 
 // Where a table card goes (Mobilni ekrani 14a–14g): the table's page (Pregled stola, or the admin's scorepad), or
-// for the player's own table still to be played straight into the game, with the pill saying so. badge: what the pill
-// says instead, where the card above already says Započni igru (Početna's Poredak i kola: "Vaš stol", PocS3bKoloA2);
-// the button still names the cue for screen readers
-export type TableTarget = {href: string} | {cue: "Nastavi igru" | "Započni igru"; onClick: () => void; badge?: string};
+// for the player's own table still to be played straight into the game, with the pill saying so. quiet: no pill, only the
+// chevron, where the card above already says Započni igru (Početna's Poredak i kola; the cream card with the navy ring
+// marks the table); the button still names the cue for screen readers
+export type TableTarget = {href: string} | {cue: "Nastavi igru" | "Započni igru"; onClick: () => void; quiet?: boolean};
 
-// Phone: one card per table, both teams with their wins (and live match points while playing, each team's point
-// difference over the round once it is closed). Two targets on a card
+// Phone: one card per table, both teams with their numbers (tableFigures): a table being played its running partija's
+// points, big, and the partije won in grey; any other its wins, and once closed each team's point difference in grey.
+// Two targets on a card
 // (14f): a team's name opens the team (teamHref), the rest of the card the table (tableTarget). The table's link is a
 // layer under the card's content and the names are links above it, so no link is inside another; the name's area is
 // its text only, at least 44 × 44 px, and the space beside a short name opens the table. A table with the bye has no
@@ -95,12 +96,14 @@ export function PhoneRoundTables({
       <Box component="ul" sx={{listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: "10px"}}>
         {rows.map((t) => {
           const target = edit || t.bye ? undefined : tableTarget?.(t);
-          const cue = target && "cue" in target ? target.cue : null;
-          const badge = target && "cue" in target ? target.badge ?? null : null;
+          // the player's own table to play shows no status: the pill names the cue, or with quiet the chevron alone
+          const own = target && "cue" in target ? target : null;
+          const cue = own && !own.quiet ? own.cue : null;
+          const figures = tableFigures(t);
           const notStarted = !t.started && !t.done && !t.bye;
           // a table skipped or not come to says so (Preskočen, Nedolazak), not Završeno 0 : 0
           const status = t.bye ? "Slobodna runda" : t.mark ? t.mark : t.done ? "Završeno" : notStarted && !draft ? "Nije počelo" : null;
-          const label = `Stol ${t.table}${t.smoking ? ", pušački" : ""}: ${t.teamA} ${t.winsA}, ${t.teamB} ${t.winsB}${t.live ? ", uživo" : status ? `, ${status.toLowerCase()}` : ""}${t.done && !t.mark && t.diffA != null ? `, razlika ${formatChange(t.diffA)} : ${formatChange(t.diffB)}` : ""}`;
+          const label = `Stol ${t.table}${t.smoking ? ", pušački" : ""}: ${t.teamA} ${t.winsA}, ${t.teamB} ${t.winsB}${t.live ? `, uživo${t.pointsA != null ? ` ${t.pointsA} : ${t.pointsB}` : ""}` : status ? `, ${status.toLowerCase()}` : ""}${t.done && !t.mark && t.diffA != null ? `, razlika ${formatChange(t.diffA)} : ${formatChange(t.diffB)}` : ""}`;
           const layer = {
             position: "absolute",
             inset: 0,
@@ -142,19 +145,12 @@ export function PhoneRoundTables({
                   </Box>
                   <Box component="span" aria-hidden sx={{display: "flex", alignItems: "center", gap: "8px"}}>
                     {t.live && <LiveLabel pulse={!still} />}
-                    {!t.live && !cue && status && (
+                    {!t.live && !own && status && (
                       <Box component="span" sx={{fontSize: 12.5, fontWeight: 600, color: color.muted}}>
                         {status}
                       </Box>
                     )}
-                    {badge ? (
-                      <>
-                        <Box component="span" sx={{height: 24, display: "flex", alignItems: "center", px: "8px", borderRadius: "12px", background: color.navy, color: color.white, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap"}}>
-                          {badge}
-                        </Box>
-                        <ChevronRightRoundedIcon sx={{fontSize: 22, color: color.navy, mr: "-4px"}} />
-                      </>
-                    ) : cue ? (
+                    {cue ? (
                       <Box
                         component="span"
                         sx={{height: 28, display: "flex", alignItems: "center", pl: "10px", pr: "4px", borderRadius: "14px", background: color.navy, color: color.white, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", "& svg": {fontSize: 18}}}
@@ -169,10 +165,10 @@ export function PhoneRoundTables({
                 </Box>
                 {(
                   [
-                    [t.teamA, t.teamAId, t.winsA, t.pointsA, t.diffA, t.winsA > t.winsB, t.conferenceA, t.photoA],
-                    [t.teamB, t.teamBId, t.winsB, t.pointsB, t.diffB, t.winsB > t.winsA, t.conferenceB, t.photoB],
+                    [t.teamA, t.teamAId, t.winsA > t.winsB, t.conferenceA, t.photoA],
+                    [t.teamB, t.teamBId, t.winsB > t.winsA, t.conferenceB, t.photoB],
                   ] as const
-                ).map(([name, id, wins, pts, diff, ahead, conference, photo], k) => {
+                ).map(([name, id, ahead, conference, photo], k) => {
                   const bye = isByeTeam(id);
                   const href = edit || bye ? undefined : teamHref?.(id);
                   const text = (
@@ -187,7 +183,8 @@ export function PhoneRoundTables({
                       sx={{
                         height: 44,
                         display: "grid",
-                        gridTemplateColumns: "minmax(0,1fr) auto 32px",
+                        // a live table's points take up to four digits
+                        gridTemplateColumns: `minmax(0,1fr) auto ${figures.lead === "points" ? 64 : 32}px`,
                         alignItems: "center",
                         gap: "10px",
                         borderTop: k ? `1px solid ${color.line}` : "none",
@@ -226,10 +223,10 @@ export function PhoneRoundTables({
                         )}
                       </Box>
                       <Box component="span" aria-hidden sx={{fontSize: 14, fontWeight: 600, color: color.muted, ...tabular}}>
-                        {t.live && pts != null ? `(${pts})` : t.done && diff != null ? formatChange(diff) : ""}
+                        {figures.aside?.[k] ?? ""}
                       </Box>
                       <Box component="span" aria-hidden sx={{textAlign: "right", fontFamily: font.display, fontSize: 26, fontWeight: 800, ...tabular}}>
-                        {bye && k ? "" : notStarted ? "–" : wins}
+                        {bye && k ? "" : notStarted ? "–" : figures.main[k]}
                       </Box>
                     </Box>
                   );
@@ -267,8 +264,9 @@ export function PhoneRoundTables({
   );
 }
 
-// Desktop: a dense row per table — number chip, team A, score (live points under it, or the teams' point differences
-// once the table is closed), team B, status.
+// Desktop: a dense row per table — number chip, team A, score (tableFigures: a table being played its running partija's
+// points with the partije won under them, any other its wins, with the teams' point differences once it is closed),
+// team B, status.
 // height of one table row on the desktop round view (the confirmation strip is the same height)
 export const TABLE_ROW_HEIGHT = 44;
 
@@ -296,6 +294,7 @@ export function DesktopTableRow({
   draft?: boolean;
 }) {
   const font1 = dense ? 15 : 17;
+  const figures = tableFigures(t);
   const label = `Stol ${t.table}${t.smoking ? ", pušački" : ""}: ${t.teamA} ${t.winsA} : ${t.winsB} ${t.teamB}${t.live ? `, uživo ${t.pointsA ?? 0} – ${t.pointsB ?? 0}` : t.done && t.diffA != null ? `, razlika ${formatChange(t.diffA)} : ${formatChange(t.diffB)}` : ""}`;
   if (confirm) {
     return (
@@ -311,8 +310,8 @@ export function DesktopTableRow({
     height: TABLE_ROW_HEIGHT,
     display: "grid",
     gridTemplateColumns: dense
-      ? `32px minmax(0,1fr) 66px minmax(0,1fr) ${actions ? "72px" : "52px"}`
-      : `40px minmax(0,1fr) 84px minmax(0,1fr) ${actions ? "76px" : "64px"}`,
+      ? `32px minmax(0,1fr) 92px minmax(0,1fr) ${actions ? "72px" : "52px"}`
+      : `40px minmax(0,1fr) 112px minmax(0,1fr) ${actions ? "76px" : "64px"}`,
     alignItems: "center",
     gap: dense ? "6px" : "10px",
     px: dense ? "12px" : "18px",
@@ -346,18 +345,14 @@ export function DesktopTableRow({
             vs
           </Box>
         ) : (
-          <Box component="span" sx={{fontFamily: font.display, fontSize: 22, fontWeight: 800}}>
-            {t.winsA} : {t.winsB}
+          // a live table's points take up to four digits a side
+          <Box component="span" sx={{fontFamily: font.display, fontSize: figures.lead === "points" ? (dense ? 17 : 20) : 22, fontWeight: 800, whiteSpace: "nowrap"}}>
+            {figures.main[0]} : {figures.main[1]}
           </Box>
         )}
-        {t.live && (
+        {figures.aside && (
           <Box component="span" sx={{fontSize: 12, fontWeight: 600, color: color.muted, whiteSpace: "nowrap"}}>
-            {t.pointsA ?? 0} · {t.pointsB ?? 0}
-          </Box>
-        )}
-        {!t.live && t.done && t.diffA != null && (
-          <Box component="span" sx={{fontSize: 12, fontWeight: 600, color: color.muted, whiteSpace: "nowrap"}}>
-            {formatChange(t.diffA)} · {formatChange(t.diffB)}
+            {figures.aside.join(figures.lead === "points" ? " : " : " · ")}
           </Box>
         )}
       </Box>

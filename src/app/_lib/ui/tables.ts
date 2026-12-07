@@ -1,6 +1,7 @@
 import {DraftRound} from "@/app/_interfaces/round";
 import {isByeTeam, teamLabel} from "@/app/_lib/bye";
 import {Conference, ConferenceOf} from "@/app/_lib/conferences";
+import {formatChange} from "./ratings";
 import {matchesQuery} from "./text";
 
 // One table (round) of a round number on a given night, flattened for display
@@ -137,6 +138,16 @@ export function draftTableRows(round: DraftRound, conferenceOf?: ConferenceOf): 
       smoking: t.smoking,
     };
   });
+}
+
+// The numbers a table card or row shows for both teams: main, big and black, and aside, small and grey. A table being
+// played leads with its running partija's points (724 : 588) and puts the partije won aside (1 : 0); every other table
+// leads with the partije won, a closed one with each team's point difference aside (+286 : −286).
+export type TableFigures = {lead: "points" | "wins"; main: [number, number]; aside: [string, string] | null};
+
+export function tableFigures(t: Pick<TableRow, "live" | "done" | "winsA" | "winsB" | "pointsA" | "pointsB" | "diffA" | "diffB">): TableFigures {
+  if (t.live && t.pointsA != null && t.pointsB != null) return {lead: "points", main: [t.pointsA, t.pointsB], aside: [String(t.winsA), String(t.winsB)]};
+  return {lead: "wins", main: [t.winsA, t.winsB], aside: t.done && t.diffA != null && t.diffB != null ? [formatChange(t.diffA), formatChange(t.diffB)] : null};
 }
 
 // Filter by status and by a search on team name or exact table number
