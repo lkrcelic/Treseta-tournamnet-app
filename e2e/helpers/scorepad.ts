@@ -33,6 +33,15 @@ export const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // (each hand's total: its points and zvanja)
 export const handRows = (page: Page): Locator => page.getByRole("button", {name: /^Igra \d+: /});
 
+// The list shows the hands newest first (the user, 7.12.): Igra n at the top, down to Igra 1 at the bottom
+export async function expectNewestFirst(page: Page, n: number) {
+  await expect
+    .poll(() => handRows(page).evaluateAll((rows) => rows.map((r) => Number(/^Igra (\d+):/.exec(r.getAttribute("aria-label") ?? "")?.[1]))), {
+      message: `igre od ${n}. do 1. odozgo`,
+    })
+    .toEqual(Array.from({length: n}, (_, i) => n - i));
+}
+
 // hand n (1-based)
 export const handRow = (page: Page, n: number): Locator => page.getByRole("button", {name: new RegExp(`^Igra ${n}: `)});
 

@@ -1,6 +1,6 @@
 "use client";
 
-import {runningHands} from "@/app/_lib/ui/handRows";
+import {newestFirst} from "@/app/_lib/ui/handRows";
 import {count, NOUN} from "@/app/_lib/ui/text";
 import {color, ease, font, shadow, teamColor, teamTint, teamTrack, tint} from "@/app/_styles/tokens";
 import {buttonBase, Card, ellipsis, EmptyState, rowFocus, Segmented, tabular, visuallyHidden} from "@/app/_ui/sp";
@@ -173,8 +173,8 @@ export function ScorePanel({
 
 export type HandRow = {id: number | null; left: number; right: number; animate?: "in" | "flash"};
 
-// The list of hands; tapping one opens it for editing (without onOpen the list is only read: Pregled stola).
-// Each hand is a row (Claude Design "Score pad", A3): both teams' totals with it counted over its points, the hand's
+// The list of hands, newest at the top (newestFirst); tapping one opens it for editing (without onOpen the list is only
+// read: Pregled stola). rows come in the order played. Each hand is a row (Claude Design "Score pad", A3): both teams' totals with it counted over its points, the hand's
 // winner in the team colour and the other team's points in grey, and in the middle the hand's number over the lead
 // after it, in the colour of the team ahead.
 // empty: what an empty list says instead of "Još nema upisanih igara".
@@ -196,7 +196,6 @@ export function HandList({
   sx?: SxProps<Theme>;
 }) {
   const desk = size === "desktop";
-  const running = runningHands(rows);
   const side = (team: 0 | 1, points: number, total: number, winner: 0 | 1 | null) => (
     <Box component="span" sx={{display: "flex", flexDirection: "column", alignItems: "center", gap: "2px"}}>
       <Box component="span" sx={{fontSize: desk ? 14 : 12, fontWeight: 600, lineHeight: 1.2, color: color.muted}}>
@@ -224,16 +223,15 @@ export function HandList({
         empty ?? <EmptyState>Još nema upisanih igara</EmptyState>
       ) : (
         <Box component="ol" sx={{listStyle: "none", m: 0, p: 0}}>
-          {rows.map((r, i) => {
-            const h = running[i];
+          {newestFirst(rows).map(({row: r, number, running: h}) => {
             const selected = selectedId != null && selectedId === r.id;
             return (
-              <Box component="li" key={r.id ?? `i${i}`}>
+              <Box component="li" key={r.id ?? `n${number}`} data-hand={r.id ?? undefined}>
                 <Box
                   component={onOpen ? "button" : "div"}
                   type={onOpen ? "button" : undefined}
                   onClick={onOpen ? () => r.id != null && onOpen(r.id) : undefined}
-                  aria-label={`Igra ${i + 1}: ${r.left} prema ${r.right}, ukupno ${h.total[0]} prema ${h.total[1]}, razlika ${h.lead}${onOpen ? ". Uredi" : ""}`}
+                  aria-label={`Igra ${number}: ${r.left} prema ${r.right}, ukupno ${h.total[0]} prema ${h.total[1]}, razlika ${h.lead}${onOpen ? ". Uredi" : ""}`}
                   aria-current={selected ? "true" : undefined}
                   sx={{
                     ...buttonBase,
@@ -254,7 +252,7 @@ export function HandList({
                   {side(0, r.left, h.total[0], h.winner)}
                   <Box component="span" sx={{display: "flex", flexDirection: "column", alignItems: "center", gap: "5px"}}>
                     <Box component="span" sx={{fontFamily: font.display, fontSize: desk ? 24 : 22, fontWeight: 800, lineHeight: 1, color: color.ink}}>
-                      {i + 1}.
+                      {number}.
                     </Box>
                     <Box
                       component="span"

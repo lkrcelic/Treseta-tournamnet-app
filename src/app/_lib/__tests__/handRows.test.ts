@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {handToShow, runningHands} from "../ui/handRows";
+import {handToShow, newestFirst, runningHands} from "../ui/handRows";
 
 test("each hand shows the totals with it counted, its winner and the lead after it", () => {
   const out = runningHands([
@@ -30,6 +30,38 @@ test("a tied hand has no winner and a level match no leader", () => {
 
 test("no hands, no rows", () => {
   assert.deepEqual(runningHands([]), []);
+});
+
+// the user, 7.12.: every scorepad lists the hand played last at the top
+test("the list shows the newest hand first and the first hand last", () => {
+  const out = newestFirst([
+    {id: 11, left: 92, right: 70},
+    {id: 12, left: 84, right: 118},
+    {id: 13, left: 0, right: 162},
+  ]);
+  assert.deepEqual(
+    out.map((h) => [h.row.id, h.number]),
+    [
+      [13, 3],
+      [12, 2],
+      [11, 1],
+    ],
+  );
+});
+
+test("a hand listed newest first keeps its totals and lead from the order played", () => {
+  const [third, second, first] = newestFirst([
+    {left: 92, right: 70},
+    {left: 84, right: 118},
+    {left: 0, right: 162},
+  ]);
+  assert.deepEqual([first.running.total, first.running.lead], [[92, 70], 22]);
+  assert.deepEqual([second.running.total, second.running.leader, second.running.lead], [[176, 188], 1, 12]);
+  assert.deepEqual([third.running.total, third.running.winner, third.running.lead], [[176, 350], 1, 174]);
+});
+
+test("no hands, nothing listed", () => {
+  assert.deepEqual(newestFirst([]), []);
 });
 
 // #102: the admin's scorepad keeps the hand that matters in view of its list

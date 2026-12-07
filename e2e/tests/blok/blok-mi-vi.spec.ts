@@ -6,6 +6,7 @@
 // API (a correction, Završi partiju, Nova partija, Restart, and a new Mi · Vi replacing it).
 import {expect, PASSWORD, test} from "../../helpers/fixtures";
 import {blokPlayers, enterHand, handRow} from "../../helpers/blok";
+import {expectNewestFirst} from "../../helpers/scorepad";
 
 test("gost igra Mi · Vi do 31: igre, Kraj partije i Završi partiju, pobjeda, nova partija, a Restart briše samo partiju", async ({as, healthy}) => {
   const page = await as("guest");
@@ -24,6 +25,8 @@ test("gost igra Mi · Vi do 31: igre, Kraj partije i Završi partiju, pobjeda, n
     await enterHand(page, {side: "Mi", points: "11", zvanja: [3]});
     await expect(handRow(page, n)).toHaveAccessibleName(new RegExp(`^Igra ${n}: 14 prema 0, ukupno ${14 * n} prema 0`));
   }
+  // the hand played last at the top of the list
+  await expectNewestFirst(page, 3);
   // 42 reached the target: no more hands, Završi partiju in Mi's colour
   await expect(page.getByText(/Pobjednik partije: Mi\./)).toBeVisible();
   await expect(page.getByRole("button", {name: "Upiši igru", exact: true})).toHaveCount(0);

@@ -289,7 +289,8 @@ function MatchPhone({
     seenHands.current = ids;
     corrected.current = null;
     const list = listRef.current;
-    const row = show == null ? null : list?.querySelectorAll("li")[ids.indexOf(show)];
+    // by its id: the list shows the newest hand first (newestFirst), not in the order of ids
+    const row = show == null ? null : list?.querySelector(`li[data-hand="${show}"]`);
     if (!list || !row) return;
     const r = row.getBoundingClientRect();
     const l = list.getBoundingClientRect();

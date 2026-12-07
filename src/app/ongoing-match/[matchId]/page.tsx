@@ -209,10 +209,10 @@ export default function ScoreBoardPage() {
     [match.results, sides.left, mark]
   );
 
-  // keep the newest hand in view after one is added
+  // keep the newest hand in view after one is added: the list shows it at the top (newestFirst)
   useEffect(() => {
     if (mark?.added == null) return;
-    const t = setTimeout(() => listRef.current?.scrollTo({top: listRef.current.scrollHeight, behavior: "smooth"}), 80);
+    const t = setTimeout(() => listRef.current?.scrollTo({top: 0, behavior: "smooth"}), 80);
     return () => clearTimeout(t);
   }, [mark, rows.length]);
 
