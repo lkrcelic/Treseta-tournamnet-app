@@ -175,22 +175,22 @@ export function ZvanjaPicker({declarations, onChange}: {declarations: boolean; o
 
 // Treseta's zvanja (_lib/game/scoring.ts): 3 for three of a kind of the asovi, dvice or trice, or napola (as, dvica
 // and trica of one suit); 4 for four of a kind. Bela's sheet lists its own (20 to 200, and Bela).
-const ZVANJA: {group: string; rows: {points: number; name: string; cards: string[]}[]}[] = [
+const ZVANJA: {group: string; rows: {points: number; name: string}[]}[] = [
   {
     group: "Tri iste ili napola",
     rows: [
-      {points: 3, name: "Tri asa", cards: ["A", "A", "A"]},
-      {points: 3, name: "Tri dvice", cards: ["2", "2", "2"]},
-      {points: 3, name: "Tri trice", cards: ["3", "3", "3"]},
-      {points: 3, name: "Napola: as, dvica i trica iste boje", cards: ["A", "2", "3"]},
+      {points: 3, name: "Tri asa"},
+      {points: 3, name: "Tri dvice"},
+      {points: 3, name: "Tri trice"},
+      {points: 3, name: "Napola: as, dvica i trica iste boje"},
     ],
   },
   {
     group: "Četiri iste",
     rows: [
-      {points: 4, name: "Četiri asa", cards: ["A", "A", "A", "A"]},
-      {points: 4, name: "Četiri dvice", cards: ["2", "2", "2", "2"]},
-      {points: 4, name: "Četiri trice", cards: ["3", "3", "3", "3"]},
+      {points: 4, name: "Četiri asa"},
+      {points: 4, name: "Četiri dvice"},
+      {points: 4, name: "Četiri trice"},
     ],
   },
 ];
@@ -213,13 +213,6 @@ export function ZvanjaSheet({open, onClose, declarations}: {open: boolean; onClo
                   </Box>
                   <Box component="span" sx={{flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600}}>
                     {r.name}
-                  </Box>
-                  <Box component="span" aria-hidden sx={{display: "flex"}}>
-                    {r.cards.map((c, i) => (
-                      <Box key={i} component="span" sx={{width: 20, height: 30, ml: i ? "-4px" : 0, borderRadius: "4px", background: color.white, border: `1px solid ${color.borderControl}`, fontSize: 10, fontWeight: 700, display: "flex", justifyContent: "center", pt: "2px", boxSizing: "border-box"}}>
-                        {c}
-                      </Box>
-                    ))}
                   </Box>
                 </Box>
               ))}
