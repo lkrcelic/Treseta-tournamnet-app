@@ -21,6 +21,14 @@ test("gost igra Mi · Vi do 31: igre, Kraj partije i Završi partiju, pobjeda, n
   await expect(page).toHaveURL(/\/blok\/mi-vi$/);
   await healthy(page);
 
+  // the bar: Restart is a round icon (no word) next to Home, and "31 · sa zvanjima" sits in the middle of the row
+  const restart = page.getByRole("button", {name: "Restart: partija ispočetka"});
+  await expect(restart).toHaveText("");
+  const header = page.locator("header").filter({has: page.getByRole("button", {name: "Natrag"})});
+  const bar = (await header.boundingBox())!;
+  const title = (await header.getByText(/31 · sa zvanjima/i).boundingBox())!;
+  expect(Math.abs(title.x + title.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(2);
+
   // 11 : 0 and a three for Mi: 14 : 0, three times
   for (const n of [1, 2, 3]) {
     await page.getByRole("button", {name: "Upiši igru", exact: true}).click();

@@ -15,20 +15,48 @@ import {IconCircleButton} from "./Buttons";
 // back to (a shared link), goes to the page's parent or Početna (useNavStack's fallback). heading: the title is the
 // page's h1; a page about one team, player or tournament keeps its big name under the row as the h1, and the row
 // only says what kind of page it is ("Ekipa", "Turnir"). It sits 14 px from the screen edges, 6 px wider than the
-// Screen's 20 px gutter, as StackTopBar did, so the title lines up with the cards below.
+// Screen's 20 px gutter, as StackTopBar did, so the title lines up with the cards below. centered: the title sits in
+// the middle of the row whatever the two sides hold (Blok's scorepad: Back on the left, Restart and Home on the right).
 export function PageBar({
   title,
   nav,
   heading = true,
   right,
+  centered = false,
   sx,
 }: {
   title: React.ReactNode;
   nav: NavStackControls;
   heading?: boolean;
   right?: React.ReactNode;
+  centered?: boolean;
   sx?: SxProps<Theme>;
 }) {
+  if (centered) {
+    // three columns, the two sides equal (1fr each, never narrower than their buttons), so the middle is the row's centre
+    return (
+      <Box
+        component="header"
+        sx={mergeSx({flex: "none", display: "grid", gridTemplateColumns: "minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr)", alignItems: "center", gap: "10px", mx: "-6px", minHeight: 44}, sx)}
+      >
+        <IconCircleButton label="Natrag" size={44} onClick={nav.back} sx={{"& svg": {fontSize: 26}}}>
+          <ChevronLeftRoundedIcon />
+        </IconCircleButton>
+        <Box
+          component={heading ? "h1" : "span"}
+          sx={{minWidth: 0, m: 0, textAlign: "center", fontFamily: font.display, fontSize: 24, fontWeight: 800, lineHeight: 1.15, letterSpacing: "-.01em", color: color.ink, ...ellipsis}}
+        >
+          {title}
+        </Box>
+        <Box sx={{display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "10px"}}>
+          {right}
+          <IconCircleButton label="Početna" size={44} onClick={nav.home} sx={{"& svg": {fontSize: 22}}}>
+            <HomeRoundedIcon />
+          </IconCircleButton>
+        </Box>
+      </Box>
+    );
+  }
   return (
     <Box component="header" sx={mergeSx({flex: "none", display: "flex", alignItems: "center", gap: "10px", mx: "-6px", minHeight: 44}, sx)}>
       <IconCircleButton label="Natrag" size={44} onClick={nav.back} sx={{"& svg": {fontSize: 26}}}>

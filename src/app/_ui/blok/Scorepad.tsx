@@ -5,7 +5,7 @@ import {forSide, gameState} from "@/app/_lib/blok/rules";
 import {settingsLabel} from "@/app/_lib/blok/view";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, teamColor} from "@/app/_styles/tokens";
-import {ActionBar, buttonBase, ErrorNote, Eyebrow, PageBar, PrimaryButton, Screen, visuallyHidden} from "@/app/_ui/sp";
+import {ActionBar, ErrorNote, Eyebrow, IconCircleButton, PageBar, PrimaryButton, Screen, visuallyHidden} from "@/app/_ui/sp";
 import {HandList, type HandRow, ScorePanel} from "@/app/ongoing-match/ui/BoardParts";
 import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
 import DoneRoundedIcon from "@mui/icons-material/DoneRounded";
@@ -14,7 +14,7 @@ import {Box} from "@mui/material";
 import React, {useMemo} from "react";
 
 // Trešeta blok's scorepad (Bela's canvas BlokSpMiVi, BlokSpEkipe, BlokSpEkipeKraj): the league's board (ScorePanel, HandList),
-// the viewer's side on the left. Mi · Vi has Restart top right instead of the clock (note d1); a team partija shows
+// the viewer's side on the left. Mi · Vi has Restart as a round icon next to Home, the title centred (note d1); a team partija shows
 // the serija's tally on each board, both boards white (canvas E4: no cream for the viewer's board). Once a side reached the
 // target, Kraj partije and Završi partiju in the winner's colour, as Završi meč at a league table. Treseta: the winner
 // comes from the hands (matchState): level at or above the target, the partija goes on to 10 more (Izjednačeno · do 41),
@@ -87,20 +87,13 @@ export function BlokScorepad({
             </Box>
           }
           heading={false}
+          centered
           nav={{canGoBack: true, previousLabel: null, back: () => router.push("/blok", "back"), home: () => router.push("/", "back")}}
           right={
             onRestart && (
-              <Box
-                component="button"
-                type="button"
-                onClick={onRestart}
-                disabled={restarting || view.hands.length === 0}
-                aria-label="Restart: partija ispočetka"
-                sx={{...buttonBase, height: 40, px: "12px", borderRadius: "20px", background: color.white, color: color.ink, fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", gap: "5px", "&:disabled": {opacity: 0.45}, "& svg": {fontSize: 20}}}
-              >
+              <IconCircleButton label="Restart: partija ispočetka" size={44} onClick={onRestart} disabled={restarting || view.hands.length === 0} sx={{"& svg": {fontSize: 24}}}>
                 <RestartAltRoundedIcon aria-hidden />
-                Restart
-              </Box>
+              </IconCircleButton>
             )
           }
         />
