@@ -42,6 +42,19 @@ test("gost igra Mi · Vi do 31: igre, Kraj partije i Završi partiju, pobjeda, n
   await expect(tabpanel.getByText("42 boda")).toBeVisible();
   await healthy(page);
 
+  // canvas Scorepad P2.2: Gotovo and Podijeli in the top corners, Nova serija and Nova partija at the bottom, all four
+  // on screen without scrolling also in a phone browser with its bars (390 × 664)
+  await page.setViewportSize({width: 390, height: 664});
+  for (const action of [
+    page.getByRole("link", {name: "Gotovo"}),
+    page.getByRole("button", {name: "Podijeli"}),
+    page.getByRole("link", {name: "Nova serija"}),
+    page.getByRole("button", {name: "Nova partija"}),
+  ]) {
+    await expect(action).toBeInViewport({ratio: 1});
+  }
+  await page.setViewportSize({width: 390, height: 844});
+
   // the next partija of the same serija: Mi has one win; Vi's board opens the entry on Vi
   await page.getByRole("button", {name: "Nova partija"}).click();
   await expect(page.getByRole("img", {name: "Pobjede u seriji: 1"})).toBeVisible();

@@ -227,7 +227,7 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 
 | Tok | Uloga | Test |
 | --- | --- | --- |
-| Mi · Vi gosta do 31: igre (11 i zvanja, zadnja na vrhu popisa), Kraj partije, Završi partiju, pobjeda (Zvanja, Kaput), Nova partija s ploče druge strane, Restart; red na Bloku bez igre u partiji otvara ekran pobjede, a Nova partija s njega nastavlja praznu partiju | gost | `tests/blok/blok-mi-vi.spec.ts` › gost igra Mi · Vi do 31 … |
+| Mi · Vi gosta do 31: igre (11 i zvanja, zadnja na vrhu popisa), Kraj partije, Završi partiju, pobjeda (Zvanja, Kaput; Gotovo, Podijeli, Nova serija i Nova partija na ekranu i na 390 × 664), Nova partija s ploče druge strane, Restart; red na Bloku bez igre u partiji otvara ekran pobjede, a Nova partija s njega nastavlja praznu partiju | gost | `tests/blok/blok-mi-vi.spec.ts` › gost igra Mi · Vi do 31 … |
 | Mi · Vi bez zvanja (Upis igre bez tipki Zvanja); izjednačeno na cilju igra se do 41; „s ovim dosta” s ručnom igrom pita strane koje su došle do cilja i pobjeđuje s manje bodova | gost | `tests/blok/blok-mi-vi.spec.ts` › Mi · Vi do 31 bez zvanja: izjednačeno na cilju igra se do 41 … |
 | Gostov Mi · Vi prelazi na račun nakon prijave; na poslužitelju ispravak igre, Završi partiju, Nova partija, Restart, ekran pobjede iz reda na Bloku i novi Mi · Vi umjesto staroga | igrač | `tests/blok/blok-mi-vi.spec.ts` › gostov Mi · Vi prelazi na račun … |
 | Ekipe iz aplikacije: Tko igra, igre s oba mobitela (ploča protivnika otvara upis na njihovoj strani), Je li ovo nova igra?, Završi partiju, pobjeda, nova partija serije, Povijest, javni rezultat | igrač, gost | `tests/blok/blok-ekipe.spec.ts` › ekipe iz aplikacije … |
