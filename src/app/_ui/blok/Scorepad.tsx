@@ -15,7 +15,7 @@ import React, {useMemo} from "react";
 
 // Trešeta blok's scorepad (Bela's canvas BlokSpMiVi, BlokSpEkipe, BlokSpEkipeKraj): the league's board (ScorePanel, HandList),
 // the viewer's side on the left. Mi · Vi has Restart top right instead of the clock (note d1); a team partija shows
-// the serija's tally on each board and the viewer's board in cream with an outline (note d3). Once a side reached the
+// the serija's tally on each board, both boards white (canvas E4: no cream for the viewer's board). Once a side reached the
 // target, Kraj partije and Završi partiju in the winner's colour, as Završi meč at a league table. Treseta: the winner
 // comes from the hands (matchState): level at or above the target, the partija goes on to 10 more (Izjednačeno · do 41),
 // and "s ovim dosta" wins it with fewer points.
@@ -56,7 +56,6 @@ export function BlokScorepad({
   const sides = forSide(s.sides, s.viewerSide);
   const score = forSide(view.score, s.viewerSide);
   const tally = forSide(s.tally, s.viewerSide);
-  const teams = s.kind === "TEAMS";
   // the side that won by the rules, as the viewer sees it (0: their own), and the target as it stands now
   const state = gameState(view.hands, s.target);
   const won = state.winner;
@@ -120,7 +119,6 @@ export function BlokScorepad({
               finalTotal={score[i]}
               threshold={state.target}
               celebrate={winner === i}
-              mine={teams && i === 0}
               onPick={winner == null ? () => open(sideQuery(i)) : undefined}
               pickLabel={`Upiši igru, bodovi za ${sides[i].name}`}
             />
