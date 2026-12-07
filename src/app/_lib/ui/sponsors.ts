@@ -19,18 +19,13 @@ export function logoAspect(s: {logo_width: number; logo_height: number}): number
   return s.logo_height > 0 ? s.logo_width / s.logo_height : WIDE_ASPECT;
 }
 
-// "1 210": a space between thousands, as the design writes counts (a no-break space, so it doesn't wrap)
-export function groupDigits(n: number): string {
-  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-}
-
-// "1 210 prikaza · 22 otvaranja" (Upravljanje ligom · Sponzori on the phone); short: "1 210 prikaza · 22 otv." on the
+// "1210 prikaza · 22 otvaranja" (Upravljanje ligom · Sponzori on the phone); short: "1210 prikaza · 22 otv." on the
 // computer's narrower column
 export function countsLabel(c: SponsorCounts | undefined, short = false): string {
   const views = c?.views ?? 0;
   const clicks = c?.clicks ?? 0;
-  const viewsText = `${groupDigits(views)} ${plural(views, ...NOUN.prikaz)}`;
-  return `${viewsText} · ${groupDigits(clicks)} ${short ? "otv." : plural(clicks, ...NOUN.otvaranje)}`;
+  const viewsText = `${views} ${plural(views, ...NOUN.prikaz)}`;
+  return `${viewsText} · ${clicks} ${short ? "otv." : plural(clicks, ...NOUN.otvaranje)}`;
 }
 
 // The leagues that show a sponsor, on the admin's list: "Liga Srijeda · Liga Utorak" (the computer separates them with

@@ -3,7 +3,7 @@
 import {deleteSponsorAPI} from "@/app/_fetchers/sponsors";
 import {forgetLeagueSponsors, useAdminSponsors} from "@/app/_hooks/useSponsors";
 import {SponsorAdmin} from "@/app/_interfaces/sponsor";
-import {deleteSponsorText, groupDigits, leaguesLabel, sponsorSub} from "@/app/_lib/ui/sponsors";
+import {deleteSponsorText, leaguesLabel, sponsorSub} from "@/app/_lib/ui/sponsors";
 import {count, NOUN} from "@/app/_lib/ui/text";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {buttonBase, Card, DesktopShell, ellipsis, ErrorNote, LoadingRows, NARROW_DESKTOP, OutlineButton, SolidButton, Spinner} from "@/app/_ui/sp";
@@ -132,10 +132,10 @@ export default function SponsorsDesktop() {
                           {leaguesLabel(s.leagues, ", ")}
                         </Box>
                         <Box component="span" sx={{textAlign: "right", fontSize: 14, fontWeight: 600, fontVariantNumeric: "tabular-nums"}}>
-                          {groupDigits(s.views)}
+                          {s.views}
                         </Box>
                         <Box component="span" sx={{textAlign: "right", fontSize: 14, fontWeight: 600, fontVariantNumeric: "tabular-nums"}}>
-                          {groupDigits(s.clicks)}
+                          {s.clicks}
                         </Box>
                         <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 22, color: color.faint}} />
                       </Box>

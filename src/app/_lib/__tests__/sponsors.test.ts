@@ -14,7 +14,7 @@ import {
 import {errorResponse} from "../apiErrors";
 import {decodeLogo, detectLogoType, LogoError, sponsorLogoPath} from "../sponsors";
 import {clampCrop, CROP_ASPECT, CROP_OUT_HEIGHT, CROP_OUT_WIDTH, CROP_START, fitScale, LOGO_SHAPES, panLimits, placement, rotateLeft, shapeFor, trimBox, ZOOM_MAX} from "../ui/logoCrop";
-import {bandRounds, bandSeconds, countsLabel, deleteSponsorText, groupDigits, leaguesLabel, logoAspect, logoTile, moveItem, NO_LEAGUE, pickSub, sponsorSub} from "../ui/sponsors";
+import {bandRounds, bandSeconds, countsLabel, deleteSponsorText, leaguesLabel, logoAspect, logoTile, moveItem, NO_LEAGUE, pickSub, sponsorSub} from "../ui/sponsors";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]);
@@ -101,13 +101,11 @@ test("a logo's tile is as wide as its shape, from a square logo's to 1.9 : 1, wi
   assert.equal(logoAspect({logo_width: 10, logo_height: 0}), CROP_ASPECT);
 });
 
-test("the counts read as the design writes them", () => {
-  assert.equal(groupDigits(1210), "1 210");
-  assert.equal(groupDigits(950), "950");
-  assert.equal(countsLabel({views: 1210, clicks: 22}), "1 210 prikaza · 22 otvaranja");
+test("the counts are written whole, with no space inside a number", () => {
+  assert.equal(countsLabel({views: 1210, clicks: 22}), "1210 prikaza · 22 otvaranja");
   assert.equal(countsLabel({views: 1, clicks: 1}), "1 prikaz · 1 otvaranje");
   assert.equal(countsLabel(undefined), "0 prikaza · 0 otvaranja");
-  assert.equal(countsLabel({views: 1958, clicks: 9}, true), "1 958 prikaza · 9 otv.");
+  assert.equal(countsLabel({views: 1958, clicks: 9}, true), "1958 prikaza · 9 otv.");
 });
 
 test("the leagues, the picking list's line and the delete question", () => {

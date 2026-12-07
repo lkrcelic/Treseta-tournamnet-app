@@ -2,12 +2,12 @@
 
 import type {BlokGameView} from "@/app/_interfaces/blok";
 import {forSide, type Pair, type SideStats} from "@/app/_lib/blok/rules";
-import {settingsLabel, sideInitials, statLead, tallyLeader, thousands} from "@/app/_lib/blok/view";
+import {settingsLabel, sideInitials, statLead, tallyLeader} from "@/app/_lib/blok/view";
 import {color, font, shadow, teamColor, tint} from "@/app/_styles/tokens";
 import {tabular} from "@/app/_ui/sp";
 import {count, NOUN, plural as pluralOf} from "@/app/_lib/ui/text";
 
-// the noun alone for a number ("bodova" for 7 284)
+// the noun alone for a number ("bodova" for 7284)
 const plural = (n: number, forms: readonly [string, string, string]) => pluralOf(n, ...forms);
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import {Box} from "@mui/material";
@@ -50,7 +50,7 @@ export function resultOf(view: BlokGameView, tab: ResultTab): ResultData {
         <Box component="b" sx={{color: teamColor[i], mr: "8px"}}>
           {tally[i]}
         </Box>
-        {thousands(points[i])}
+        {points[i]}
       </>
     );
     return {
@@ -58,7 +58,7 @@ export function resultOf(view: BlokGameView, tab: ResultTab): ResultData {
       names,
       big: score,
       sub: [sub(0), sub(1)],
-      subText: [`${count(tally[0], NOUN.pobjeda)}, ${thousands(points[0])} ${plural(points[0], NOUN.bod)}`, `${count(tally[1], NOUN.pobjeda)}, ${thousands(points[1])} ${plural(points[1], NOUN.bod)}`],
+      subText: [`${count(tally[0], NOUN.pobjeda)}, ${points[0]} ${plural(points[0], NOUN.bod)}`, `${count(tally[1], NOUN.pobjeda)}, ${points[1]} ${plural(points[1], NOUN.bod)}`],
       stats: forSide(view.stats, mine),
       statsTitle: "Ova partija",
       leader: winner as 0 | 1 | null,
@@ -67,10 +67,10 @@ export function resultOf(view: BlokGameView, tab: ResultTab): ResultData {
   const diff = points[0] - points[1];
   const sub = (i: 0 | 1) => (
     <>
-      {thousands(points[i])} {plural(points[i], NOUN.bod)}
+      {points[i]} {plural(points[i], NOUN.bod)}
       {((i === 0 && diff > 0) || (i === 1 && diff < 0)) && (
         <Box component="b" sx={{color: color.green, ml: "6px"}}>
-          +{thousands(Math.abs(diff))}
+          +{Math.abs(diff)}
         </Box>
       )}
     </>
@@ -80,7 +80,7 @@ export function resultOf(view: BlokGameView, tab: ResultTab): ResultData {
     names,
     big: tally,
     sub: [sub(0), sub(1)],
-    subText: [`${thousands(points[0])} ${plural(points[0], NOUN.bod)}`, `${thousands(points[1])} ${plural(points[1], NOUN.bod)}`],
+    subText: [`${points[0]} ${plural(points[0], NOUN.bod)}`, `${points[1]} ${plural(points[1], NOUN.bod)}`],
     stats: forSide(s.stats, mine),
     statsTitle: "Ukupno",
     leader: tallyLeader(tally),

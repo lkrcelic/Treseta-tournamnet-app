@@ -18,7 +18,6 @@ import {
   statLead,
   suggestLineup,
   tallyLeader,
-  thousands,
   viewerSideOf,
   zagrebDayNumber,
 } from "@/app/_lib/blok/view";
@@ -96,10 +95,8 @@ test("a viewer plays on the side of their own team", () => {
   assert.equal(viewerSideOf([5, 9], [5, 9]), 1);
 });
 
-test("the shared result's date and the serija's points read as in Croatian", () => {
+test("the shared result's date reads as in Croatian", () => {
   assert.equal(longDate(new Date("2026-11-17T20:00:00Z")), "17. studenoga 2026.");
-  assert.equal(thousands(7284), "7 284");
-  assert.equal(thousands(612), "612");
 });
 
 test("Nastavi seriju opens Mi · Vi, a team serija's unfinished partija, or Tko igra for its next partija", () => {

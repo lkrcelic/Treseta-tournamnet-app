@@ -144,9 +144,6 @@ export function longDate(moment: Date): string {
   return `${d.d}. ${MONTHS_OF[d.m - 1]} ${d.y}.`;
 }
 
-// "7 284" (the serija's points, BlokKrajUkupno)
-export const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-
 // The stats' colours (BlokKraj): the bigger number in its side's colour, the smaller grey; equal both plain
 export function statLead(pair: Pair<number>): 0 | 1 | null {
   return pair[0] > pair[1] ? 0 : pair[1] > pair[0] ? 1 : null;

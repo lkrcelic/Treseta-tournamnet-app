@@ -2,8 +2,8 @@
 
 import {BRAND} from "@/app/_lib/brand";
 import type {BlokPublicView} from "@/app/_interfaces/blok";
-import {settingsLabel, tallyLeader, thousands} from "@/app/_lib/blok/view";
-import {count, NOUN, plural} from "@/app/_lib/ui/text";
+import {settingsLabel, tallyLeader} from "@/app/_lib/blok/view";
+import {count, NOUN} from "@/app/_lib/ui/text";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font} from "@/app/_styles/tokens";
 import {CenteredSpinner, ErrorNote, Screen, visuallyHidden} from "@/app/_ui/sp";
@@ -43,7 +43,7 @@ export function BlokPublicResult({load, id}: {load: () => Promise<BlokPublicView
     settings: settingsLabel(view.target, view.declarations),
     names,
     big: game ? view.score : view.tally,
-    sub: game ? [`Serija ${view.tally[0]} : ${view.tally[1]}`, ""] : [`${thousands(view.score[0])} ${plural(view.score[0], ...NOUN.bod)}`, `${thousands(view.score[1])} ${plural(view.score[1], ...NOUN.bod)}`],
+    sub: game ? [`Serija ${view.tally[0]} : ${view.tally[1]}`, ""] : [count(view.score[0], NOUN.bod), count(view.score[1], NOUN.bod)],
     subText: game ? [`Serija ${view.tally[0]} : ${view.tally[1]}`, ""] : [count(view.score[0], NOUN.bod), count(view.score[1], NOUN.bod)],
     stats: view.stats,
     statsTitle: game ? "Ova partija" : "Ukupno",

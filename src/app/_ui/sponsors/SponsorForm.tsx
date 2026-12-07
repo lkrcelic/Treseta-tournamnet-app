@@ -4,7 +4,7 @@ import {createSponsorAPI, LogoUpload, SponsorFields, updateSponsorAPI} from "@/a
 import {forgetLeagueSponsors} from "@/app/_hooks/useSponsors";
 import {LogoBackground, SPONSOR_MESSAGE_MAX, SPONSOR_URL_ERROR, SponsorAdmin} from "@/app/_interfaces/sponsor";
 import {isSafeUrl} from "@/app/_lib/nights";
-import {groupDigits, leaguesLabel, logoAspect, logoTile} from "@/app/_lib/ui/sponsors";
+import {leaguesLabel, logoAspect, logoTile} from "@/app/_lib/ui/sponsors";
 import {NOUN, plural} from "@/app/_lib/ui/text";
 import {color} from "@/app/_styles/tokens";
 import {buttonBase, Segmented, TextField, TextInput} from "@/app/_ui/sp";
@@ -238,11 +238,11 @@ export function SponsorFormFields({form, sponsor}: {form: SponsorForm; sponsor: 
             <div>
               Ukupno:{" "}
               <Box component="b" sx={{color: color.ink, fontVariantNumeric: "tabular-nums"}}>
-                {groupDigits(sponsor.views)}
+                {sponsor.views}
               </Box>{" "}
               {plural(sponsor.views, ...NOUN.prikaz)} ·{" "}
               <Box component="b" sx={{color: color.ink, fontVariantNumeric: "tabular-nums"}}>
-                {groupDigits(sponsor.clicks)}
+                {sponsor.clicks}
               </Box>{" "}
               {plural(sponsor.clicks, ...NOUN.otvaranje)} stranice
             </div>

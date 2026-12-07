@@ -153,7 +153,7 @@ export function OpenGameCard({row, href}: {row: BlokSeriesRow; href: string}) {
                 {tally[i]}
               </Box>
               <Box component="span" sx={{fontSize: 14, fontWeight: 600, color: tint.white[62], ml: "6px", ...tabular}}>
-                {points[i].toLocaleString("hr-HR")}
+                {points[i]}
               </Box>
             </Box>
           </Box>
