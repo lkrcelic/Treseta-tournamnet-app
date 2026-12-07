@@ -20,7 +20,7 @@ import React, {Suspense, useCallback, useEffect, useLayoutEffect, useMemo} from 
 
 export type NavDirection = "forward" | "back" | "morph";
 
-type ViewTransition = {finished: Promise<void>};
+type ViewTransition = {ready: Promise<void>; finished: Promise<void>};
 type DocumentWithVT = Document & {startViewTransition?: (update: () => Promise<void>) => ViewTransition};
 
 let pendingCommit: (() => void) | null = null;
@@ -62,6 +62,10 @@ export function navigateWithTransition(navigate: () => void, direction: NavDirec
         navigate();
       })
   );
+  // The browser may skip the animation: a newer transition started, the window changed size, the tab went to the
+  // background. The page changes all the same; only ready rejects, and Chrome reports a rejection no one handles as an
+  // uncaught error (the phone's Sponzori redirect, when the emulator changed the window's size as the page loaded)
+  transition.ready.catch(() => undefined);
   transition.finished.finally(() => {
     if (document.documentElement.dataset.nav === direction) delete document.documentElement.dataset.nav;
   });
