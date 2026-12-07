@@ -7,7 +7,7 @@ import useLeagues, {useSelectedLeagueId} from "@/app/_hooks/useLeagues";
 import {useDailyData} from "@/app/_hooks/useStandings";
 import {leagueNightString} from "@/app/_lib/dates";
 import {nightLabel, nightLabelLong} from "@/app/_lib/nights";
-import {draftNight, noNextNight, PlaceTonight, placesTonight, tonightEyebrow, tonightState, TonightState, waitingLabel} from "@/app/_lib/ui/adminTonight";
+import {draftNight, nightCardAction, noNextNight, PlaceTonight, placesTonight, tonightEyebrow, tonightState, TonightState, waitingLabel} from "@/app/_lib/ui/adminTonight";
 import useNightSplit from "@/app/_hooks/useNightSplit";
 import useLocationFilter from "@/app/_hooks/useLocationFilter";
 import {getLeagueArrivalsAPI} from "@/app/_fetchers/league/arrival";
@@ -207,6 +207,7 @@ export default function AdminTonight() {
           onDaily={() => router.push(`${base}/daily-standings`)}
           onCreate={() => router.push(`${base}/manage?view=create`)}
           onDraft={() => router.push(`${base}/manage?view=draft&date=${tonight}`)}
+          onDates={() => router.push(`${base}/manage?view=dates`)}
         />
       )}
 
@@ -356,6 +357,7 @@ function NightCard({
   onDaily,
   onCreate,
   onDraft,
+  onDates,
 }: {
   state: TonightState;
   time: string | null;
@@ -369,6 +371,8 @@ function NightCard({
   onDaily: () => void;
   onCreate: () => void;
   onDraft: () => void;
+  // the league's nights (Upravljanje ligom · Datumi)
+  onDates: () => void;
 }) {
   const eyebrow =
     state.kind === "playing"
@@ -412,12 +416,12 @@ function NightCard({
       </Box>
     );
   const pct = state.kind === "playing" ? Math.round((state.done / Math.max(state.tables, 1)) * 100) : state.kind === "finished" ? 100 : null;
-  const action =
-    state.kind !== "none"
-      ? {label: "Dnevni poredak", icon: <CalendarMonthRoundedIcon />, onClick: onDaily}
-      : draftTonight
-        ? {label: "Skica kola", icon: <EditCalendarRoundedIcon />, onClick: onDraft}
-        : {label: "Novo kolo", icon: <AddCircleRoundedIcon />, onClick: onCreate};
+  const action = {
+    daily: {label: "Dnevni poredak", icon: <CalendarMonthRoundedIcon />, onClick: onDaily},
+    draft: {label: "Skica kola", icon: <EditCalendarRoundedIcon />, onClick: onDraft},
+    create: {label: "Novo kolo", icon: <AddCircleRoundedIcon />, onClick: onCreate},
+    dates: {label: "Datumi", icon: <CalendarMonthRoundedIcon />, onClick: onDates},
+  }[nightCardAction(state, draftTonight != null, tonight, nextNight)];
   return (
     <Box component="section" aria-label="Večeras" sx={{flex: "none", borderRadius: "24px", background: color.navy, color: color.white, p: "18px 20px", display: "flex", flexDirection: "column", gap: "12px"}}>
       <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px"}}>

@@ -216,3 +216,13 @@ export function tonightEyebrow(state: Extract<TonightState, {kind: "playing"}>):
   const kolo = state.round === state.at ? `Kolo ${state.round} od ${state.rounds}` : `Kolo ${state.round} · ${state.at}. od ${state.rounds}`;
   return `${kolo} · ${state.started ? "u tijeku" : "nije počelo"}`;
 }
+
+// What the navy card's button does: Dnevni poredak once tonight has a published Kolo, Skica kola while tonight's Kola
+// wait, Novo kolo for tonight. Novo kolo always makes tonight's Kola, so a card showing a later night ("Sljedeća
+// večer · sri 9. 12.") leads to Datumi instead (issue 123); with no night left Novo kolo stays, for an extra night tonight.
+export type NightCardAction = "daily" | "draft" | "create" | "dates";
+export function nightCardAction(state: TonightState, draftTonight: boolean, tonight: boolean, nextNight: string | null): NightCardAction {
+  if (state.kind !== "none") return "daily";
+  if (draftTonight) return "draft";
+  return !tonight && nextNight ? "dates" : "create";
+}

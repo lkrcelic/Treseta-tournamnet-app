@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {draftNight, inKolaRow, kolaRows, newRoundsLabel, nightRounds, placesTonight, placeStatus, publishedLabel, publishedTonight, tonightEyebrow, tonightRoundsDefault, tonightState, waitingLabel} from "../ui/adminTonight";
+import {draftNight, inKolaRow, kolaRows, newRoundsLabel, nightCardAction, nightRounds, placesTonight, placeStatus, publishedLabel, publishedTonight, tonightEyebrow, tonightRoundsDefault, tonightState, waitingLabel} from "../ui/adminTonight";
 
 const r = (date: string, status: "draft" | "approved" | "played" | "live" | "new") => ({date, status});
 
@@ -187,4 +187,15 @@ test("at a place of a two-place night, Novo kolo offers the night's Broj kola le
   assert.equal(tonightRoundsDefault(planned, publishedTonight(rounds, "2026-11-19", 2)), 2);
   // a place with nothing published yet starts with the whole Broj kola
   assert.equal(tonightRoundsDefault(planned, publishedTonight([k("2026-11-19", 1, 7, "played")], "2026-11-19", 2)), 3);
+});
+
+test("the navy card offers Novo kolo only for tonight; a later night on the card leads to Datumi (#123)", () => {
+  const none = {kind: "none"} as const;
+  // Novo kolo always makes tonight's Kola, so "Sljedeća večer · sri 9. 12." must not offer it
+  assert.equal(nightCardAction(none, false, false, "2026-12-09"), "dates");
+  assert.equal(nightCardAction(none, false, true, "2026-12-05"), "create");
+  // no night left: an extra night tonight stays possible (DECISIONS 103)
+  assert.equal(nightCardAction(none, false, false, null), "create");
+  assert.equal(nightCardAction(none, true, true, "2026-12-05"), "draft");
+  assert.equal(nightCardAction({kind: "finished", rounds: 3}, false, true, "2026-12-05"), "daily");
 });
