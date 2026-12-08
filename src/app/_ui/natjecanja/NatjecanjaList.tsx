@@ -191,10 +191,12 @@ function Chip({chip, text}: {chip: NatChip; text: string | null}) {
       case "prati":
         return {fg: color.red, line: color.red, icon: <Box component="span" sx={{width: 8, height: 8, borderRadius: "4px", background: color.red, mx: "2px"}} />};
       case "mjesto": {
-        // a medal for the first three places, in its colour (gold, silver, bronze); none from the fourth on
+        // a medal for the first three places, the medal, its outline and the number all in its colour (gold, silver,
+        // bronze; the user, 8.12.: "I want the border to be colour of the medal also", "broj isto u boji mjesta"); none
+        // from the fourth on
         const medal = placeMedal(chip.place);
         if (medal == null) return {fg: color.navy, line: color.navy, icon: null};
-        return {fg: medal === 0 ? color.ochre : color.navy, line: medal === 0 ? color.ochreLine : color.navy, icon: <MilitaryTechOutlinedIcon sx={{color: color.medal[medal]}} />};
+        return {fg: color.medal[medal], line: color.medal[medal], icon: <MilitaryTechOutlinedIcon />};
       }
       case "rezultati":
         return {fg: color.muted, line: color.hairline, icon: <LeaderboardOutlinedIcon />};
