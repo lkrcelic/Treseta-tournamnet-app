@@ -6,7 +6,7 @@ import {color, font, shadow, teamOnNavy, tint} from "@/app/_styles/tokens";
 import {SmokingMark} from "@/app/_ui/smoking/SmokingParts";
 import {koloLabel} from "@/app/_ui/home/TonightCards";
 import {startCardScore} from "@/app/_lib/ui/openTable";
-import {buttonBase, ellipsis, InitialsAvatar, Spinner, TeamDot} from "@/app/_ui/sp";
+import {buttonBase, FitText, InitialsAvatar, Spinner, TeamDot} from "@/app/_ui/sp";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import SmokingRoomsRoundedIcon from "@mui/icons-material/SmokingRoomsRounded";
 import {Box} from "@mui/material";
@@ -51,7 +51,8 @@ export function StartCard({table, starting, onStart, errorId}: {table: OpenTable
       }}
     >
       <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px"}}>
-        <Box sx={{display: "flex", flexDirection: "column", gap: desk ? "8px" : "18px", minWidth: 0}}>
+        {/* the room up to the play circle, so the teams' names (FitText) have a width to fit to */}
+        <Box sx={{flex: 1, display: "flex", flexDirection: "column", gap: desk ? "8px" : "18px", minWidth: 0}}>
           <Box sx={{display: "flex", alignItems: "center", gap: "8px"}}>
             <Box
               component="span"
@@ -118,9 +119,7 @@ function TeamName({name, side, conferences, desk}: {name: string; side: number; 
           {dot}
         </>
       )}
-      <Box component="span" sx={ellipsis}>
-        {name}
-      </Box>
+      <FitText sx={{flex: 1}}>{name}</FitText>
     </Box>
   );
 }

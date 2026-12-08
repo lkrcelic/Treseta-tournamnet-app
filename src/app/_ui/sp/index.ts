@@ -6,6 +6,7 @@ export * from "./ConfirmSheet";
 export * from "./Controls";
 export * from "./DesktopOnly";
 export * from "./DesktopShell";
+export * from "./FitText";
 export * from "./Form";
 export * from "./LeaguePicker";
 export * from "./Live";

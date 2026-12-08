@@ -223,8 +223,8 @@ function Line({r, own, medal, trophy}: {r: StandingsRow; own: boolean; medal: bo
         )}
         <InitialsAvatar name={r.name} src={r.photo} size={28} variant="paper" sx={{fontSize: 11, boxShadow: `inset 0 0 0 1px ${tint.navy[12]}`}} />
       </Box>
-      {/* Treseta: the team's conference dot after its name, as Ukupni and Dnevni poredak have it */}
-      <TeamLabel name={r.name} conference={r.conference} sx={{fontSize: 15, fontWeight: own ? 800 : 700, minWidth: 0}} />
+      {/* Treseta: the team's conference dot after its name, as Ukupni and Dnevni poredak have it; the name in three steps (FitText) */}
+      <TeamLabel name={r.name} conference={r.conference} sx={{fontSize: 15, fontWeight: own ? 800 : 700, minWidth: 0}} fit />
       <Box component="span" sx={{textAlign: "right", fontSize: 14, fontWeight: 700, color: color.navy, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap"}}>
         {r.diff}
       </Box>

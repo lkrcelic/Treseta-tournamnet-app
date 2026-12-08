@@ -3,7 +3,7 @@
 import {newestFirst} from "@/app/_lib/ui/handRows";
 import {count, NOUN} from "@/app/_lib/ui/text";
 import {color, ease, font, shadow, teamColor, teamTint, teamTrack, tint} from "@/app/_styles/tokens";
-import {buttonBase, Card, ellipsis, EmptyState, rowFocus, Segmented, tabular, visuallyHidden} from "@/app/_ui/sp";
+import {buttonBase, Card, ellipsis, EmptyState, FitText, rowFocus, Segmented, tabular, visuallyHidden} from "@/app/_ui/sp";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import {Box, SxProps, Theme} from "@mui/material";
@@ -68,9 +68,11 @@ export function ScorePanel({
     >
       <Box aria-hidden sx={{position: "absolute", inset: 0, background: teamTint[index], opacity: celebrate ? 1 : 0, transition: "opacity 500ms ease"}} />
       <Box sx={{position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px"}}>
-        <Box component="h2" sx={{m: 0, minWidth: 0, display: "flex", fontSize: desk ? 17 : 15, fontWeight: 600}}>
+        {/* the name in three steps (FitText): full size, a bit smaller, two tiny lines */}
+        <Box component="h2" sx={{m: 0, flex: 1, minWidth: 0, display: "flex", fontSize: desk ? 17 : 15, fontWeight: 600}}>
           {href ? (
-            // the name and its chevron, 44 px high for the thumb (it reaches into the card's padding)
+            // the name and its chevron, 44 px high for the thumb (it reaches into the card's padding); the link is as wide
+            // as the name, and FitText fits it to the heading's room
             <Box
               component={TransitionLink}
               href={href}
@@ -92,15 +94,11 @@ export function ScorePanel({
                 "& svg": {flex: "none", fontSize: 18, color: color.muted},
               }}
             >
-              <Box component="span" sx={ellipsis}>
-                {name}
-              </Box>
+              <FitText sx={{flex: "0 1 auto"}}>{name}</FitText>
               <ChevronRightRoundedIcon aria-hidden />
             </Box>
           ) : (
-            <Box component="span" sx={ellipsis}>
-              {name}
-            </Box>
+            <FitText sx={{flex: 1}}>{name}</FitText>
           )}
         </Box>
         {tally != null ? (

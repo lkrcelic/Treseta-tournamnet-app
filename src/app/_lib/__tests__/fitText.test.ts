@@ -1,8 +1,12 @@
-// A team's name in Upis igre goes through three steps: one line at full size, one line a bit smaller, two lines tiny
-// (then "…"); it is fitted again when its box gets another width or another font size.
+// A team's name (Upis igre, and since 8.12. the cards, rows and standings that show one) goes through three steps: one
+// line at full size, one line a bit smaller, two lines tiny (then "…"); it is fitted again when its box gets another
+// width or font size, when the room around the box changes and when the name changes.
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {fitLines, fitsLines, refits} from "@/app/_lib/ui/fitText";
+import {type FitBox, fitLines, fitsLines, refits, stepStyle} from "@/app/_lib/ui/fitText";
+
+// a box 141 px wide in a cell 180 px wide, 15 px font, with a name in it; `of` changes what the test is about
+const box = (of: Partial<FitBox> = {}): FitBox => ({width: 141, room: [141, 180], fontSize: "15px", text: "Dvajst do Grge Jankesa", ...of});
 
 // a name of `width` px at full size in a box `box` px wide: on n lines it fits when it needs no more than n widths
 // (words not counted, enough for the rule)
@@ -27,17 +31,26 @@ test("longer than two tiny lines, it stays at step 3 (the second line ends in �
 });
 
 test("the name is fitted again on a new font size at the same width (a taller screen: 13 px to 15 px)", () => {
-  assert.equal(refits({width: 141, fontSize: "13px"}, {width: 141, fontSize: "15px"}), true);
+  assert.equal(refits(box({fontSize: "13px"}), box({fontSize: "15px"})), true);
 });
 
 test("a new width fits it again, the same width and font size (only the height changed) does not", () => {
-  assert.equal(refits({width: 141, fontSize: "15px"}, {width: 136, fontSize: "15px"}), true);
-  assert.equal(refits({width: 141, fontSize: "15px"}, {width: 141, fontSize: "15px"}), false);
+  assert.equal(refits(box(), box({width: 136})), true);
+  assert.equal(refits(box(), box()), false);
+});
+
+test("a box as wide as its name is fitted again when the cell around it grows (a wider window), though its own width stays", () => {
+  assert.equal(refits(box({room: [141, 180]}), box({room: [141, 240]})), true);
+  assert.equal(refits(box({room: [141, 180]}), box({room: [160, 180]})), true);
+});
+
+test("a row that stays on screen and gets another team is fitted again", () => {
+  assert.equal(refits(box({text: "Braća bez gaća"}), box({text: "Trnoružac i Snjeguljac"})), true);
 });
 
 test("the first measure fits it, a box with no width yet does not", () => {
-  assert.equal(refits(null, {width: 141, fontSize: "15px"}), true);
-  assert.equal(refits(null, {width: 0, fontSize: "15px"}), false);
+  assert.equal(refits(null, box()), true);
+  assert.equal(refits(null, box({width: 0})), false);
 });
 
 test("it fits in n lines with no more than n line boxes, none past the right edge", () => {
@@ -51,4 +64,24 @@ test("it fits in n lines with no more than n line boxes, none past the right edg
 test("a word longer than the box does not fit, even on one line", () => {
   assert.equal(fitsLines([{right: 152}], 140, 1), false);
   assert.equal(fitsLines([{right: 152}, {right: 60}], 140, 2), false);
+});
+
+test("on one line the name keeps the line height of its row or card and does not wrap, and what still overflows ends in … instead of being cut at the edge", () => {
+  for (const fit of [{scale: 1, lines: 1}, {scale: 0.85, lines: 1}] as const) {
+    const style = stepStyle(fit);
+    assert.equal(style.lineHeight, undefined);
+    assert.equal(style.whiteSpace, "nowrap");
+    assert.equal(style.textOverflow, "ellipsis");
+    assert.equal(style.fontSize, `${fit.scale}em`);
+  }
+});
+
+test("two tiny lines are tight and stop at two, and a word longer than a line breaks instead of being cut off at the edge", () => {
+  const style = stepStyle({scale: 0.72, lines: 2});
+  assert.equal(style.fontSize, "0.72em");
+  assert.equal(style.lineHeight, 1.15);
+  assert.equal(style.WebkitLineClamp, 2);
+  assert.equal(style.whiteSpace, "normal");
+  // "sportsmacroeconomics" (one word), "Zagorske Luzerice" (held together by a no-break space)
+  assert.equal(style.overflowWrap, "anywhere");
 });

@@ -5,7 +5,7 @@ import {forSide, type Pair} from "@/app/_lib/blok/rules";
 import {pairName, settingsLabel, shortDate, sideInitials, tallyLeader} from "@/app/_lib/blok/view";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, teamColor, teamOnNavy, tint} from "@/app/_styles/tokens";
-import {buttonBase, ellipsis, rowFocus, tabular} from "@/app/_ui/sp";
+import {buttonBase, ellipsis, FitText, rowFocus, tabular} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
@@ -144,9 +144,8 @@ export function OpenGameCard({row, href}: {row: BlokSeriesRow; href: string}) {
             {sideInitials(sides[i].name)}
           </Box>
           <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
-            <Box component="span" sx={{fontSize: 18, fontWeight: 700, ...ellipsis}}>
-              {sides[i].name}
-            </Box>
+            {/* the side's name in three steps (FitText) */}
+            <FitText sx={{fontSize: 18, fontWeight: 700}}>{sides[i].name}</FitText>
             <Box component="span" sx={{display: "flex", alignItems: "center", gap: "4px"}}>
               <Box component="i" aria-hidden sx={{width: 8, height: 8, borderRadius: "50%", background: teamOnNavy[i], display: "block"}} />
               <Box component="b" sx={{fontFamily: font.display, fontWeight: 800, fontSize: 14, color: teamOnNavy[i], ...tabular}}>

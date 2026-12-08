@@ -239,7 +239,7 @@ export function Podium({
                       {r.diff}
                     </Box>
                   </Box>
-                  <TeamLabel name={<TeamName row={r} href={href} />} conference={r.conference} sx={{fontSize: 14, fontWeight: 600}} />
+                  <TeamLabel name={<TeamName row={r} href={href} />} conference={r.conference} sx={{fontSize: 14, fontWeight: 600}} fit />
                 </Box>
               </>
             ) : (
@@ -256,7 +256,8 @@ export function Podium({
                 </Box>
                 <Box sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "4px"}}>
                   <Box sx={{display: "flex", alignItems: "center", gap: "8px", minWidth: 0}}>
-                    <TeamLabel name={<TeamName row={r} href={href} />} conference={r.conference} dotSize={10} sx={{gap: "10px", fontFamily: font.display, fontSize: 26, fontWeight: 800, lineHeight: 1.1}} />
+                    {/* as wide as the name, so the movement pill stays right after it */}
+                    <TeamLabel name={<TeamName row={r} href={href} />} conference={r.conference} dotSize={10} sx={{gap: "10px", fontFamily: font.display, fontSize: 26, fontWeight: 800, lineHeight: 1.1}} fit={{flex: "0 1 auto"}} />
                     {showMovement && <MovementMark movement={r.movement} look="pill" />}
                   </Box>
                   <Box sx={{fontSize: 13.5, color: color.ink2, ...ellipsis, ...tabular}}>{statsParts(r, false).results}</Box>
@@ -468,7 +469,8 @@ function StandingsLine({
       <RankNumber rank={r.rank} tone={rankTone(r, {teams: true})} size="phoneNarrow" podium={r.rank <= 3} />
       <TeamAvatar row={r} size={36} />
       <Box sx={{ml: "4px", display: "flex", flexDirection: "column", gap: "2px", minWidth: 0}}>
-        <TeamLabel name={<TeamName row={r} href={href} keepClear={keepClear} />} conference={r.conference} sx={{fontSize: 16, fontWeight: onPodium || r.highlight ? 700 : 600}} />
+        {/* two tiny lines and the stats line still fit the 64 px row */}
+        <TeamLabel name={<TeamName row={r} href={href} keepClear={keepClear} />} conference={r.conference} sx={{fontSize: 16, fontWeight: onPodium || r.highlight ? 700 : 600}} fit />
         <Box sx={{fontSize: 12.5, [SMALL_PHONE]: {fontSize: 11.5}, color: onPodium ? color.ink2 : color.muted, ...ellipsis, ...tabular}}>
           {stats.played && (
             <Box component="span" sx={{[NARROW_PHONE]: visuallyHidden}}>
@@ -622,7 +624,7 @@ export function StandingsGrid({
                 <TeamAvatar row={r} size={dense ? 30 : 36} />
               </Box>
               <Box component="td" role="cell" sx={{minWidth: 0}}>
-                <TeamLabel name={<TeamName row={r} href={href} keepClear={keepClear} />} conference={r.conference} sx={{fontSize: dense ? 16 : 17, fontWeight: r.highlight ? 700 : 600}} />
+                <TeamLabel name={<TeamName row={r} href={href} keepClear={keepClear} />} conference={r.conference} sx={{fontSize: dense ? 16 : 17, fontWeight: r.highlight ? 700 : 600}} fit />
               </Box>
               {columns.map((c) => (
                 <Box component="td" role="cell" key={c} sx={{textAlign: "center", fontSize: dense ? 14 : 15, color: color.ink2}}>

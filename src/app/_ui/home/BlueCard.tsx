@@ -21,7 +21,7 @@ import {InviteBox} from "@/app/_ui/home/InviteBox";
 import {useNow} from "@/app/_ui/home/LeagueArrival";
 import {StartCard} from "@/app/_ui/home/StartCard";
 import {koloLabel} from "@/app/_ui/home/TonightCards";
-import {buttonBase, ellipsis, ErrorNote, InitialsAvatar, TeamDot} from "@/app/_ui/sp";
+import {buttonBase, ErrorNote, FitText, InitialsAvatar, TeamDot} from "@/app/_ui/sp";
 import useConferences from "@/app/_hooks/useConferences";
 import type {Conference} from "@/app/_lib/conferences";
 import {clockOf, dayTimes, LEAVE_AT_TABLE, LEAVE_BETWEEN, LEAVE_BETWEEN_TOURNAMENT, LeaveRow} from "@/app/_ui/tournaments/DayParts";
@@ -129,9 +129,12 @@ function NightCard({
       </Box>
       <Box sx={{display: "flex", alignItems: "center", gap: "8px", fontSize: 15, minWidth: 0}}>
         <InitialsAvatar name={team} size={30} sx={{fontSize: 11, fontWeight: 800}} />
-        <Box component="strong" sx={{fontWeight: 700, minWidth: 0, ...ellipsis}}>
-          {team}
-        </Box>
+        {/* the team's name in three steps (FitText); the chip stays at the right */}
+        <FitText sx={{flex: 1, fontWeight: 700}}>
+          <Box component="strong" sx={{fontWeight: "inherit"}}>
+            {team}
+          </Box>
+        </FitText>
         {chip && (
           <Box
             component="span"
@@ -316,7 +319,8 @@ function TableShape({
       sx={{...navyCard, minHeight: note ? 262 : 200, p: "20px 20px 22px 22px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px", ...(fade ? appearSx : null)}}
     >
       <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px"}}>
-        <Box sx={{display: "flex", flexDirection: "column", gap: "18px", minWidth: 0}}>
+        {/* the room up to the icon, so the teams' names (FitText) have a width to fit to */}
+        <Box sx={{flex: 1, display: "flex", flexDirection: "column", gap: "18px", minWidth: 0}}>
           <Box sx={{display: "flex", alignItems: "center", gap: "8px"}}>
             <Box component="span" sx={{height: 24, display: "flex", alignItems: "center", px: "11px", borderRadius: "12px", background: color.cream, color: color.navy, fontSize: 11, fontWeight: 800, letterSpacing: ".08em", whiteSpace: "nowrap"}}>
               {chip}
@@ -333,9 +337,7 @@ function TableShape({
                 <Box key={i} component="span" sx={{display: "flex", alignItems: "center", gap: "14px", minWidth: 0}}>
                   <InitialsAvatar name={name} size={26} sx={{fontSize: 10, fontWeight: 800, boxShadow: `0 0 0 2px ${tint.white[90]}`}} />
                   {conferences && <TeamDot color={conferences[i]?.color ?? null} ring onNavy label={conferences[i]?.name} />}
-                  <Box component="span" sx={ellipsis}>
-                    {name}
-                  </Box>
+                  <FitText sx={{flex: 1}}>{name}</FitText>
                 </Box>
               ))}
             </Box>

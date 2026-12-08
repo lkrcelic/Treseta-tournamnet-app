@@ -340,14 +340,17 @@ export async function putHand(api: APIRequestContext, hand: SavedHand) {
   expect(res.ok(), `put back hand ${result_id}: ${await res.text()}`).toBeTruthy();
 }
 
+// Removes one Kolo of the league's night, drafts too, with what was played at it (Bela's removeKolo)
+export async function removeKolo(admin: APIRequestContext, leagueId: number, night: string, roundNumber: number) {
+  const res = await admin.delete(`/api/admin/leagues/${leagueId}/rounds?date=${night}&round_number=${roundNumber}`);
+  expect(res.ok(), `delete Kolo ${roundNumber}: ${await res.text()}`).toBeTruthy();
+}
+
 // Removes every round of the league's night, drafts too, with what was played at them, as the admin's Kola tab does:
 // the server recounts the standings and replays the ratings, so the world is as the seed left it
 export async function removeNight(admin: APIRequestContext, leagueId: number, night: string) {
   const list = await admin.get(`/api/admin/leagues/${leagueId}/rounds`);
   expect(list.ok(), `rounds: ${await list.text()}`).toBeTruthy();
   const rounds = (await list.json()) as {date: string; roundNumber: number}[];
-  for (const r of rounds.filter((r) => r.date === night)) {
-    const res = await admin.delete(`/api/admin/leagues/${leagueId}/rounds?date=${night}&round_number=${r.roundNumber}`);
-    expect(res.ok(), `delete Kolo ${r.roundNumber}: ${await res.text()}`).toBeTruthy();
-  }
+  for (const r of rounds.filter((r) => r.date === night)) await removeKolo(admin, leagueId, night, r.roundNumber);
 }

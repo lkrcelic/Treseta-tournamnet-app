@@ -14,7 +14,7 @@ import {leagueDateString} from "@/app/_lib/dates";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {GatheringRow} from "@/app/_ui/home/HomeCards";
 import {mapLinkProps} from "@/app/_ui/gathering/Gathering";
-import {buttonBase, Card, ellipsis, InitialsAvatar, LiveDot, mergeSx} from "@/app/_ui/sp";
+import {buttonBase, Card, ellipsis, FitText, InitialsAvatar, LiveDot, mergeSx} from "@/app/_ui/sp";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
@@ -661,7 +661,8 @@ export function TodayCard({t}: {t: TournamentCard}) {
       sx={{flex: "none", minHeight: 200, boxSizing: "border-box", borderRadius: "24px", background: color.navy, color: color.white, p: "20px 20px 22px 22px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "18px", boxShadow: shadow.hero, textDecoration: "none"}}
     >
       <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px"}}>
-        <Box sx={{display: "flex", flexDirection: "column", gap: "18px", minWidth: 0}}>
+        {/* the room up to the hourglass, so the team's name (FitText) has a width to fit to */}
+        <Box sx={{flex: 1, display: "flex", flexDirection: "column", gap: "18px", minWidth: 0}}>
           <Box sx={{display: "flex", alignItems: "center", gap: "8px"}}>
             <Box component="span" sx={{height: 24, px: "11px", borderRadius: "12px", background: color.cream, color: color.navy, fontSize: 11, fontWeight: 800, letterSpacing: ".08em", display: "flex", alignItems: "center", whiteSpace: "nowrap"}}>
               STOL ?
@@ -673,9 +674,7 @@ export function TodayCard({t}: {t: TournamentCard}) {
           <Box sx={{display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, fontSize: 17, fontWeight: 600, lineHeight: 1.2}}>
             <Box component="span" sx={{display: "flex", alignItems: "center", gap: "14px", minWidth: 0}}>
               <InitialsAvatar name={t.me?.team_name ?? t.name} size={26} sx={{fontSize: 10, fontWeight: 800, boxShadow: `0 0 0 2px ${tint.white[90]}`}} />
-              <Box component="span" sx={ellipsis}>
-                {t.me?.team_name ?? t.name}
-              </Box>
+              <FitText sx={{flex: 1}}>{t.me?.team_name ?? t.name}</FitText>
             </Box>
             {t.me && (
               <Box component="span" sx={{display: "flex", alignItems: "center", gap: "14px", minWidth: 0, color: tint.white[55]}}>

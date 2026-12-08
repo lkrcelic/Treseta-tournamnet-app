@@ -174,7 +174,8 @@ export function PhoneRoundTables({
                   const text = (
                     <>
                       <TableAvatar name={name} photo={photo} bye={bye} size={28} />
-                      <TeamLabel name={name} conference={conference} sx={{fontSize: 16, fontWeight: t.done && ahead ? 700 : 600, color: bye ? color.muted : color.ink}} />
+                      {/* the name in three steps (FitText); the team link stays as wide as the name */}
+                      <TeamLabel name={name} conference={conference} sx={{fontSize: 16, fontWeight: t.done && ahead ? 700 : 600, color: bye ? color.muted : color.ink}} fit={{flex: "0 1 auto"}} />
                     </>
                   );
                   return (
@@ -336,7 +337,8 @@ export function DesktopTableRow({
       </Box>
       {/* the dots and the avatars sit next to the score, so they line up down the column */}
       <Box component="span" aria-hidden sx={{minWidth: 0, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px"}}>
-        <TeamLabel name={t.teamA} conference={t.conferenceA} end hidden sx={{fontSize: font1, fontWeight: !t.live && t.winsA > t.winsB ? 700 : 500}} />
+        {/* the names in three steps (FitText); team A's lines stay against its avatar, by the score */}
+        <TeamLabel name={t.teamA} conference={t.conferenceA} end hidden sx={{fontSize: font1, fontWeight: !t.live && t.winsA > t.winsB ? 700 : 500}} fit={{flex: "0 1 auto", textAlign: "right"}} />
         <TableAvatar name={t.teamA} photo={t.photoA} bye={isByeTeam(t.teamAId)} size={dense ? 24 : 28} />
       </Box>
       <Box component="span" aria-hidden sx={{display: "flex", flexDirection: "column", alignItems: "center", lineHeight: 1.05}}>
@@ -358,7 +360,7 @@ export function DesktopTableRow({
       </Box>
       <Box component="span" aria-hidden sx={{minWidth: 0, display: "flex", alignItems: "center", gap: "8px"}}>
         <TableAvatar name={t.teamB} photo={t.photoB} bye={isByeTeam(t.teamBId)} size={dense ? 24 : 28} />
-        <TeamLabel name={t.teamB} conference={t.conferenceB} hidden sx={{fontSize: font1, fontWeight: !t.live && t.winsB > t.winsA ? 700 : 500}} />
+        <TeamLabel name={t.teamB} conference={t.conferenceB} hidden sx={{fontSize: font1, fontWeight: !t.live && t.winsB > t.winsA ? 700 : 500}} fit />
       </Box>
     </>
   );
