@@ -2,10 +2,11 @@
 
 import useEvery from "@/app/_hooks/useEvery";
 import {dateTile, nightLabel} from "@/app/_lib/nights";
+import {ONE_LINE_STEPS} from "@/app/_lib/ui/fitText";
 import {chipLabel, NAT_TABS, natjecanjaGroups, natjecanjaRows, placeMedal, type NatChip, type NatGroup, type NatRow, type NatTab} from "@/app/_lib/ui/natjecanja";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, tint} from "@/app/_styles/tokens";
-import {buttonBase, Card, EmptyState, ErrorNote, LoadingRows, PillTabs, tabPanelProps} from "@/app/_ui/sp";
+import {buttonBase, Card, EmptyState, ErrorNote, FitText, LoadingRows, PillTabs, tabPanelProps} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import BlockRoundedIcon from "@mui/icons-material/BlockRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
@@ -155,13 +156,13 @@ export function NatRowLink({r}: {r: NatRow}) {
           {r.live && <Box component="span" sx={{position: "absolute", top: -3, right: -3, width: 12, height: 12, boxSizing: "content-box", borderRadius: "6px", background: color.red, border: `2px solid ${color.white}`}} />}
         </Box>
         <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
-          <Box component="strong" sx={{fontSize: 16, fontWeight: 700}}>
-            {r.name}
-          </Box>
+          {/* the name in three steps as a team's (FitText, option A): full size, a bit smaller, two tiny lines; the line
+              under it stays one line (option B): a bit smaller, then "…" (the user, 8.12., DECISIONS 141) */}
+          <FitText sx={{fontSize: 16, fontWeight: 700}}>{r.name}</FitText>
           {r.sub && (
-            <Box component="span" sx={{fontSize: 13, color: color.muted}}>
+            <FitText steps={ONE_LINE_STEPS} sx={{fontSize: 13, color: color.muted}}>
               {r.sub}
-            </Box>
+            </FitText>
           )}
         </Box>
         {r.chip && chip && <Chip chip={r.chip} text={chip.text} />}
