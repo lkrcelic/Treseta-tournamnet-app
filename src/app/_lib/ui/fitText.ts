@@ -1,15 +1,24 @@
 import type {CSSProperties} from "react";
 
-// How a team's name fits its box (FitText; the user, 8.12.: "three steps for the team name: 1. normal, 2. a bit smaller
-// font, 3. tiny font for two rows"): the first step it fits in, else the last one, whose second line then ends in "…".
-// fits(scale, lines) says whether the name fits in that many lines at that share of the box's font size. Upis igre had
-// it first; since 8.12. every team name that sits in a box of its own (cards, rows, standings) goes through it too.
+// How a long name fits its box (FitText): the first step it fits in, else the last one, which ends in "…". fits(scale,
+// lines) says whether the name fits in that many lines at that share of the box's font size. Two ways (the user, 8.12.):
+// - Option A, NAME_STEPS ("three steps for the team name: 1. normal, 2. a bit smaller font, 3. tiny font for two
+//   rows"): a team's name, wherever it sits in a box of its own (Upis igre first, then cards, rows, standings); the box
+//   may grow by the second line.
+// - Option B, ONE_LINE_STEPS ("box lokacije se nikad ne proširuje … nemoj nikada u dva reda lomiti ime lokacije"): a name
+//   that must stay on one line so its box never grows, as the place's row on Početna's cards: full size, then a bit
+//   smaller, then "…" at that size. Never two lines.
 export type Fit = {scale: number; lines: 1 | 2};
 
 export const NAME_STEPS: readonly Fit[] = [
   {scale: 1, lines: 1},
   {scale: 0.85, lines: 1},
   {scale: 0.72, lines: 2},
+];
+
+export const ONE_LINE_STEPS: readonly Fit[] = [
+  {scale: 1, lines: 1},
+  {scale: 0.85, lines: 1},
 ];
 
 export function fitLines(fits: (scale: number, lines: 1 | 2) => boolean, steps: readonly Fit[] = NAME_STEPS): Fit {

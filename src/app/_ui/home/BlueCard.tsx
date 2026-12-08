@@ -10,6 +10,7 @@ import type {KoloTable, TournamentCard, TournamentResults} from "@/app/_interfac
 import {isByeTeam} from "@/app/_lib/bye";
 import {asksAdmin, leagueArrivalPhase} from "@/app/_lib/leagueArrival";
 import {nightLabel, nightTimeLabel} from "@/app/_lib/nights";
+import {ONE_LINE_STEPS} from "@/app/_lib/ui/fitText";
 import {blueTitle, endCard, isTableShape, lastTournamentTable, leagueCanLeave, leagueCardState, leagueLeaveSheet, leaguePlaceRow, leaveUnder, nextKoloOf, tournamentCanLeave, tournamentCardState, tournamentPlaceRow, type BlueKind, type BlueState, type EndRecord, type PlaceRow} from "@/app/_lib/ui/blueCard";
 import {tableKolo} from "@/app/_lib/ui/livePanel";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
@@ -164,18 +165,22 @@ function DateChip({text, href}: {text: string; href?: string}) {
 }
 
 // The place's row: "19:30 · Kartaš", "Okupljanje od 19:00" under it, and the round white Otvori u kartama when the place
-// has a link; no "Lokacija" heading above it (the pin says it), only its name for screen readers
+// has a link; no "Lokacija" heading above it (the pin says it), only its name for screen readers. Always 64 px: the
+// title stays on one line, a bit smaller if it must, then "…" on the place's name; never two lines (option B of long
+// names, ONE_LINE_STEPS; the user, 8.12., DECISIONS 137)
 function PlaceRow({title, sub, map}: PlaceRow) {
   return (
     <Box role="group" aria-label="Lokacija" sx={{display: "flex", flexDirection: "column"}}>
-      <Box sx={{display: "flex", alignItems: "center", gap: "10px", p: "10px 10px 10px 12px", minHeight: 64, boxSizing: "border-box", borderRadius: "14px", background: tint.creamOnNavy[16]}}>
+      <Box sx={{display: "flex", alignItems: "center", gap: "10px", p: "10px 10px 10px 12px", height: 64, boxSizing: "border-box", borderRadius: "14px", background: tint.creamOnNavy[16]}}>
         <PlaceRoundedIcon aria-hidden sx={{flex: "none", fontSize: 22, color: color.cream}} />
         <Box sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "1px"}}>
-          <Box component="strong" sx={{fontSize: 15, fontWeight: 700, lineHeight: 1.3, overflowWrap: "anywhere"}}>
-            {title}
-          </Box>
+          <FitText steps={ONE_LINE_STEPS} sx={{fontSize: 15, fontWeight: 700, lineHeight: 1.3}}>
+            <Box component="strong" sx={{fontWeight: "inherit"}}>
+              {title}
+            </Box>
+          </FitText>
           {sub && (
-            <Box component="span" sx={{fontSize: 13, lineHeight: 1.3, color: color.cream}}>
+            <Box component="span" sx={{fontSize: 13, lineHeight: 1.3, color: color.cream, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"}}>
               {sub}
             </Box>
           )}

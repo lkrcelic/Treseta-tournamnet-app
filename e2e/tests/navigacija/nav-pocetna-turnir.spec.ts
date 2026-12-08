@@ -214,3 +214,46 @@ test("kad ekipa odigra stol zadnjeg kola: Kraj turnira s brojkama ekipe, promjen
   await card.getByRole("link", {name: "Poredak turnira"}).click();
   await expect(page).toHaveURL(new RegExp(`/turniri/${t.id}/poredak$`));
 });
+
+// The place's row never grows (option B of long names, the user 8.12., DECISIONS 137): a place's name too long for the
+// row's one line is drawn a bit smaller, then ends in "…", never on two lines, so the row stays 64 px as with a short
+// name. The test's own place, removed after it.
+test("dugo ime lokacije na kartici turnira: jedan redak, malo manja slova pa …, a redak lokacije ostaje 64 px", async ({as, db, admin, tournaments, healthy}) => {
+  const name = "Caffe bar Maksimir i ljetna terasa kod jezera Bundek (test)";
+  const drop = async () => {
+    await db.tournament.updateMany({where: {location: {name}}, data: {location_id: null}});
+    await db.location.deleteMany({where: {name}});
+  };
+  await drop();
+  const place = await db.location.create({data: {name, url: "https://maps.app.goo.gl/e2eDugoIme"}});
+  try {
+    const [team] = await teamsInNoLeague(db, 1);
+    const t = await tournaments.make({name: "Kup na dugoj lokaciji", date: day(5), location_id: place.location_id});
+    await addTeams(admin, t.id, [team]);
+
+    const page = await as(team.phone!);
+    await page.goto("/");
+    const row = cardOf(page, "Sljedeći turnir", t.name).getByRole("group", {name: "Lokacija"});
+    await expect(row).toContainText(name.slice(0, 20));
+    await expect(row.getByRole("link", {name: "Otvori u kartama"})).toBeVisible();
+    // the row's height, the title's font size and lines, and whether the title is cut with "…" (more than it shows)
+    const drawn = await row.evaluate((group) => {
+      const box = group.firstElementChild as HTMLElement;
+      const title = box.querySelector("strong") as HTMLElement;
+      const clip = title.closest("span[style]") as HTMLElement;
+      return {
+        height: Math.round(box.getBoundingClientRect().height),
+        fontSize: parseFloat(getComputedStyle(title).fontSize),
+        // one line: every box of it at the same top (a line cut with "…" lays out in more than one box)
+        lines: new Set(Array.from(title.getClientRects()).map((r) => Math.round(r.top))).size,
+        cut: clip.scrollWidth > clip.clientWidth + 1 && getComputedStyle(clip).textOverflow === "ellipsis",
+      };
+    });
+    expect(drawn).toEqual({height: 64, fontSize: expect.any(Number), lines: 1, cut: true});
+    expect(drawn.fontSize, "a bit smaller than the row's 15 px").toBeLessThan(15);
+    await healthy(page);
+  } finally {
+    await drop();
+  }
+});
+

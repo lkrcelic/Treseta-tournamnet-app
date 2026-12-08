@@ -195,7 +195,12 @@ function Cards({items, today, night, onLeagueChanged, onTournamentChanged}: {ite
           scrollPaddingInline: "20px",
           mx: "-20px",
           px: "20px",
-          pb: "6px",
+          // a row that scrolls sideways clips what sticks out below it too: the cards' shadow (14 px down, 30 px blur)
+          // was cut 6 px under them into a grey band with a hard edge (the user, 8.12.: "maglica iza" with two cards).
+          // The padding holds the whole shadow, so it fades out as under a single card, and the margin gives the room
+          // back (6 px stay)
+          pb: "44px",
+          mb: "-38px",
           scrollbarWidth: "none",
           "&::-webkit-scrollbar": {display: "none"},
           "& > *": {flex: "none", width: many ? "calc(100% - 24px)" : "100%", scrollSnapAlign: "start", display: "flex", flexDirection: "column", gap: "10px"},

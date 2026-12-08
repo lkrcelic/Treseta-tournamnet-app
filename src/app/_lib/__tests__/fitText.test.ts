@@ -1,9 +1,10 @@
 // A team's name (Upis igre, and since 8.12. the cards, rows and standings that show one) goes through three steps: one
 // line at full size, one line a bit smaller, two lines tiny (then "…"); it is fitted again when its box gets another
 // width or font size, when the room around the box changes and when the name changes.
+// Option B (the place's row on Početna's cards, DECISIONS 137): one line only, full size, then a bit smaller, then "…".
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {type FitBox, fitLines, fitsLines, refits, stepStyle} from "@/app/_lib/ui/fitText";
+import {type FitBox, fitLines, fitsLines, ONE_LINE_STEPS, refits, stepStyle} from "@/app/_lib/ui/fitText";
 
 // a box 141 px wide in a cell 180 px wide, 15 px font, with a name in it; `of` changes what the test is about
 const box = (of: Partial<FitBox> = {}): FitBox => ({width: 141, room: [141, 180], fontSize: "15px", text: "Dvajst do Grge Jankesa", ...of});
@@ -84,4 +85,22 @@ test("two tiny lines are tight and stop at two, and a word longer than a line br
   assert.equal(style.whiteSpace, "normal");
   // "sportsmacroeconomics" (one word), "Zagorske Luzerice" (held together by a no-break space)
   assert.equal(style.overflowWrap, "anywhere");
+});
+
+// Option B: the place's row never grows (the user, 8.12.: "box lokacije se nikad ne proširuje … nemoj nikada u dva reda
+// lomiti ime lokacije")
+test("option B: a name that fits keeps its full size, a bit too long it is a bit smaller, on one line", () => {
+  assert.deepEqual(fitLines(name(140, 140), ONE_LINE_STEPS), {scale: 1, lines: 1});
+  assert.deepEqual(fitLines(name(160, 140), ONE_LINE_STEPS), {scale: 0.85, lines: 1});
+});
+
+test("option B: longer than that it stays on one line a bit smaller and ends in …, never on two lines", () => {
+  for (const width of [200, 380, 900]) {
+    const fit = fitLines(name(width, 140), ONE_LINE_STEPS);
+    assert.deepEqual(fit, {scale: 0.85, lines: 1}, `${width} px`);
+    const style = stepStyle(fit);
+    assert.equal(style.whiteSpace, "nowrap");
+    assert.equal(style.textOverflow, "ellipsis");
+  }
+  assert.ok(ONE_LINE_STEPS.every((s) => s.lines === 1));
 });
