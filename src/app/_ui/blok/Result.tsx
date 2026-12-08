@@ -4,7 +4,7 @@ import type {BlokGameView} from "@/app/_interfaces/blok";
 import {forSide, type Pair, type SideStats} from "@/app/_lib/blok/rules";
 import {settingsLabel, sideInitials, statLead, tallyLeader} from "@/app/_lib/blok/view";
 import {color, font, shadow, teamColor, tint} from "@/app/_styles/tokens";
-import {tabular} from "@/app/_ui/sp";
+import {FitText, tabular} from "@/app/_ui/sp";
 import {count, NOUN, plural as pluralOf} from "@/app/_lib/ui/text";
 
 // the noun alone for a number ("bodova" for 7284)
@@ -109,9 +109,8 @@ export function ResultSides({data, compact = false}: {data: ResultData; compact?
               {sideInitials(data.names[i]).toUpperCase()}
             </Box>
             <Box sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "1px"}}>
-              <Box component="span" sx={{fontSize: compact ? 14 : 18, fontWeight: 700, overflowWrap: "anywhere", lineHeight: 1.2}}>
-                {data.names[i]}
-              </Box>
+              {/* a long name: smaller, then two tiny lines (DECISIONS 135, 138), not two lines at full size */}
+              <FitText sx={{fontSize: compact ? 14 : 18, fontWeight: 700, lineHeight: 1.2}}>{data.names[i]}</FitText>
               <Box component="span" aria-label={data.subText[i]} sx={{fontSize: compact ? 10.5 : 14, fontWeight: 600, color: color.muted, ...tabular}}>
                 {data.sub[i]}
               </Box>

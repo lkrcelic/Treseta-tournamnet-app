@@ -5,7 +5,7 @@
 // scorepad. Podijeli rezultat has one look and no Spremi sliku: Pošalji hands the picture alone to the phone's sharing
 // (a browser that can't share a file downloads it), and Poveznica. The teams are the tests' own, taken away after
 // each.
-import type {APIRequestContext} from "@playwright/test";
+import type {APIRequestContext, Page} from "@playwright/test";
 import {expect, test} from "../../helpers/fixtures";
 import {blokPlayers, blokTeam, dropTeams, enterHand} from "../../helpers/blok";
 import type {Db} from "../../helpers/db";
@@ -15,12 +15,12 @@ const PREFIX = "Blok rezultat ";
 
 // Two teams of the tests' own players (11 and 13–15: no other blok spec plays them) and a serija to 31 between them,
 // played through the app's own routes on Treseta's hands: we win each partija in `wins` 42 : 0 (three hands of 11 with a
-// three), they win each other 0 : 33 (three hands of 11)
-async function playedSerija(api: (who: string) => Promise<APIRequestContext>, db: Db, world: World["catalog"], wins: boolean[]) {
+// three), they win each other 0 : 33 (three hands of 11). The teams' names start with PREFIX unless a test gives its own.
+async function playedSerija(api: (who: string) => Promise<APIRequestContext>, db: Db, world: World["catalog"], wins: boolean[], names: [string, string] = [`${PREFIX}Asovi`, `${PREFIX}Baje`]) {
   const [a1, a2, b1] = blokPlayers(world, 13, 3);
   const [b2] = blokPlayers(world, 11, 1);
-  const ours = await blokTeam(db, `${PREFIX}Asovi`, [a1.id, a2.id]);
-  const theirs = await blokTeam(db, `${PREFIX}Baje`, [b1.id, b2.id]);
+  const ours = await blokTeam(db, names[0], [a1.id, a2.id]);
+  const theirs = await blokTeam(db, names[1], [b1.id, b2.id]);
   const req = await api(a1.username);
   const players = [
     [a1.id, a2.id],
@@ -149,5 +149,57 @@ test("Podijeli rezultat nema boja ni Spremi sliku: Pošalji daje mobitelu samo s
     await expect(other.getByText("Ovaj preglednik ne dijeli slike: slika je spremljena.")).toBeVisible();
   } finally {
     await dropTeams(db, PREFIX);
+  }
+});
+
+// The win screen with a long team name (the user, 8.12.: "Dugo ime mora mu se malo font ipak smanjiti ovdje"; DECISIONS
+// 135, 138): a name that doesn't fit beside its big number goes smaller, then tiny (on up to two lines), instead of
+// wrapping onto two lines at the full 18 px; with room it is 18 px again. The user's own team, on the 390 px phone.
+const LONG = "Dvajst do Grge Jankesa";
+const SHORT = "Žir E2E";
+
+// a side's name on the win screen: its font size, its lines and whether anything around it that clips (the step's "…"
+// or line clamp, FitText's box) holds more than it shows
+async function sideName(page: Page, name: string) {
+  return page.getByRole("tabpanel").evaluate((panel, name) => {
+    const leaf = Array.from(panel.querySelectorAll("*")).find((e) => e.children.length === 0 && e.textContent === name);
+    if (!leaf) return null;
+    const clips: HTMLElement[] = [];
+    for (let e = leaf.parentElement, i = 0; e && i < 4; e = e.parentElement, i++) {
+      const s = getComputedStyle(e);
+      if (s.overflowX === "hidden" || s.overflowY === "hidden") clips.push(e);
+    }
+    const cut = clips.some((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1);
+    return {fontSize: parseFloat(getComputedStyle(leaf).fontSize), lines: leaf.getClientRects().length, cut};
+  }, name);
+}
+
+test("ekran pobjede: dugo ime ekipe ide manjim slovima umjesto u dva retka pune veličine, a s mjesta (Ukupno) opet 18 px; kratko ostaje 18 px", async ({as, api, db, world, healthy}) => {
+  const drop = () => db.team.deleteMany({where: {team_name: {in: [LONG, SHORT]}}});
+  await drop();
+  try {
+    const {a1, games} = await playedSerija(api, db, world, [true], [LONG, SHORT]);
+    const page = await as(a1.username);
+    await page.goto(`/blok/partija/${games[0]}`);
+    await expect(page.getByRole("heading", {name: `Pobjeda, ${LONG}!`})).toBeAttached();
+
+    // Ova partija, beside 42 (Bela: 524, where the name fits at 72 %, 12.96 px): not at the full 18 px, but one line a
+    // step smaller (85 % or 72 %), not cut
+    await expect
+      .poll(async () => {
+        const n = await sideName(page, LONG);
+        return n && {smaller: [15.3, 12.96].includes(n.fontSize), lines: n.lines, cut: n.cut};
+      }, {message: "Ova partija: the long name beside 42"})
+      .toEqual({smaller: true, lines: 1, cut: false});
+    await expect.poll(() => sideName(page, SHORT), {message: "Ova partija: the short name"}).toEqual({fontSize: 18, lines: 1, cut: false});
+
+    // Ukupno, beside the tally 1: the name has room, full size again
+    await page.getByRole("tab", {name: "Ukupno"}).click();
+    await expect(page.getByRole("tabpanel", {name: "Ukupno"})).toBeVisible();
+    await expect.poll(() => sideName(page, LONG), {message: "Ukupno: the long name beside 1"}).toEqual({fontSize: 18, lines: 1, cut: false});
+    await expect.poll(() => sideName(page, SHORT), {message: "Ukupno: the short name"}).toEqual({fontSize: 18, lines: 1, cut: false});
+    await healthy(page);
+  } finally {
+    await drop();
   }
 });
