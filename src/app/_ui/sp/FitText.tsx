@@ -1,13 +1,14 @@
 "use client";
 
-import {type Fit, type FitBox, fitLines, fitsLines, NAME_STEPS, refits, stepStyle} from "@/app/_lib/ui/fitText";
+import {accentRoom, type Fit, type FitBox, fitLines, fitsLines, NAME_STEPS, refits, stepStyle} from "@/app/_lib/ui/fitText";
 import {Box, type SxProps, type Theme} from "@mui/material";
 import React, {useLayoutEffect, useRef, useState} from "react";
 
 // A team's name that fits its box in three steps (fitLines; the user, 8.12.): one line at the box's font size (from sx,
 // media queries included), one line a bit smaller, two lines in a tiny font (ending in "…" if needed). Upis igre had it
 // first; the cards, rows and standings that show a team name use it too (8.12.). steps: option A (NAME_STEPS, the
-// default) or option B (ONE_LINE_STEPS: one line only, then "…"; the place's row on Početna's cards), fitText.ts.
+// default), option B (ONE_LINE_STEPS: one line only, then "…"; the place's row on Početna's cards) or option C
+// (TWO_LINE_STEPS: up to two lines, then two a bit smaller, then "…"; the name on Početna's cards), fitText.ts.
 // - The box is as wide as the room it gets: `flex: 1` in a flex row, or as wide as the name (flex: 0 1 auto) when
 //   something sits right after the name (a chevron, a pill) or the name is a link only as wide as itself; then the
 //   element around it, or the one around that, needs a width of its own: FitText watches both. text-align (sx, or
@@ -24,7 +25,7 @@ export function FitText({children, sx, steps = NAME_STEPS}: {children: React.Rea
   const text = useRef<HTMLSpanElement>(null);
   const measure = useRef<(again?: boolean) => void>(() => undefined);
   const measured = useRef<string | null>(null);
-  // the steps are a constant of the caller's (NAME_STEPS or ONE_LINE_STEPS); the measure reads the latest
+  // the steps are a constant of the caller's (NAME_STEPS, ONE_LINE_STEPS or TWO_LINE_STEPS); the measure reads the latest
   const stepsNow = useRef(steps);
   stepsNow.current = steps;
   const [fit, setFit] = useState<Fit>(steps[0]);
@@ -78,7 +79,8 @@ export function FitText({children, sx, steps = NAME_STEPS}: {children: React.Rea
     measure.current();
   });
   return (
-    <Box component="span" ref={box} sx={[{display: "block", minWidth: 0, overflow: "hidden"}, ...(Array.isArray(sx) ? sx : [sx])]}>
+    // option C's box clips too: the same room above the name for a capital's accent (accentRoom)
+    <Box component="span" ref={box} sx={[{display: "block", minWidth: 0, overflow: "hidden"}, fit.ownLineHeight ? accentRoom : null, ...(Array.isArray(sx) ? sx : [sx])]}>
       <span ref={shown} style={stepStyle(fit)}>
         <span ref={text}>{children}</span>
       </span>

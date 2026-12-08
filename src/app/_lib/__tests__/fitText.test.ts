@@ -2,9 +2,10 @@
 // line at full size, one line a bit smaller, two lines tiny (then "…"); it is fitted again when its box gets another
 // width or font size, when the room around the box changes and when the name changes.
 // Option B (the place's row on Početna's cards, DECISIONS 137): one line only, full size, then a bit smaller, then "…".
+// Option C (the name on Početna's cards, DECISIONS 143): one or two lines at full size, then two a bit smaller, then "…".
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {type FitBox, fitLines, fitsLines, ONE_LINE_STEPS, refits, stepStyle} from "@/app/_lib/ui/fitText";
+import {type FitBox, fitLines, fitsLines, NAME_STEPS, ONE_LINE_STEPS, refits, stepStyle, TWO_LINE_STEPS, TWO_LINES_HEIGHT} from "@/app/_lib/ui/fitText";
 
 // a box 141 px wide in a cell 180 px wide, 15 px font, with a name in it; `of` changes what the test is about
 const box = (of: Partial<FitBox> = {}): FitBox => ({width: 141, room: [141, 180], fontSize: "15px", text: "Dvajst do Grge Jankesa", ...of});
@@ -103,4 +104,40 @@ test("option B: longer than that it stays on one line a bit smaller and ends in 
     assert.equal(style.textOverflow, "ellipsis");
   }
   assert.ok(ONE_LINE_STEPS.every((s) => s.lines === 1));
+});
+
+test("option C: a name on one line or on two keeps its full size and the card's line height", () => {
+  for (const width of [120, 140, 280]) {
+    const fit = fitLines(name(width, 140), TWO_LINE_STEPS);
+    assert.deepEqual(fit, {scale: 1, lines: 2, ownLineHeight: true}, `${width} px`);
+    const style = stepStyle(fit);
+    assert.equal(style.fontSize, "1em");
+    assert.equal(style.lineHeight, undefined);
+    assert.equal(style.WebkitLineClamp, 2);
+  }
+});
+test("option C: longer than two lines it goes a bit smaller on two lines, then ends in …, never on three", () => {
+  assert.deepEqual(fitLines(name(300, 140), TWO_LINE_STEPS), {scale: 0.85, lines: 2, ownLineHeight: true});
+  for (const width of [400, 900]) {
+    const fit = fitLines(name(width, 140), TWO_LINE_STEPS);
+    assert.deepEqual(fit, {scale: 0.85, lines: 2, ownLineHeight: true}, `${width} px`);
+    const style = stepStyle(fit);
+    assert.equal(style.WebkitLineClamp, 2);
+    assert.equal(style.textOverflow, "ellipsis");
+    assert.equal(style.lineHeight, undefined);
+  }
+  // option A's two tiny lines stay tight
+  assert.equal(stepStyle({scale: 0.72, lines: 2}).lineHeight, TWO_LINES_HEIGHT);
+});
+test("option C: the clip has room above the name for a capital's accent (Ć, Š, Ž), given back so nothing moves; A and B as they were", () => {
+  for (const fit of TWO_LINE_STEPS) {
+    const style = stepStyle(fit);
+    assert.equal(style.paddingTop, "0.2em");
+    assert.equal(style.marginTop, "-0.2em");
+    assert.equal(style.paddingBottom, undefined, "below the second line the third would show");
+  }
+  for (const fit of [...NAME_STEPS, ...ONE_LINE_STEPS]) {
+    assert.equal(stepStyle(fit).paddingTop, undefined);
+    assert.equal(stepStyle(fit).marginTop, undefined);
+  }
 });

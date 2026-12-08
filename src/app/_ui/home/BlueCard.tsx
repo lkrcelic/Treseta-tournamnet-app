@@ -10,7 +10,7 @@ import type {KoloTable, TournamentCard, TournamentResults} from "@/app/_interfac
 import {isByeTeam} from "@/app/_lib/bye";
 import {asksAdmin, leagueArrivalPhase} from "@/app/_lib/leagueArrival";
 import {nightLabel, nightTimeLabel} from "@/app/_lib/nights";
-import {ONE_LINE_STEPS} from "@/app/_lib/ui/fitText";
+import {ONE_LINE_STEPS, TWO_LINE_STEPS} from "@/app/_lib/ui/fitText";
 import {blueTitle, endCard, isTableShape, lastTournamentTable, leagueCanLeave, leagueCardState, leagueLeaveSheet, leaguePlaceRow, leaveUnder, nextKoloOf, tournamentCanLeave, tournamentCardState, tournamentPlaceRow, type BlueKind, type BlueState, type EndRecord, type PlaceRow} from "@/app/_lib/ui/blueCard";
 import {tableKolo} from "@/app/_lib/ui/livePanel";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
@@ -72,6 +72,9 @@ const appearSx = {animation: `${appear} 280ms ease`, "@media (prefers-reduced-mo
 // the cream pill at the end of the team's row: Prijavljeni / Lista čekanja, or the end's rating change
 const pillSx = {ml: "auto", height: 24, flex: "none", display: "flex", alignItems: "center", gap: "4px", px: "10px", boxSizing: "border-box", borderRadius: "12px", background: color.cream, color: color.navy, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", "& svg": {fontSize: 14}} as const;
 
+// the league's or tournament's name: 28 px, its lines as tight as the canvas draws them
+const NAME_LINE = 1.02;
+
 function NightCard({
   title,
   date,
@@ -97,7 +100,6 @@ function NightCard({
   fade: boolean;
   children?: React.ReactNode;
 }) {
-  const nameSx = {fontFamily: font.display, fontSize: 28, fontWeight: 800, lineHeight: 1.02, overflowWrap: "anywhere"} as const;
   return (
     // a tournament's card opens the tournament from anywhere on it; its name is the link (for the keyboard and screen
     // readers), so the buttons inside stay buttons of their own
@@ -112,19 +114,22 @@ function NightCard({
           {chevron && <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 22, color: color.cream}} />}
         </Box>
       </Box>
-      <Box sx={{display: "flex", flexDirection: "column"}}>
+      {/* the name's place is two lines high on every card, and a name on one line sits in the middle of it, so cards
+          side by side are as tall; a name longer than two lines goes a bit smaller, then ends in "…" (option C of long
+          names, TWO_LINE_STEPS; the user, 8.12., DECISIONS 143) */}
+      <Box sx={{fontFamily: font.display, fontSize: 28, fontWeight: 800, lineHeight: NAME_LINE, height: `${2 * NAME_LINE}em`, display: "flex", flexDirection: "column", justifyContent: "center"}}>
         {nameHref ? (
           <Box
             component={TransitionLink}
             href={nameHref}
             aria-label={`${title}: ${name}`}
             onClick={(e: React.MouseEvent) => e.stopPropagation()}
-            sx={{...nameSx, color: "inherit", textDecoration: "none", outlineOffset: "3px"}}
+            sx={{display: "block", color: "inherit", textDecoration: "none", outlineOffset: "3px"}}
           >
-            {name}
+            <FitText steps={TWO_LINE_STEPS}>{name}</FitText>
           </Box>
         ) : (
-          <Box sx={nameSx}>{name}</Box>
+          <FitText steps={TWO_LINE_STEPS}>{name}</FitText>
         )}
       </Box>
       <Box sx={{display: "flex", alignItems: "center", gap: "8px", fontSize: 15, minWidth: 0}}>

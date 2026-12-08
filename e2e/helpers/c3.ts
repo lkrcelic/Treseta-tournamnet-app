@@ -143,6 +143,8 @@ export type TournamentOptions = {
   location_id?: number | null;
   // Sakrij broj prijava (Bela's DECISIONS #93)
   hide_entries?: boolean;
+  // Prijave otvorene: teams sign up themselves (Bela's open_signups)
+  open_signups?: boolean;
 };
 
 // Novi turnir as the admin's form sends it: today, no Okupljanje and no start time (so no Tu smo: every team signed up
@@ -168,7 +170,7 @@ export async function createTournament(admin: APIRequestContext, o: TournamentOp
       prizes: [],
       game_minutes: GAME_MINUTES_DEFAULT,
       auto_publish: o.auto_publish ?? false,
-      open_signups: false,
+      open_signups: o.open_signups ?? false,
       hide_entries: o.hide_entries ?? false,
       organizer_phone: "+385 91 000 0001",
     },
@@ -273,6 +275,12 @@ export async function enterKaput(page: Page, team: string) {
 // Removes the tournament and everything played at it (tables, matches, hands, the bans its no-shows gave). A table
 // played to the end counted in the players' ratings: its Kolos go first through the admin's Obriši kolo with the results
 // (Kolo 1 takes every Kolo after it), which counts the ratings again without them; then the rest goes with Prisma.
+// Bela's makeTournament: Novi turnir (createTournament) for a spec on another fixture (C1's league night), its id and
+// name; the spec removes it with removeTournament
+export async function makeTournament(admin: APIRequestContext, o: TournamentOptions): Promise<{id: number; name: string}> {
+  return {id: await createTournament(admin, o), name: `${OWN}${o.name}`};
+}
+
 export async function removeTournament(db: Db, admin: APIRequestContext, id: number) {
   const played = await db.result.count({where: {match: {round: {tournamentRounds: {some: {tournament_id: id}}}}}});
   if (played > 0) {

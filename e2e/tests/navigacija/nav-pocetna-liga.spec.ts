@@ -4,7 +4,8 @@
 // The league is C1's E2E · Novo kolo, whose night the fixture empties before and after (helpers/c1.ts).
 import {nightLabel} from "@/app/_lib/nights";
 import {formatChange} from "@/app/_lib/ui/ratings";
-import {escape} from "../../helpers/c3";
+import {addTeams, day, escape, makeTournament, removeTournament, type Entry} from "../../helpers/c3";
+import {nameOnCard} from "../../helpers/cardName";
 import {expect, pickTeams, test} from "../../helpers/c1";
 import {publishTable, removeNight} from "../../helpers/scorepad";
 import {playLeagueTable, setNightRounds} from "../../helpers/leagueTable";
@@ -259,6 +260,38 @@ test("liga na Početnoj prije svoje večeri: kartica Sljedeća večer s datumom 
     await expect(page).toHaveURL(new RegExp(`/raspored\\?league=${night.league.id}$`));
   } finally {
     await db.leagueNight.update({where: key(nextWeek), data: {night: tonight}});
+  }
+});
+
+// The user's case (8.12., DECISIONS 143): Sljedeća večer with the league's name on one line next to Sljedeći turnir with
+// a name on two lines. The league's name is no link, so it sits right in its place (a tournament's is in its link). As
+// in the test above, C1's night moves to next week and back; the tournament has the night's place, so both cards have
+// the same rows.
+test("ime lige na kartici Sljedeća večer: u sredini mjesta za dva retka, pa je kartica lige visoka kao kartica turnira s imenom u dva retka", async ({as, db, night, healthy}) => {
+  const {home, phone} = await pickTeams(db, night.league.id);
+  const tonight = new Date(`${night.night}T00:00:00.000Z`);
+  const nextWeek = new Date(tonight.getTime() + 7 * 86_400_000);
+  const key = (d: Date) => ({league_id_night: {league_id: night.league.id, night: d}});
+  const row = await db.leagueNight.findUniqueOrThrow({where: key(tonight), select: {location_id: true, league: {select: {location_id: true}}}});
+  const t = await makeTournament(night.admin, {name: "Zimski kup na Bundeku", date: day(2), location_id: row.location_id ?? row.league.location_id});
+  try {
+    await db.leagueNight.update({where: key(tonight), data: {night: nextWeek}});
+    await addTeams(night.admin, t.id, [{id: home.id, name: home.name} as Entry]);
+    const page = await as(phone);
+    await page.goto("/");
+    const cards = page.getByRole("region", {name: "Tvoja natjecanja"});
+    const league = cards.getByRole("region", {name: "Sljedeća večer"}).filter({hasText: night.league.name});
+    const tournament = cards.getByRole("region", {name: "Sljedeći turnir"}).filter({hasText: t.name});
+    await expect(league).toContainText(home.name);
+    await expect(tournament).toContainText(home.name);
+    const [mine, theirs] = [await nameOnCard(league, night.league.name), await nameOnCard(tournament, t.name)];
+    expect(mine, night.league.name).toMatchObject({slot: 57, lines: 1, fontSize: 28, middle: true, cut: false, accents: true});
+    expect(theirs, t.name).toMatchObject({slot: 57, lines: 2, fontSize: 28, middle: true, cut: false});
+    expect(mine.card, "the league's card as tall as the tournament's").toBe(theirs.card);
+    await healthy(page);
+  } finally {
+    await db.leagueNight.updateMany({where: {league_id: night.league.id, night: nextWeek}, data: {night: tonight}});
+    await removeTournament(db, night.admin, t.id);
   }
 });
 

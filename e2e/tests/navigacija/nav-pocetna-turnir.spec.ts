@@ -9,6 +9,7 @@ import {expect, type Page} from "@playwright/test";
 import type {Db} from "../../helpers/db";
 import {formatChange} from "@/app/_lib/ui/ratings";
 import {addTeams, day, escape, handsTo, makeReady, markArrived, pickTeams, playTable, publishNextKolo, runClock, test, type Entry} from "../../helpers/c3";
+import {nameOnCard} from "../../helpers/cardName";
 
 // free teams with a phone whose players are in no league: their Početna has only this tournament's card to show
 async function teamsInNoLeague(db: Db, n: number): Promise<Entry[]> {
@@ -257,3 +258,31 @@ test("dugo ime lokacije na kartici turnira: jedan redak, malo manja slova pa …
   }
 });
 
+
+test("ime na karticama: mjesto za dva retka na svakoj, kratko ime u sredini, predugo malo manjim slovima pa …, pa su kartice jednako visoke", async ({as, db, admin, tournaments, healthy}) => {
+  // one line (with a capital's accent), two lines, and more than two lines at the card's 28 px
+  const names = ["Šokački kup", "Zimski kup na Bundeku", "Veliki božićni i novogodišnji kup svih kafića Maksimira, Peščenice, Trnja i Dubrave"];
+  const [team] = await teamsInNoLeague(db, 1);
+  const made: {id: number; name: string}[] = [];
+  for (const [i, name] of names.entries()) {
+    const t = await tournaments.make({name, date: day(5 + i)});
+    await addTeams(admin, t.id, [team]);
+    made.push(t);
+  }
+
+  const page = await as(team.phone!);
+  await page.goto("/");
+  const drawn = [];
+  for (const t of made) {
+    const card = cardOf(page, "Sljedeći turnir", t.name);
+    await expect(card).toHaveCount(1);
+    drawn.push(await nameOnCard(card, t.name));
+  }
+  const [short, two, long] = drawn;
+  expect(short, names[0]).toMatchObject({slot: 57, lines: 1, fontSize: 28, middle: true, cut: false, accents: true});
+  expect(two, names[1]).toMatchObject({slot: 57, lines: 2, fontSize: 28, middle: true, cut: false, accents: true});
+  expect(long, names[2]).toMatchObject({slot: 57, lines: 2, middle: true, cut: true, accents: true});
+  expect(long.fontSize, "a bit smaller than the card's 28 px").toBeLessThan(28);
+  expect(new Set(drawn.map((d) => d.card)).size, `the cards' heights ${drawn.map((d) => d.card).join(", ")}`).toBe(1);
+  await healthy(page);
+});

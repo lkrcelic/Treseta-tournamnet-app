@@ -8,7 +8,12 @@ import type {CSSProperties} from "react";
 // - Option B, ONE_LINE_STEPS ("box lokacije se nikad ne proširuje … nemoj nikada u dva reda lomiti ime lokacije"): a name
 //   that must stay on one line so its box never grows, as the place's row on Početna's cards: full size, then a bit
 //   smaller, then "…" at that size. Never two lines.
-export type Fit = {scale: number; lines: 1 | 2};
+// - Option C, TWO_LINE_STEPS ("očekujemo moguće širenje u 2 reda … a ako ne ide u 2 reda, da bude centrirano, tako da
+//   su plavi boksovi jednaki"): a big name whose box is always two lines high, so cards side by side are as tall, as the
+//   league's or tournament's name on Početna's cards: one or two lines at full size (the caller's box centres one line
+//   in the two lines' height), then two lines a bit smaller, then "…" at that size. Never three lines; both lines keep
+//   the box's own line height (ownLineHeight).
+export type Fit = {scale: number; lines: 1 | 2; ownLineHeight?: boolean};
 
 export const NAME_STEPS: readonly Fit[] = [
   {scale: 1, lines: 1},
@@ -19,6 +24,11 @@ export const NAME_STEPS: readonly Fit[] = [
 export const ONE_LINE_STEPS: readonly Fit[] = [
   {scale: 1, lines: 1},
   {scale: 0.85, lines: 1},
+];
+
+export const TWO_LINE_STEPS: readonly Fit[] = [
+  {scale: 1, lines: 2, ownLineHeight: true},
+  {scale: 0.85, lines: 2, ownLineHeight: true},
 ];
 
 export function fitLines(fits: (scale: number, lines: 1 | 2) => boolean, steps: readonly Fit[] = NAME_STEPS): Fit {
@@ -46,7 +56,14 @@ export function fitsLines(rects: readonly {right: number}[], right: number, line
 }
 
 // The two tiny lines' line height: tight, so two lines take little more than one (2 × 0.72 × 1.15 ≈ 1.66 of the font).
+// Option C's two lines keep the box's line height instead (ownLineHeight): its box is two of those lines high.
 export const TWO_LINES_HEIGHT = 1.15;
+
+// Option C's lines are as tight as the card's name (1.02), so a capital's accent (Ć, Č, Š, Ž) reaches above the first
+// line's box, and the clip cut it off. The clip (and FitText's box around it) has this much room above the name, given
+// back by a negative margin, so nothing moves and nothing is cut. Only above: below the second line the third would show.
+export const ACCENT_ROOM = "0.2em";
+export const accentRoom = {paddingTop: ACCENT_ROOM, marginTop: `-${ACCENT_ROOM}`} as const;
 
 // How the name is drawn at a step. One line keeps the line height of the place it sits in (a standings row, a card), so
 // a name that fits looks as it did before FitText; it ends in "…" only past the last step. Two tiny lines break a word
@@ -63,6 +80,7 @@ export function stepStyle(fit: Fit): CSSProperties {
     textOverflow: "ellipsis",
     overflow: "hidden",
     fontSize: `${fit.scale}em`,
-    lineHeight: one ? undefined : TWO_LINES_HEIGHT,
+    lineHeight: one || fit.ownLineHeight ? undefined : TWO_LINES_HEIGHT,
+    ...(fit.ownLineHeight && accentRoom),
   };
 }
