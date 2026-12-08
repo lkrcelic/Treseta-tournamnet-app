@@ -68,6 +68,8 @@ export async function managesRound(user: Player, roundId: number | null | undefi
 // Only the players of the two teams in a round (or whoever runs the table, managesRound) may enter or change its
 // results, and the players only once the round is published (Upravljanje ligom · Skica). Nobody starts a match or
 // confirms a lineup in an unpublished round: the services refuse that for admins too, saying why.
+// A player picked for an open round (its lineup, Tko igra) keeps it when they leave the team or are taken out of it
+// during the match, so the table can still be finished (issue 124).
 export async function canPlayRound(user: Player, roundId: number | null | undefined): Promise<boolean> {
   if (await managesRound(user, roundId)) return true;
   if (roundId == null) return false;
@@ -79,6 +81,7 @@ export async function canPlayRound(user: Player, roundId: number | null | undefi
       OR: [
         {team1: {teamPlayers: {some: {player_id: user.id}}}},
         {team2: {teamPlayers: {some: {player_id: user.id}}}},
+        {open: true, roundPlayers: {some: {player_id: user.id}}},
       ],
     },
     select: {id: true},
