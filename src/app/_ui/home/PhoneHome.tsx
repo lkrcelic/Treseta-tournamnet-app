@@ -135,7 +135,7 @@ function Welcome() {
         aria-label="Trešeta blok"
         sx={{...buttonBase, flex: "none", borderRadius: "24px", background: color.navy, color: color.white, p: "18px 20px", display: "flex", flexDirection: "column", gap: "10px", textAlign: "left", textDecoration: "none", boxShadow: shadow.hero}}
       >
-        <Box component="span" sx={{fontSize: 12.5, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.cream}}>
+        <Box component="span" sx={{fontSize: 12, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.cream}}>
           Trešeta blok
         </Box>
         <Box component="span" sx={{fontFamily: font.display, fontWeight: 800, fontSize: 26, lineHeight: 1.1}}>
@@ -144,7 +144,8 @@ function Welcome() {
         <Box component="span" sx={{fontSize: 14, lineHeight: 1.4, color: tint.white[70]}}>
           Upiši igre i zvanja. Serije s ekipama pamte se zauvijek.
         </Box>
-        <Box component="span" sx={{height: 48, borderRadius: "24px", background: color.white, color: color.ink, display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", fontSize: 15, fontWeight: 700, "& svg": {fontSize: 20}}}>
+        {/* as the blue cards' box buttons (46 px, radius 14, navy; canvas Plave kartice O01) */}
+        <Box component="span" sx={{height: 46, borderRadius: "14px", background: color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 15, fontWeight: 700, "& svg": {fontSize: 20}}}>
           Otvori Blok
           <ChevronRightRoundedIcon aria-hidden />
         </Box>

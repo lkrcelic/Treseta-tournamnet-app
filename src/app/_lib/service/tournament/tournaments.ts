@@ -20,6 +20,7 @@ import {lockTournament} from "./lock";
 import {fillPlaces} from "./day";
 import {loadSnapshot, loadSnapshots, Snapshot} from "./load";
 import {adminView, cardView, entriesList, myEntryOf, myMatches, resultsView} from "./views";
+import {ratingChangeOn} from "@/app/_lib/service/ratings/dayChange";
 
 // Creating, changing, cancelling and deleting a tournament (the admin's Turniri), and what its pages read.
 
@@ -339,7 +340,11 @@ export async function getTournamentDetail(id: number, viewer: Viewer | null): Pr
 
 // Poredak i rezultati (public)
 export async function getTournamentResults(id: number, viewer: Viewer | null): Promise<TournamentResults> {
-  return resultsView(await snapshotOrThrow(id, viewer), viewer);
+  const s = await snapshotOrThrow(id, viewer);
+  const view = resultsView(s, viewer);
+  // Početna's Kraj turnira: the viewer's rating change over the day, for a viewer whose team is in it
+  if (viewer && view.my_team_id != null) view.my_rating_change = await ratingChangeOn(viewer.id, s.tournament.date);
+  return view;
 }
 
 // Upravljanje turnirom. Only whoever runs this tournament reads it: an admin any tournament, an organizer the one they

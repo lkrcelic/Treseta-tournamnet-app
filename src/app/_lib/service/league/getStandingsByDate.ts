@@ -5,7 +5,7 @@ import {nightValue} from "@/app/_lib/service/league/nights";
 import {Slot} from "@/app/_lib/locations";
 
 // A team's line of a night's table, as get_league_standings_by_date gives it (its counts are NUMERIC)
-type DailyRow = {team_id: number; rounds_played: unknown; score: unknown; point_difference: unknown; team: {team_name: string}};
+export type DailyRow = {team_id: number; rounds_played: unknown; score: unknown; point_difference: unknown; wins?: unknown; draws?: unknown; losses?: unknown; team: {team_name: string}};
 
 const numbersOf = (r: DailyRow): LeagueRow => ({
   team_id: Number(r.team_id),

@@ -45,11 +45,8 @@ test("the server saying there is no open table, or that the player is logged out
   assert.equal(readSaysNothing(Object.assign(new Error("Prijavi se."), {status: 401})), false);
 });
 
-test("Nastavi igru's score: the table's wins on a league's table on the phone, the running match's points on a tournament's table and on the computer, none before a match", () => {
-  const league = {score: [173, 333] as [number, number], wins: [1, 0] as [number, number], tournamentId: null};
-  const tournament = {...league, tournamentId: 4};
-  assert.equal(startCardScore(league, false), "1 : 0");
-  assert.equal(startCardScore(tournament, false), "173 : 333");
-  assert.equal(startCardScore(league, true), "173 : 333");
-  assert.equal(startCardScore({...league, score: null}, false), null);
+// The phone's card has no score since the canvas Plave kartice (8. 12., DECISIONS 136); the computer's keeps the points
+test("the computer's Nastavi igru shows the running match's points beside the Kolo, none before a match", () => {
+  assert.equal(startCardScore({score: [173, 333]}), "173 : 333");
+  assert.equal(startCardScore({score: null}), null);
 });

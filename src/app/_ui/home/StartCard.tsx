@@ -7,16 +7,17 @@ import {SmokingMark} from "@/app/_ui/smoking/SmokingParts";
 import {koloLabel} from "@/app/_ui/home/TonightCards";
 import {startCardScore} from "@/app/_lib/ui/openTable";
 import {buttonBase, FitText, InitialsAvatar, Spinner, TeamDot} from "@/app/_ui/sp";
+import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import SmokingRoomsRoundedIcon from "@mui/icons-material/SmokingRoomsRounded";
 import {Box} from "@mui/material";
 
-// Započni igru: the player's table of the open round (table number, the smoking mark, both teams, and the score once
-// a match is running, when it reads Nastavi igru). A league's table says which of its place's Kola tonight it is
-// ("Kolo 1/3", LOCATIONS_PLAN.md, decision 20); the place itself isn't on it. On the phone it is the redesign's card
-// ("Belatronika — navigacija" PocS3bF, PocS3cU): the small STOL chip, each team with its initials, the white play
-// circle and a 30 px title, the smoking mark inside the chip (01 A, Liga 13); the computer keeps the card it had (dots,
-// cream circle, 42 px).
+// Započni igru: the player's table of the open round (table number, the smoking mark, both teams; Nastavi igru once a
+// match is running). A league's table says which of its place's Kola tonight it is ("Kolo 1/3", LOCATIONS_PLAN.md,
+// decision 20); the place itself isn't on it. On the phone it is the canvas Plave kartice's card (8. 12., DECISIONS
+// 136): the small STOL chip with the smoking mark inside it, the Kolo without a score, a small cream chevron at the
+// row's end (the card opens the table), each team with its initials and a 27 px title; while the table opens, a spinner
+// takes the chevron's place, so nothing moves. The computer keeps the card it had (dots, the score, cream circle, 42 px).
 export function StartCard({table, starting, onStart, errorId}: {table: OpenTable; starting: boolean; onStart: () => void; errorId?: string}) {
   const live = table.score != null;
   const desk = useIsDesktop();
@@ -31,7 +32,7 @@ export function StartCard({table, starting, onStart, errorId}: {table: OpenTable
       sx={{
         ...buttonBase,
         position: "relative",
-        minHeight: 200,
+        minHeight: desk ? 200 : 194,
         flex: "none",
         borderRadius: "24px",
         background: color.navy,
@@ -51,7 +52,8 @@ export function StartCard({table, starting, onStart, errorId}: {table: OpenTable
       }}
     >
       <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px"}}>
-        {/* the room up to the play circle, so the teams' names (FitText) have a width to fit to */}
+        {/* the card's width up to the computer's play circle (none on the phone), so the teams' names (FitText) have a
+            width to fit to */}
         <Box sx={{flex: 1, display: "flex", flexDirection: "column", gap: desk ? "8px" : "18px", minWidth: 0}}>
           <Box sx={{display: "flex", alignItems: "center", gap: "8px"}}>
             <Box
@@ -75,10 +77,15 @@ export function StartCard({table, starting, onStart, errorId}: {table: OpenTable
               )}
             </Box>
             {table.smoking && desk && <SmokingMark variant="onNavy" />}
-            {(live || table.kolo) && (
+            {((live && desk) || table.kolo) && (
               <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>
-                {/* a league's table on the phone: the table's wins; a tournament's and the computer: the match's points */}
-                {[table.kolo ? koloLabel(table.kolo) : null, startCardScore(table, desk)].filter(Boolean).join(" · ")}
+                {/* the computer adds the running match's points; the phone has the Kolo only (the user, 8. 12.) */}
+                {[table.kolo ? koloLabel(table.kolo) : null, desk ? startCardScore(table) : null].filter(Boolean).join(" · ")}
+              </Box>
+            )}
+            {!desk && (
+              <Box component="span" aria-hidden sx={{ml: "auto", flex: "none", width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center", color: color.cream}}>
+                {starting ? <Spinner size={16} tone="white" /> : <ChevronRightRoundedIcon sx={{fontSize: 22}} />}
               </Box>
             )}
           </Box>
@@ -88,15 +95,13 @@ export function StartCard({table, starting, onStart, errorId}: {table: OpenTable
             ))}
           </Box>
         </Box>
-        <Box
-          component="span"
-          aria-hidden
-          sx={{width: desk ? 52 : 48, height: desk ? 52 : 48, flex: "none", borderRadius: "50%", background: desk ? color.cream : color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center"}}
-        >
-          {starting ? <Spinner size={22} /> : <PlayArrowRoundedIcon sx={{fontSize: 32}} />}
-        </Box>
+        {desk && (
+          <Box component="span" aria-hidden sx={{width: 52, height: 52, flex: "none", borderRadius: "50%", background: color.cream, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center"}}>
+            {starting ? <Spinner size={22} /> : <PlayArrowRoundedIcon sx={{fontSize: 32}} />}
+          </Box>
+        )}
       </Box>
-      <Box component="span" sx={{fontFamily: font.display, fontWeight: 800, whiteSpace: "nowrap", ...(desk ? {fontSize: 42, letterSpacing: "-.02em", lineHeight: 1} : {fontSize: 30, lineHeight: 1.02})}}>
+      <Box component="span" sx={{fontFamily: font.display, fontWeight: 800, whiteSpace: "nowrap", ...(desk ? {fontSize: 42, letterSpacing: "-.02em", lineHeight: 1} : {fontSize: 27, lineHeight: 1.02})}}>
         {live ? "Nastavi igru" : "Započni igru"}
       </Box>
     </Box>

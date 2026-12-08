@@ -99,7 +99,7 @@ async function playerOf(db: Db, world: World["catalog"], teamIds: number[], stri
   });
 }
 
-test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola stanje 2: večerašnju karticu s Potvrdom dolaska bez Pozovi društvo, i sljedeća natjecanja", async ({as, db, world, healthy}) => {
+test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola stanje 2: večerašnju karticu s Potvrdom dolaska bez Pozovi ekipu i bez datuma, i sljedeća natjecanja", async ({as, db, world, healthy}) => {
   // the seed's team of the Tu smo league (tonight at 20:00, no Kolo yet) that hasn't said it came
   const player = await playerOf(db, world, [world.teams.arrivalNotHere.id]);
   const page = await as(player.username);
@@ -109,7 +109,7 @@ test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola 
   const tonight = cards.getByRole("region", {name: "Večeras"});
   await expect(tonight).toBeVisible();
   await expect(tonight).toContainText(world.leagues.arrival.name);
-  // the league's card on the day (answers 24, 31): Potvrda dolaska takes Pozovi društvo's place, the box of the hour
+  // the league's card on the day (answers 24, 31): Potvrda dolaska takes Pozovi ekipu's place, the box of the hour
   // the test runs at (01 A): the button waits until 19:30 (Liga 4), Tu smo until 20:00 (Liga 5), then
   // Niste potvrdili dolazak with Tu smo · Želimo uskočiti (Liga 8); after midnight the night is still started
   const at = zagrebNow();
@@ -126,14 +126,12 @@ test("igrač prijavljen za večerašnju večer lige ima prije njenog prvog kola 
     await expect(box.getByRole("heading")).toHaveText("Niste potvrdili dolazak");
     await expect(box.getByRole("button", {name: "Tu smo · Želimo uskočiti"})).toBeEnabled();
   }
-  await expect(tonight.getByRole("region", {name: "Pozovi društvo"})).toHaveCount(0);
+  await expect(tonight.getByRole("region", {name: "Pozovi ekipu"})).toHaveCount(0);
+  // no date on the day: only a card that looks ahead has it, with its Raspored (canvas Plave kartice, DECISIONS 136)
+  await expect(tonight.getByRole("link", {name: /^Raspored, /})).toHaveCount(0);
   await expect(page.getByRole("region", {name: "Sljedeća natjecanja"})).toBeVisible();
   await expectNoOldParts(page);
   await healthy(page);
-
-  // the date chip opens Raspored of that league (answer 29)
-  await tonight.getByRole("link", {name: /^Raspored, /}).click();
-  await expect(page).toHaveURL(new RegExp(`/raspored\\?league=${world.leagues.arrival.id}$`));
 });
 
 test("ekipa koja je potvrdila dolazak večeras prije prvog kola vidi Krećemo uskoro s Odlazimo ispod, koji pita prije", async ({as, db, world, healthy}) => {

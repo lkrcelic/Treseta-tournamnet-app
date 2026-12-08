@@ -648,8 +648,10 @@ export function NextTournamentCard({t, arrival, invite = false}: {t: TournamentC
 }
 
 // On the day, between the player's tables: the shape of Započni igru (StartCard) waiting for its table, as the canvas
-// "Turnir · čekanje stola" B draws it. STOL ? and the next Kolo, the team and an opponent still to be drawn, the white
-// hourglass circle and "Kolo 2 uskoro"; a line under it only when the team isn't simply waiting for the next Kolo.
+// "Turnir · čekanje stola" B draws it, restyled on the canvas Plave kartice (T13, 8. 12., DECISIONS 136). STOL ? and the
+// next Kolo with a cream chevron at the row's end (the card opens the tournament), the team and an opponent still to be
+// drawn, and "Kolo 2 uskoro" in 27 px like every table card; a line under it only when the team isn't simply waiting
+// for the next Kolo. The same card on Početna and on Turniri.
 export function TodayCard({t}: {t: TournamentCard}) {
   const next = Math.min(t.me?.plays_from ?? (t.live_kolo ? t.live_kolo + 1 : t.completed_kolos + 1), t.rounds);
   const line = todayLine(t);
@@ -658,10 +660,10 @@ export function TodayCard({t}: {t: TournamentCard}) {
       component={TransitionLink}
       href={tournamentHref(t.id)}
       aria-label={`${t.name}: Kolo ${next} uskoro`}
-      sx={{flex: "none", minHeight: 200, boxSizing: "border-box", borderRadius: "24px", background: color.navy, color: color.white, p: "20px 20px 22px 22px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "18px", boxShadow: shadow.hero, textDecoration: "none"}}
+      sx={{flex: "none", minHeight: 194, boxSizing: "border-box", borderRadius: "24px", background: color.navy, color: color.white, p: "20px 20px 22px 22px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px", boxShadow: shadow.hero, textDecoration: "none"}}
     >
-      <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px"}}>
-        {/* the room up to the hourglass, so the team's name (FitText) has a width to fit to */}
+      <Box sx={{display: "flex", alignItems: "flex-start"}}>
+        {/* the card's width, so the team's name (FitText) has a width to fit to */}
         <Box sx={{flex: 1, display: "flex", flexDirection: "column", gap: "18px", minWidth: 0}}>
           <Box sx={{display: "flex", alignItems: "center", gap: "8px"}}>
             <Box component="span" sx={{height: 24, px: "11px", borderRadius: "12px", background: color.cream, color: color.navy, fontSize: 11, fontWeight: 800, letterSpacing: ".08em", display: "flex", alignItems: "center", whiteSpace: "nowrap"}}>
@@ -670,6 +672,7 @@ export function TodayCard({t}: {t: TournamentCard}) {
             <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>
               Kolo {next}/{t.rounds}
             </Box>
+            <ChevronRightRoundedIcon aria-hidden sx={{ml: "auto", flex: "none", fontSize: 22, color: color.cream}} />
           </Box>
           <Box sx={{display: "flex", flexDirection: "column", gap: "16px", minWidth: 0, fontSize: 17, fontWeight: 600, lineHeight: 1.2}}>
             <Box component="span" sx={{display: "flex", alignItems: "center", gap: "14px", minWidth: 0}}>
@@ -688,12 +691,9 @@ export function TodayCard({t}: {t: TournamentCard}) {
             )}
           </Box>
         </Box>
-        <Box component="span" aria-hidden sx={{width: 48, height: 48, flex: "none", borderRadius: "50%", background: color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center"}}>
-          <HourglassTopRoundedIcon sx={{fontSize: 28}} />
-        </Box>
       </Box>
       <Box sx={{display: "flex", flexDirection: "column", gap: "8px"}}>
-        <Box component="span" sx={{fontFamily: font.display, fontSize: 42, fontWeight: 800, letterSpacing: "-.02em", lineHeight: 1, whiteSpace: "nowrap"}}>
+        <Box component="span" sx={{fontFamily: font.display, fontSize: 27, fontWeight: 800, lineHeight: 1.02, whiteSpace: "nowrap"}}>
           Kolo {next} uskoro
         </Box>
         {line && (

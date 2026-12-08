@@ -2,21 +2,23 @@
 // DECISIONS 117): one card for a league's night and for a tournament, in every state the frame draws. Only the name
 // and the title differ (Sljedeća večer / Sljedeći turnir before the day, Večeras / Turnir danas on it). It has two
 // shapes:
-// - the night's card: the title and the date, the competition, the team, Lokacija, and one box under them (Pozovi
-//   društvo, Potvrda dolaska, Niste potvrdili dolazak, Otišli ste, Javi se adminu…)
-// - the table's card: the STOL chip, the Kolo, the two teams or a line, a round icon and a big word (Započni igru,
-//   Krećemo uskoro, Sljedeći stol, Čekate mjesto, Isključeni), with Odlazimo under it
+// - the night's card: the title (and the date before the day), the competition, the team, the place's row, and one box
+//   under them (Pozovi ekipu, Potvrda dolaska, Niste potvrdili dolazak, Otišli ste, Javi se adminu…); at the end of the
+//   team's evening or tournament, its own numbers instead of the place (Kraj večeri, Kraj turnira)
+// - the table's card: the STOL chip, the Kolo, the two teams or a line, and a big word (Započni igru, Krećemo uskoro,
+//   Sljedeći stol, Čekate mjesto, Isključeni), with Odlazimo under it
 // The rules behind the states are the league's (leagueArrival.ts, homeCard.ts) and the tournament's (tournamentDay.ts,
 // the arrival service); this only picks which card says it. Framework free so it can be unit tested.
 
 import {homeCard} from "@/app/_lib/homeCard";
+import {changeTone, formatChange} from "@/app/_lib/ui/ratings";
 import type {LeagueArrivalPhase} from "@/app/_lib/leagueArrival";
 import {gatheringLabel, isSafeUrl} from "@/app/_lib/nights";
 import type {ArrivalPhase} from "@/app/_lib/tournamentDay";
 
 export type BlueState =
   // the night's card
-  | "invite" // before the day: Pozovi društvo (Liga 1–3, Turnir 2–3)
+  | "invite" // before the day: Pozovi ekipu (Liga 1–3, Turnir 2–3)
   | "plain" // on the day without Potvrda dolaska (a night or tournament with no start time): no box
   | "arrivalSoon" // on the day before the window: Potvrda dolaska od 19:00, the button waits (Liga 4)
   | "arrivalOpen" // the window is open: Potvrdite dolazak do 19:30 · Tu smo (Liga 5, Turnir 4)
@@ -25,7 +27,7 @@ export type BlueState =
   | "tooLate" // not playing, and the last Kolo is out: no way in any more (Liga 10)
   | "askAdmin" // a two-place night that hasn't placed the team: Javi se adminu (Liga 11)
   | "ban" // the team is banned (not drawn on 01 A: the league's Zabrana box)
-  | "end" // the team's table of the place's last Kolo is closed: Kraj večeri (not drawn on 01 A)
+  | "end" // the team's table of the place's last Kolo is closed: Kraj večeri (canvas Plave kartice L15)
   // the table's card
   | "starting" // here, before the team's first Kolo: Krećemo uskoro (Turnir 9c)
   | "table" // a table to play or being played: Započni / Nastavi igru (Liga 12–13, Turnir 13)
@@ -34,9 +36,10 @@ export type BlueState =
   | "joining" // here after the start, before its first table: Uskačete sljedeće kolo (Liga 15b, Turnir 9)
   | "waiting" // a tournament's waiting list, confirmed: Čekate mjesto (Turnir 11)
   | "excluded" // out of the tournament: Isključeni (Turnir 12)
-  | "done"; // a tournament's team played its table of the last Kolo while others still play (not drawn on 01 A)
+  | "done"; // a tournament's team played its table of the last Kolo while others still play: Kraj turnira, drawn as the
+  // night's card like Kraj večeri (canvas Plave kartice T18, T19)
 
-const TABLE_SHAPE: readonly BlueState[] = ["starting", "table", "next", "bye", "joining", "waiting", "excluded", "done"];
+const TABLE_SHAPE: readonly BlueState[] = ["starting", "table", "next", "bye", "joining", "waiting", "excluded"];
 
 // the state is drawn as the table's card (and the night's card otherwise)
 export const isTableShape = (s: BlueState): boolean => TABLE_SHAPE.includes(s);
@@ -122,6 +125,12 @@ export type LeagueCardInput = {
   evening: {kola: number; lastTable: {kolo: [number, number]; bye: boolean} | null; lastKoloOut: boolean} | null;
 };
 
+// The team's evening at its place is over (Kraj večeri): its table of the place's last Kolo is closed. The schedule
+// service reads the team's own numbers for the card only then.
+export function eveningOver(e: {lastTable: {kolo: [number, number]} | null; lastKoloOut: boolean}): boolean {
+  return e.lastTable != null && e.lastKoloOut && e.lastTable.kolo[0] === e.lastTable.kolo[1];
+}
+
 export function leagueCardState(i: LeagueCardInput): BlueState {
   if (!i.tonight) return "invite";
   const a = i.arrival && i.arrival.phase !== "over" ? i.arrival : null;
@@ -136,7 +145,7 @@ export function leagueCardState(i: LeagueCardInput): BlueState {
   });
   if (played === "table") return "table";
   // Kraj večeri once the team's table of the place's last Kolo is closed, also for a team that left after it
-  if (last && e!.lastKoloOut && last.kolo[0] === last.kolo[1]) return "end";
+  if (e && eveningOver(e)) return "end";
   if (a?.banned) return "ban";
   if (played === "bye" || played === "next") return played;
   if (!a) return "plain";
@@ -236,3 +245,26 @@ export function lastTournamentTable<T extends {team1_id: number; team2_id: numbe
 // The Kolo a team waiting for a place (or joining) comes into next: the one after the published ones, the tournament's
 // last at most
 export const nextKoloOf = (published: number, rounds: number): number => Math.max(1, Math.min(published + 1, rounds));
+
+// ---------- Kraj večeri, Kraj turnira ----------
+
+// The team's own record of the night or the tournament: its row of Dnevni poredak / Poredak turnira
+export type EndRecord = {wins: number; draws: number; losses: number; point_difference: number};
+
+// What the end card shows (canvas Plave kartice K02, K04; DECISIONS 136): no place, since other tables may still play
+// when the team finishes, only the team's own numbers, and the player's rating change over the day in a pill beside the
+// team (none until the day's rating history has it). kola: how many Kola the team played out
+export function endCard(record: EndRecord | null, ratingChange: number | null | undefined, kola: number) {
+  return {
+    title: kola === 1 ? "Odigrano jedino kolo" : kola > 1 && kola < 5 ? `Odigrana sva ${kola} kola` : `Odigrano svih ${kola} kola`,
+    tiles: record
+      ? [
+          {label: "Pobjede", value: String(record.wins)},
+          {label: "Neriješeno", value: String(record.draws)},
+          {label: "Porazi", value: String(record.losses)},
+          {label: "Razlika", value: formatChange(record.point_difference)},
+        ]
+      : null,
+    rating: ratingChange == null ? null : {text: formatChange(ratingChange), tone: changeTone(ratingChange)},
+  };
+}

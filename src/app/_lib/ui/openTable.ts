@@ -22,11 +22,10 @@ export function readSaysNothing(error: unknown): boolean {
   return typeof status !== "number" || status >= 500;
 }
 
-// The score on Nastavi igru while a match runs: a league's table on the phone has the table's wins, as the canvas
-// (OdlModalB, 01 A Liga 13: "Kolo 1/3 · 1 : 0"); a tournament's table (it may be one match) and the computer keep the
-// running match's points (DECISIONS 118). null before a match is started.
-export function startCardScore(table: {score: [number, number] | null; wins: [number, number]; tournamentId: number | null}, desktop: boolean): string | null {
+// The score beside the Kolo on the computer's Nastavi igru: the running match's points (DECISIONS 118); null before a
+// match is started. The phone's card has no score since the canvas Plave kartice (8. 12., DECISIONS 136).
+export function startCardScore(table: {score: [number, number] | null}): string | null {
   if (table.score == null) return null;
-  const [a, b] = !desktop && table.tournamentId == null ? table.wins : table.score;
+  const [a, b] = table.score;
   return `${a} : ${b}`;
 }

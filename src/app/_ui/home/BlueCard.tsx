@@ -10,8 +10,7 @@ import type {KoloTable, TournamentCard, TournamentResults} from "@/app/_interfac
 import {isByeTeam} from "@/app/_lib/bye";
 import {asksAdmin, leagueArrivalPhase} from "@/app/_lib/leagueArrival";
 import {nightLabel, nightTimeLabel} from "@/app/_lib/nights";
-import {formatLabel, rulesChips} from "@/app/_lib/tournaments";
-import {blueTitle, isTableShape, lastTournamentTable, leagueCanLeave, leagueCardState, leagueLeaveSheet, leaguePlaceRow, leaveUnder, nextKoloOf, tournamentCanLeave, tournamentCardState, tournamentPlaceRow, type BlueKind, type BlueState, type PlaceRow} from "@/app/_lib/ui/blueCard";
+import {blueTitle, endCard, isTableShape, lastTournamentTable, leagueCanLeave, leagueCardState, leagueLeaveSheet, leaguePlaceRow, leaveUnder, nextKoloOf, tournamentCanLeave, tournamentCardState, tournamentPlaceRow, type BlueKind, type BlueState, type EndRecord, type PlaceRow} from "@/app/_lib/ui/blueCard";
 import {tableKolo} from "@/app/_lib/ui/livePanel";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
@@ -30,28 +29,31 @@ import CallRoundedIcon from "@mui/icons-material/CallRounded";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
-import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import EventRoundedIcon from "@mui/icons-material/EventRounded";
-import HourglassTopRoundedIcon from "@mui/icons-material/HourglassTopRounded";
 import LockClockRoundedIcon from "@mui/icons-material/LockClockRounded";
 import LoginIcon from "@mui/icons-material/Login";
 import NearMeIcon from "@mui/icons-material/NearMe";
 import PersonOffRoundedIcon from "@mui/icons-material/PersonOffRounded";
 import PlaceRoundedIcon from "@mui/icons-material/PlaceRounded";
 import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
+import TrendingDownRoundedIcon from "@mui/icons-material/TrendingDownRounded";
+import TrendingFlatRoundedIcon from "@mui/icons-material/TrendingFlatRounded";
+import TrendingUpRoundedIcon from "@mui/icons-material/TrendingUpRounded";
 import {Box, keyframes} from "@mui/material";
 import React, {useCallback, useEffect, useRef, useState} from "react";
 
 // Početna's blue card on the phone ("Belatronika — navigacija" 01 A · Početna · sve plave kartice, grupirano;
 // DECISIONS 117): one card for a league's night and for a tournament, only the name and the title differ. The state
 // is picked by _lib/ui/blueCard.ts (unit tested); here it is drawn:
-// - the night's card: the title (Sljedeća večer, Sljedeći turnir, Večeras, Turnir danas) and the date, "Liga" or the
-//   tournament's format and its name, the team (its initials, the name, and a tournament's Prijavljeni / Lista čekanja),
-//   Lokacija (time · place, Okupljanje od, the round Otvori u kartama), and one box: Pozovi društvo before the day,
-//   Potvrda dolaska on it, Niste potvrdili dolazak, Otišli ste, Javi se adminu…
-// - the table's card: STOL, the Kolo, the two teams or a line, the white round icon and the big word (Započni igru is
-//   StartCard), with Odlazimo under it
+// - the night's card: the title (Sljedeća večer, Sljedeći turnir, Večeras, Turnir danas, Kraj večeri, Kraj turnira),
+//   the date only on a card that looks ahead (Sljedeća večer, Sljedeći turnir), the league's or tournament's name, the
+//   team (its initials, the name, and a tournament's Prijavljeni / Lista čekanja or the end's rating change), the place
+//   (time · place, Okupljanje od, the round Otvori u kartama) or the end's numbers, and one box: Pozovi ekipu before
+//   the day, Potvrda dolaska on it, Niste potvrdili dolazak, Otišli ste, Javi se adminu, Odigrano svih n kola…
+// - the table's card: STOL, the Kolo, the two teams or a line, and the big word (Započni igru is StartCard), with
+//   Odlazimo under it
+// Sizes as the canvas Piatnik Bela Liga · Plave kartice draws them (8. 12., DECISIONS 136).
 // The only motion is the card's own feedback (answer 13): Tu smo presses, darkens and its tick turns into a
 // ticked circle, then about two seconds later the card is Krećemo uskoro (Liga 5b); Tu smo · Želimo uskočiti turns cream
 // while it sends, and about a second later the card is Uskačete sljedeće kolo (Liga 8a, 8b).
@@ -66,53 +68,50 @@ const appearSx = {animation: `${appear} 280ms ease`, "@media (prefers-reduced-mo
 
 // ---------- the night's card ----------
 
-type TeamChip = {text: string; icon: "check" | "wait" | "radio"};
+// the cream pill at the end of the team's row: Prijavljeni / Lista čekanja, or the end's rating change
+const pillSx = {ml: "auto", height: 24, flex: "none", display: "flex", alignItems: "center", gap: "4px", px: "10px", boxSizing: "border-box", borderRadius: "12px", background: color.cream, color: color.navy, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", "& svg": {fontSize: 14}} as const;
 
 function NightCard({
   title,
   date,
   chevron = false,
-  kindLine,
   name,
   nameHref,
   team,
-  chip,
+  pill,
   place,
   onOpen,
   fade,
   children,
 }: {
   title: string;
-  date: React.ReactNode;
+  date?: React.ReactNode;
   chevron?: boolean;
-  kindLine: string;
   name: string;
   nameHref?: string;
   team: string;
-  chip?: TeamChip | null;
+  pill?: React.ReactNode;
   place: PlaceRow | null;
   onOpen?: () => void;
   fade: boolean;
   children?: React.ReactNode;
 }) {
-  const nameSx = {fontFamily: font.display, fontSize: 30, fontWeight: 800, lineHeight: 1.02, overflowWrap: "anywhere"} as const;
+  const nameSx = {fontFamily: font.display, fontSize: 28, fontWeight: 800, lineHeight: 1.02, overflowWrap: "anywhere"} as const;
   return (
     // a tournament's card opens the tournament from anywhere on it; its name is the link (for the keyboard and screen
     // readers), so the buttons inside stay buttons of their own
     <Box component="section" aria-label={title} onClick={onOpen} sx={{...navyCard, p: "18px", display: "flex", flexDirection: "column", gap: "14px", cursor: onOpen ? "pointer" : undefined, ...(fade ? appearSx : null)}}>
-      <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px"}}>
+      {/* the row keeps its 24 px without the date (Večeras, Turnir danas), so every night's card is as tall */}
+      <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", minHeight: 24}}>
         <Box component="h2" sx={{m: 0, ...eyebrowSx, color: color.cream, whiteSpace: "nowrap"}}>
           {title}
         </Box>
         <Box sx={{display: "flex", alignItems: "center", gap: "4px", minWidth: 0}}>
           {date}
-          {chevron && <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 26, color: color.cream}} />}
+          {chevron && <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 22, color: color.cream}} />}
         </Box>
       </Box>
-      <Box sx={{display: "flex", flexDirection: "column", gap: "4px"}}>
-        <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream}}>
-          {kindLine}
-        </Box>
+      <Box sx={{display: "flex", flexDirection: "column"}}>
         {nameHref ? (
           <Box
             component={TransitionLink}
@@ -129,21 +128,13 @@ function NightCard({
       </Box>
       <Box sx={{display: "flex", alignItems: "center", gap: "8px", fontSize: 15, minWidth: 0}}>
         <InitialsAvatar name={team} size={30} sx={{fontSize: 11, fontWeight: 800}} />
-        {/* the team's name in three steps (FitText); the chip stays at the right */}
+        {/* the team's name in three steps (FitText); the pill stays at the right */}
         <FitText sx={{flex: 1, fontWeight: 700}}>
           <Box component="strong" sx={{fontWeight: "inherit"}}>
             {team}
           </Box>
         </FitText>
-        {chip && (
-          <Box
-            component="span"
-            sx={{ml: "auto", height: 28, flex: "none", display: "flex", alignItems: "center", gap: "5px", p: "0 10px 0 9px", borderRadius: "14px", background: color.cream, color: color.navy, fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", "& svg": {fontSize: 17}}}
-          >
-            {chip.text}
-            {chip.icon === "check" ? <CheckCircleRoundedIcon aria-hidden /> : chip.icon === "wait" ? <HourglassTopRoundedIcon aria-hidden /> : <RadioButtonUncheckedRoundedIcon aria-hidden />}
-          </Box>
-        )}
+        {pill}
       </Box>
       {place && <PlaceRow {...place} />}
       {children}
@@ -151,9 +142,10 @@ function NightCard({
   );
 }
 
-// The date on the card; a league's opens Raspored (answer 29), a tournament's is the card's (the card opens it)
+// The date on a card that looks ahead (Sljedeća večer, Sljedeći turnir; none on the day); a league's opens Raspored
+// (answer 29), a tournament's is the card's (the card opens it). As tall as the team's pill.
 function DateChip({text, href}: {text: string; href?: string}) {
-  const sx = {height: 32, display: "flex", alignItems: "center", gap: "6px", px: "10px", borderRadius: "10px", background: color.cream, color: color.navy, fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", textDecoration: "none", "& svg": {fontSize: 18}} as const;
+  const sx = {height: 24, display: "flex", alignItems: "center", gap: "5px", p: "0 10px 0 8px", borderRadius: "12px", background: color.cream, color: color.navy, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", textDecoration: "none", "& svg": {fontSize: 14}} as const;
   const content = (
     <>
       <EventRoundedIcon aria-hidden />
@@ -171,13 +163,11 @@ function DateChip({text, href}: {text: string; href?: string}) {
   );
 }
 
-// Lokacija: "19:30 · Kartaš", "Okupljanje od 19:00" under it, and the round white Otvori u kartama when the place has a link
+// The place's row: "19:30 · Kartaš", "Okupljanje od 19:00" under it, and the round white Otvori u kartama when the place
+// has a link; no "Lokacija" heading above it (the pin says it), only its name for screen readers
 function PlaceRow({title, sub, map}: PlaceRow) {
   return (
-    <Box sx={{display: "flex", flexDirection: "column", gap: "6px"}}>
-      <Box component="span" sx={{...eyebrowSx, fontSize: 11, color: color.cream}}>
-        Lokacija
-      </Box>
+    <Box role="group" aria-label="Lokacija" sx={{display: "flex", flexDirection: "column"}}>
       <Box sx={{display: "flex", alignItems: "center", gap: "10px", p: "10px 10px 10px 12px", minHeight: 64, boxSizing: "border-box", borderRadius: "14px", background: tint.creamOnNavy[16]}}>
         <PlaceRoundedIcon aria-hidden sx={{flex: "none", fontSize: 22, color: color.cream}} />
         <Box sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "1px"}}>
@@ -207,11 +197,12 @@ function PlaceRow({title, sub, map}: PlaceRow) {
 }
 
 // One box under the card's rows: an icon and its title, then a line or a button. label: the region's name (Potvrda
-// dolaska for every box of the team's arrival, so screen readers and the specs find it)
-function CardBox({label, icon, title, tall = false, children}: {label?: string; icon?: React.ReactNode; title: string; tall?: boolean; children?: React.ReactNode}) {
+// dolaska for every box of the team's arrival, so screen readers and the specs find it). text: a box with a line and no
+// button is as tall as one with a 46 px button, so the cards match
+function CardBox({label, icon, title, text = false, children}: {label?: string; icon?: React.ReactNode; title: string; text?: boolean; children?: React.ReactNode}) {
   return (
-    <Box component="section" aria-label={label ?? title} onClick={(e: React.MouseEvent) => e.stopPropagation()} sx={{display: "flex", flexDirection: "column", gap: "10px", p: "14px", borderRadius: "18px", background: tint.creamOnNavy[16], cursor: "default", ...(tall && {minHeight: 106, boxSizing: "border-box"})}}>
-      <Box component="h3" sx={{m: 0, display: "flex", alignItems: "center", gap: "6px", ...eyebrowSx, color: color.cream, "& svg": {fontSize: 18}}}>
+    <Box component="section" aria-label={label ?? title} onClick={(e: React.MouseEvent) => e.stopPropagation()} sx={{display: "flex", flexDirection: "column", gap: "10px", p: "14px", borderRadius: "18px", background: tint.creamOnNavy[16], cursor: "default", ...(text && {minHeight: 102, boxSizing: "border-box"})}}>
+      <Box component="h3" sx={{m: 0, display: "flex", alignItems: "center", gap: "6px", ...eyebrowSx, fontSize: 12, color: color.cream, "& svg": {fontSize: 14}}}>
         {icon}
         {title}
       </Box>
@@ -223,6 +214,10 @@ function CardBox({label, icon, title, tall = false, children}: {label?: string; 
 function Line({children}: {children: React.ReactNode}) {
   return <Box sx={{fontSize: 14, lineHeight: 1.45, color: color.cream}}>{children}</Box>;
 }
+
+// The white button of a box: 46 px, 15 px, a 20 px icon, as every box button on the canvas (Podijeli, Tu smo, Dnevni
+// poredak, Poredak turnira)
+export const boxButtonSx = {...buttonBase, height: 46, borderRadius: "14px", background: color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 15, fontWeight: 700, textDecoration: "none", "& svg": {fontSize: 20}} as const;
 
 // Tu smo (Liga 4, 5, 5b): waits before the window (dimmed); pressed, it shrinks for a moment, goes cream
 // and its tick becomes a ticked circle until the card turns
@@ -238,25 +233,16 @@ function ConfirmButton({waits, pressed, onPress}: {waits: boolean; pressed: bool
       aria-busy={pressed || undefined}
       onClick={onPress}
       sx={{
-        ...buttonBase,
+        ...boxButtonSx,
         flex: 1,
-        height: 48,
-        borderRadius: "14px",
         background: pressed ? color.creamPressed : color.white,
-        color: color.navy,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "6px",
-        fontSize: 15,
-        fontWeight: 700,
         "&:disabled": {opacity: waits ? 0.45 : 1},
         ...(pressed && {animation: `${press} 260ms ease`}),
         "@media (prefers-reduced-motion: reduce)": {animation: "none", "& svg": {animation: "none"}},
       }}
     >
       {pressed ? (
-        <CheckCircleRoundedIcon aria-hidden sx={{fontSize: 22, animation: `${pop} 320ms cubic-bezier(.3,1.6,.5,1)`}} />
+        <CheckCircleRoundedIcon aria-hidden sx={{fontSize: 20, animation: `${pop} 320ms cubic-bezier(.3,1.6,.5,1)`}} />
       ) : (
         <CheckRoundedIcon aria-hidden sx={{fontSize: 20, "& path": {stroke: "currentColor", strokeWidth: 1.2}}} />
       )}
@@ -274,7 +260,7 @@ function JoinButton({pressed, onPress}: {pressed: boolean; onPress: () => void})
       disabled={pressed}
       aria-pressed={pressed}
       onClick={onPress}
-      sx={{...buttonBase, height: 50, borderRadius: "16px", background: pressed ? color.cream : color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 16, fontWeight: 700, "& svg": {fontSize: 20}, "&:disabled": {opacity: 1}}}
+      sx={{...boxButtonSx, background: pressed ? color.cream : color.white, "&:disabled": {opacity: 1}}}
     >
       <LoginIcon aria-hidden />
       Tu smo · Želimo uskočiti
@@ -285,7 +271,8 @@ function JoinButton({pressed, onPress}: {pressed: boolean; onPress: () => void})
 // ---------- the table's card ----------
 
 // The navy card of Započni igru's shape (StartCard on the phone): the STOL chip and the Kolo, the two teams or a title
-// and a line, the white round icon, and the big word; note: a box of text above the word (Isključeni)
+// and a line, and the big word; note: a box of text above the word (Isključeni). No round icon (canvas Plave kartice,
+// 8. 12.): the left column takes the card's width.
 function TableShape({
   label,
   chip,
@@ -294,7 +281,6 @@ function TableShape({
   conferences,
   title,
   line,
-  icon,
   big,
   note,
   fade,
@@ -307,7 +293,6 @@ function TableShape({
   conferences?: [Conference | null, Conference | null] | null;
   title?: string;
   line?: string;
-  icon: "hourglass" | "close" | "cup";
   big: string;
   note?: string;
   fade: boolean;
@@ -316,10 +301,10 @@ function TableShape({
     <Box
       component="section"
       aria-label={label}
-      sx={{...navyCard, minHeight: note ? 262 : 200, p: "20px 20px 22px 22px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px", ...(fade ? appearSx : null)}}
+      sx={{...navyCard, minHeight: 194, p: "20px 20px 22px 22px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px", ...(fade ? appearSx : null)}}
     >
-      <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px"}}>
-        {/* the room up to the icon, so the teams' names (FitText) have a width to fit to */}
+      <Box sx={{display: "flex", alignItems: "flex-start"}}>
+        {/* the card's width, so the teams' names (FitText) have a width to fit to */}
         <Box sx={{flex: 1, display: "flex", flexDirection: "column", gap: "18px", minWidth: 0}}>
           <Box sx={{display: "flex", alignItems: "center", gap: "8px"}}>
             <Box component="span" sx={{height: 24, display: "flex", alignItems: "center", px: "11px", borderRadius: "12px", background: color.cream, color: color.navy, fontSize: 11, fontWeight: 800, letterSpacing: ".08em", whiteSpace: "nowrap"}}>
@@ -354,14 +339,11 @@ function TableShape({
             </Box>
           )}
         </Box>
-        <Box component="span" aria-hidden sx={{width: 48, height: 48, flex: "none", borderRadius: "50%", background: color.white, color: icon === "close" ? color.red : color.navy, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 28}}}>
-          {icon === "hourglass" ? <HourglassTopRoundedIcon /> : icon === "close" ? <CloseRoundedIcon /> : <EmojiEventsRoundedIcon />}
-        </Box>
       </Box>
       {note && (
         <Box sx={{p: "12px 14px", borderRadius: "14px", background: tint.creamOnNavy[12], fontSize: 14, lineHeight: 1.4}}>{note}</Box>
       )}
-      <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 30, fontWeight: 800, lineHeight: 1.02, whiteSpace: "nowrap"}}>
+      <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 27, fontWeight: 800, lineHeight: 1.02, whiteSpace: "nowrap"}}>
         {big}
       </Box>
     </Box>
@@ -501,16 +483,17 @@ export function LeagueBlueCard({league, night, today, openTable, onChanged}: {le
         {state === "table" && openTable ? (
           <StartCard table={openTable} starting={game.starting} onStart={game.start} errorId={game.error ? "start-error" : undefined} />
         ) : state === "next" && last ? (
-          <TableShape label="Sljedeći stol" chip={`STOL ${last.table ?? "?"}`} kolo={`${koloLabel(last.kolo)} · ${last.score[0]} : ${last.score[1]}`} teams={[league.team_name, last.opponent ?? ""]}
+          // the table just played, without its score (the user, 8. 12.)
+          <TableShape label="Sljedeći stol" chip={`STOL ${last.table ?? "?"}`} kolo={koloLabel(last.kolo)} teams={[league.team_name, last.opponent ?? ""]}
             conferences={conferences.conferences.length ? [conferences.of(league.team_id), conferences.of(last.opponentId)] : null}
-            icon="hourglass" big="Sljedeći stol" fade={fade} />
+            big="Sljedeći stol" fade={fade} />
         ) : state === "bye" && last ? (
-          <TableShape {...WORDS.bye} chip="STOL ?" kolo={koloLabel(last.kolo)} icon="hourglass" fade={fade} />
+          <TableShape {...WORDS.bye} chip="STOL ?" kolo={koloLabel(last.kolo)} fade={fade} />
         ) : state === "joining" ? (
           // the night's next Kolo at the team's place (the league's Kola are counted out of those published tonight)
-          <TableShape {...WORDS.joining} chip="STOL ?" kolo={`Kolo ${(evening?.kola ?? 0) + 1}`} icon="hourglass" fade={fade} />
+          <TableShape {...WORDS.joining} chip="STOL ?" kolo={`Kolo ${(evening?.kola ?? 0) + 1}`} fade={fade} />
         ) : (
-          <TableShape {...WORDS.starting} chip="STOL ?" icon="hourglass" fade={fade} />
+          <TableShape {...WORDS.starting} chip="STOL ?" fade={fade} />
         )}
         {leave}
         {game.error && (
@@ -532,43 +515,68 @@ export function LeagueBlueCard({league, night, today, openTable, onChanged}: {le
     tonight,
     state,
   });
+  if (state === "end") {
+    const end = endCard(evening?.end ?? null, evening?.end?.rating_change, evening?.kola ?? 0);
+    return (
+      <NightCard title="Kraj večeri" name={league.league_name} team={league.team_name} pill={end.rating && <RatingPill {...end.rating} />} place={null} fade={fade}>
+        <EndBox title={end.title} tiles={end.tiles} label="Dnevni poredak" href={`/league/${league.league_id}/daily-standings?date=${night}`} />
+      </NightCard>
+    );
+  }
+
   const title = blueTitle("league", tonight);
-  // "sri 14. 10.", with the time when no Lokacija row says it
+  // the date only before the day (Sljedeća večer), "sri 14. 10.", with the time when no place row says it
   const when = row ? nightLabel(night) : nightTimeLabel(night, time);
   return (
-    <NightCard title={title} date={<DateChip text={when} href={`/raspored?league=${league.league_id}`} />} kindLine="Liga" name={league.league_name} team={league.team_name} place={row} fade={fade}>
+    <NightCard title={title} date={tonight ? null : <DateChip text={when} href={`/raspored?league=${league.league_id}`} />} name={league.league_name} team={league.team_name} place={row} fade={fade}>
       {state === "invite" && <InviteBox path={`/league/${league.league_id}/standings`} what="ligu" title={league.league_name} text={`Liga ${league.league_name}: sljedeća večer ${nightLabel(night)}.`} />}
-      {state === "end" && <EndOfNight leagueId={league.league_id} night={night} kola={evening?.kola ?? 0} next={league.nights.find((x) => x > night) ?? null} />}
       {arrival && <ArrivalBox kind="league" state={state} opens={clockOf(arrival.opens)} closes={clockOf(arrival.start)} left={arrival.arrival != null && !arrival.arrival.here} pressed={pressed} onConfirm={() => send("confirm")} onJoin={() => send("join")} />}
       {error && <ErrorNote tone="dark">{error}</ErrorNote>}
     </NightCard>
   );
 }
 
-// Kraj večeri: every Kolo of the team's place is played; the next night, and the night's Dnevni poredak (not drawn on
-// 01 A; the night's card keeps it)
-function EndOfNight({leagueId, night, kola, next}: {leagueId: number; night: string; kola: number; next: string | null}) {
+// Kraj večeri and Kraj turnira (canvas Plave kartice K02, K04): the team's own numbers in four tiles where the place's
+// row was (Pobjede, Neriješeno, Porazi, Razlika), then a box with "Odigrano svih n kola" and the standings' button
+// (Dnevni poredak, Poredak turnira). tiles: none when the standings couldn't be read
+function EndBox({title, tiles, label, href}: {title: string; tiles: {label: string; value: string}[] | null; label: string; href: string}) {
   return (
-    <CardBox icon={<CheckCircleRoundedIcon aria-hidden />} title="Kraj večeri">
-      <Line>
-        {kola === 1 ? "Odigrano je jedino kolo večeras." : kola < 5 ? `Odigrana su sva ${kola} kola večeras.` : `Odigrano je svih ${kola} kola večeras.`} Hvala na igri!
-        {next && (
-          <>
-            <br />
-            {/* the date ends in its own full stop ("čet 26. 11.") */}
-            Sljedeća večer je {nightLabel(next)}
-          </>
-        )}
-      </Line>
-      <Box
-        component={TransitionLink}
-        href={`/league/${leagueId}/daily-standings?date=${night}`}
-        sx={{...buttonBase, height: 50, borderRadius: "16px", background: color.white, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontSize: 16, fontWeight: 700, textDecoration: "none", "& svg": {fontSize: 22}}}
-      >
-        <EmojiEventsRoundedIcon aria-hidden />
-        Dnevni poredak
-      </Box>
-    </CardBox>
+    <>
+      {tiles && (
+        <Box component="ul" aria-label="Vaši rezultati" sx={{m: 0, p: 0, listStyle: "none", display: "flex", gap: "6px"}}>
+          {tiles.map((t) => (
+            <Box
+              key={t.label}
+              component="li"
+              sx={{flex: 1, minWidth: 0, minHeight: 64, boxSizing: "border-box", p: "8px 2px", borderRadius: "14px", background: tint.creamOnNavy[16], display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "2px"}}
+            >
+              <Box component="span" sx={{fontFamily: font.display, fontSize: 24, fontWeight: 800, lineHeight: 1.05, fontVariantNumeric: "tabular-nums"}}>
+                {t.value}
+              </Box>
+              <Box component="span" sx={{fontSize: 12, lineHeight: 1.3, color: color.cream, whiteSpace: "nowrap"}}>
+                {t.label}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      )}
+      <CardBox label="Kraj" icon={<CheckCircleRoundedIcon aria-hidden />} title={title}>
+        <Box component={TransitionLink} href={href} onClick={(e: React.MouseEvent) => e.stopPropagation()} sx={boxButtonSx}>
+          <EmojiEventsRoundedIcon aria-hidden />
+          {label}
+        </Box>
+      </CardBox>
+    </>
+  );
+}
+
+// The player's rating change over the day, in the team's row: the trend icon and "+14"
+function RatingPill({text, tone}: {text: string; tone: "up" | "down" | "flat"}) {
+  return (
+    <Box component="span" role="img" aria-label={`Promjena rejtinga ${text}`} title="Promjena rejtinga" sx={{...pillSx, pl: "8px", fontVariantNumeric: "tabular-nums"}}>
+      {tone === "up" ? <TrendingUpRoundedIcon aria-hidden /> : tone === "down" ? <TrendingDownRoundedIcon aria-hidden /> : <TrendingFlatRoundedIcon aria-hidden />}
+      {text}
+    </Box>
   );
 }
 
@@ -602,7 +610,12 @@ function ArrivalBox({
     case "arrivalOpen": {
       const soon = state === "arrivalSoon";
       return (
-        <CardBox label="Potvrda dolaska" icon={soon ? <LockClockRoundedIcon aria-hidden /> : <RadioButtonUncheckedRoundedIcon aria-hidden />} title={soon ? `Potvrda dolaska od ${opens}` : `Potvrdite dolazak do ${closes}`}>
+        // pressed, the empty circle by the title is ticked too, as the button's tick (canvas L07)
+        <CardBox
+          label="Potvrda dolaska"
+          icon={soon ? <LockClockRoundedIcon aria-hidden /> : pressed === "confirm" ? <CheckCircleRoundedIcon aria-hidden /> : <RadioButtonUncheckedRoundedIcon aria-hidden />}
+          title={soon ? `Potvrda dolaska od ${opens}` : `Potvrdite dolazak do ${closes}`}
+        >
           <Box sx={{display: "flex"}}>
             <ConfirmButton waits={soon} pressed={pressed === "confirm"} onPress={onConfirm} />
           </Box>
@@ -618,7 +631,7 @@ function ArrivalBox({
       );
     case "tooLate":
       return (
-        <CardBox label="Potvrda dolaska" icon={away} title={left ? leftTitle : "Niste potvrdili dolazak"} tall>
+        <CardBox label="Potvrda dolaska" icon={away} title={left ? leftTitle : "Niste potvrdili dolazak"} text>
           <Line>
             {left
               ? `Zadnje kolo je već ${kind === "league" ? "krenulo" : "složeno"}, pa se više ne može uskočiti. Vidimo se sljedeći put!`
@@ -628,7 +641,7 @@ function ArrivalBox({
       );
     case "askAdmin":
       return (
-        <CardBox label="Potvrda dolaska" icon={<CallRoundedIcon aria-hidden />} title="Javi se adminu" tall>
+        <CardBox label="Potvrda dolaska" icon={<CallRoundedIcon aria-hidden />} title="Javi se adminu" text>
           <Line>
             Još niste raspoređeni na lokaciju.
             <br />
@@ -705,34 +718,49 @@ function TournamentTeamCard({
   // it say when they can't be read)
   if (live && !results && t.phase === "active" && (state === "starting" || state === "plain")) return <NextNightPlaceholder />;
 
+  // Kraj turnira: the team played its table of the last Kolo (a bye in it too) while others may still play
+  if (state === "done") {
+    const row = results?.standings.find((r) => r.team_id === (results.my_team_id ?? me.team_id)) ?? null;
+    const record: EndRecord | null = row && {wins: row.wins, draws: row.draws, losses: row.losses, point_difference: row.point_difference};
+    const end = endCard(record, results?.my_rating_change, t.rounds);
+    return (
+      <NightCard
+        title="Kraj turnira"
+        chevron
+        name={t.name}
+        nameHref={tournamentHref(t.id)}
+        team={me.team_name}
+        pill={end.rating && <RatingPill {...end.rating} />}
+        place={null}
+        onOpen={() => router.push(tournamentHref(t.id))}
+        fade={fade}
+      >
+        <EndBox title={end.title} tiles={end.tiles} label="Poredak turnira" href={`${tournamentHref(t.id)}/poredak`} />
+      </NightCard>
+    );
+  }
+
   if (isTableShape(state)) {
     const published = results ? results.kolos.filter((k) => k.published).length : t.live_kolo ?? t.completed_kolos;
     const kolo = (k: number) => koloLabel([k, t.rounds]);
-    const opponent = last ? (last.opponentSide === 2 ? last.row.team2.team_name : last.row.team1.team_name) : "";
-    const played = last && `${kolo(last.kolo)} · ${last.score[0]} : ${last.score[1]}`;
     return (
       <>
         {state === "table" && openTable ? (
           <StartCard table={{...openTable, kolo: tableKolo(openTable, t.rounds)}} starting={game.starting} onStart={game.start} />
         ) : state === "excluded" ? (
-          <TableShape label="Isključeni" chip={kolo(me.excluded?.kolo ?? Math.max(1, published)).toUpperCase()} title="Isključeni ste iz turnira" icon="close" big="Isključeni" note={EXCLUDED_NOTE} fade={fade} />
-        ) : state === "done" && last?.bye ? (
-          // the bye in the last Kolo: the team's tournament is over too
-          <TableShape label="Kraj turnira" title={WORDS.bye.title} line={WORDS.bye.line} chip="STOL ?" kolo={kolo(last.kolo)} icon="cup" big="Kraj turnira" fade={fade} />
+          <TableShape label="Isključeni" chip={kolo(me.excluded?.kolo ?? Math.max(1, published)).toUpperCase()} title="Isključeni ste iz turnira" big="Isključeni" note={EXCLUDED_NOTE} fade={fade} />
         ) : state === "next" ? (
           // between a tournament's Kolos the card the user picked over 01 A's Sljedeći stol (29.11., DECISIONS 117): Turniri's
           // day card, "Turnir · čekanje stola" (STOL ?, Kolo n/ukupno, Protivnik nakon ždrijeba, Kolo n uskoro)
           <TodayCard t={t} />
-        ) : state === "done" && last ? (
-          <TableShape label="Kraj turnira" chip={`STOL ${last.table ?? "?"}`} kolo={played} teams={[me.team_name, opponent]} icon="cup" big="Kraj turnira" fade={fade} />
         ) : state === "bye" && last ? (
-          <TableShape {...WORDS.bye} chip="STOL ?" kolo={kolo(last.kolo)} icon="hourglass" fade={fade} />
+          <TableShape {...WORDS.bye} chip="STOL ?" kolo={kolo(last.kolo)} fade={fade} />
         ) : state === "joining" ? (
-          <TableShape {...WORDS.joining} chip="STOL ?" kolo={kolo(me.plays_from ?? nextKoloOf(published, t.rounds))} icon="hourglass" fade={fade} />
+          <TableShape {...WORDS.joining} chip="STOL ?" kolo={kolo(me.plays_from ?? nextKoloOf(published, t.rounds))} fade={fade} />
         ) : state === "waiting" ? (
-          <TableShape {...WORDS.waiting} chip={kolo(nextKoloOf(published, t.rounds)).toUpperCase()} icon="hourglass" fade={fade} />
+          <TableShape {...WORDS.waiting} chip={kolo(nextKoloOf(published, t.rounds)).toUpperCase()} fade={fade} />
         ) : (
-          <TableShape {...WORDS.starting} chip="STOL ?" icon="hourglass" fade={fade} />
+          <TableShape {...WORDS.starting} chip="STOL ?" fade={fade} />
         )}
         {leave}
         {game.error && <ErrorNote>{game.error}</ErrorNote>}
@@ -743,19 +771,21 @@ function TournamentTeamCard({
   const title = blueTitle("tournament", !beforeDay);
   const row = tournamentPlaceRow(t);
   const waiting = me.status === "WAITING";
-  // on the day, until the team confirms, its chip has the empty circle of Potvrdite dolazak (Turnir 4)
-  const chip: TeamChip = waiting ? {text: "Lista čekanja", icon: "wait"} : {text: "Prijavljeni", icon: state === "arrivalSoon" || state === "arrivalOpen" ? "radio" : "check"};
   const {opens, closes} = dayTimes(t);
   return (
     <NightCard
       title={title}
-      date={<DateChip text={row ? nightLabel(t.date) : nightTimeLabel(t.date, t.start_time)} />}
+      // the date only before the day (Sljedeći turnir)
+      date={beforeDay ? <DateChip text={row ? nightLabel(t.date) : nightTimeLabel(t.date, t.start_time)} /> : null}
       chevron
-      kindLine={`${formatLabel(t.rounds, t.matches_per_round)}${rulesChips(t)}`}
       name={t.name}
       nameHref={tournamentHref(t.id)}
       team={me.team_name}
-      chip={chip}
+      pill={
+        <Box component="span" sx={pillSx}>
+          {waiting ? "Lista čekanja" : "Prijavljeni"}
+        </Box>
+      }
       place={row}
       onOpen={() => router.push(tournamentHref(t.id))}
       fade={fade}

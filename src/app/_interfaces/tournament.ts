@@ -344,6 +344,9 @@ export type TournamentResults = {
   kolos: KoloView[];
   // the viewer's team, for the highlighted row and "my table first"
   my_team_id: number | null;
+  // the viewer's rating change over the tournament's day (PlayerRatingHistory), for Početna's Kraj turnira; null when the
+  // viewer has no team in it or the day isn't rated yet
+  my_rating_change?: number | null;
 };
 
 // ---------- admin ----------

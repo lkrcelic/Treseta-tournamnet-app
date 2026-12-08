@@ -8,6 +8,9 @@ import {myTonight} from "@/app/_lib/service/league/arrival";
 import {effectiveLocation, effectiveTime, LOCATION_SELECT, nextNightIndex, NightLocation, secondLocationOf} from "@/app/_lib/nights";
 import {prisma} from "@/app/_lib/prisma";
 import {playedNightKeys, tonightOverLeagues} from "@/app/_lib/service/league/nights";
+import {getLeagueStandingsOfNights} from "@/app/_lib/service/league/getStandingsByDate";
+import {ratingChangeOn} from "@/app/_lib/service/ratings/dayChange";
+import {eveningOver} from "@/app/_lib/ui/blueCard";
 import {displayName} from "@/app/_lib/players/names";
 import {Viewer} from "@/app/_lib/players/privacy";
 import {PLAYER_PHOTO, photoContext} from "@/app/_lib/service/players/photos";
@@ -130,6 +133,21 @@ export async function mySchedule(viewer: Viewer): Promise<MySchedule> {
   for (const l of leagues) {
     const evening = evenings.get(`${l.league_id}|${l.team_id}`);
     if (evening) l.tonight = evening;
+  }
+  // Kraj večeri: once the team's evening is over, its own numbers (its row of the night's Dnevni poredak, the whole
+  // night) and the player's rating change over the night (canvas Plave kartice L15, DECISIONS 136)
+  const finished = leagues.filter((l) => l.tonight && eveningOver(l.tonight));
+  if (finished.length > 0) {
+    const [tables, change] = await Promise.all([
+      getLeagueStandingsOfNights(Array.from(new Set(finished.map((l) => l.league_id))).map((league_id) => ({league_id, night: tonight}))),
+      ratingChangeOn(playerId, tonight),
+    ]);
+    for (const l of finished) {
+      const row = tables.get(`${l.league_id}|${tonight}`)?.find((r) => Number(r.team_id) === l.team_id);
+      l.tonight!.end = row
+        ? {wins: Number(row.wins ?? 0), draws: Number(row.draws ?? 0), losses: Number(row.losses ?? 0), point_difference: Number(row.point_difference ?? 0), rating_change: change}
+        : null;
+    }
   }
   // tonight's played-out nights (DECISIONS 104, 115): no substitute for them any more (#75)
   const over = await tonightOverLeagues(Array.from(new Set(leagues.filter((l) => l.nights.includes(tonight)).map((l) => l.league_id))), tonight);

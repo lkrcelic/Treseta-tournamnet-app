@@ -93,6 +93,15 @@ export function playBanText(b: PlayBan): string {
   return b.player ? `${b.player}: ${what}` : what.charAt(0).toUpperCase() + what.slice(1);
 }
 
+// The Zabrana box on Početna's league card, for the ban that keeps the team from the night: its own, the player's
+// (me) or a teammate's (player). Two sentences, so it fits the box in two lines; the box's title (Zabrana) says the
+// team doesn't play (canvas Plave kartice L14, DECISIONS 136)
+export function leagueBanLine(ban: {until: string | null; player: string | null; me: boolean}): string {
+  const until = ban.until ? ` do ${banDay(ban.until)}` : "";
+  const who = ban.me ? `Imaš zabranu${until}.` : ban.player ? `${ban.player} ima zabranu${until}.` : `Ekipa ima zabranu${until}.`;
+  return `${who} Za pitanja se javite organizatoru.`;
+}
+
 // The admin's chip beside a team: "Zabrana · 8. 11." or "Zabrana · trajno"
 export function playBanChip(b: PlayBan): string {
   return `Zabrana · ${b.until ? banDayShort(b.until) : "trajno"}`;

@@ -2,6 +2,8 @@
 // Početna reads the evening and the player's table again every 30 s, so the Kolo the admin publishes meanwhile turns
 // it to status 3 with the team's table on top (Započni igru) and the night's Poredak i kola under it, without a reload.
 // The league is C1's E2E · Novo kolo, whose night the fixture empties before and after (helpers/c1.ts).
+import {nightLabel} from "@/app/_lib/nights";
+import {formatChange} from "@/app/_lib/ui/ratings";
 import {escape} from "../../helpers/c3";
 import {expect, pickTeams, test} from "../../helpers/c1";
 import {publishTable, removeNight} from "../../helpers/scorepad";
@@ -84,9 +86,10 @@ test("Potvrda dolaska lige na Početnoj: Tu smo → Krećemo uskoro, Odlazimo pr
 });
 
 // Between the league's Kolos (01 A, Liga 14–15b, DECISIONS 117): once the team's table is played, Početna's card is
-// Sljedeći stol with the table just played (its number, which of the night's Kola, the table's wins) and both teams;
-// C1's night has no start time, so no Odlazimo. The night plays two Kolos (Broj kola 2, put back after).
-test("liga na Početnoj između kola: nakon odigranog stola kartica Sljedeći stol sa stolom, kolom i pobjedama za stolom, bez Odlazimo kad večer nema početak", async ({as, db, night, healthy}) => {
+// Sljedeći stol with the table just played (its number, which of the night's Kola) and both teams, without its score
+// (canvas Plave kartice, DECISIONS 136); C1's night has no start time, so no Odlazimo. The night plays two Kolos (Broj
+// kola 2, put back after).
+test("liga na Početnoj između kola: nakon odigranog stola kartica Sljedeći stol sa stolom i kolom, bez rezultata i bez Odlazimo kad večer nema početak", async ({as, db, night, healthy}) => {
   const {home, away, phone} = await pickTeams(db, night.league.id);
   const rounds = await setNightRounds(night.admin, night.league.id, night.night, 2);
   try {
@@ -97,8 +100,9 @@ test("liga na Početnoj između kola: nakon odigranog stola kartica Sljedeći st
     await page.goto("/");
     const next = page.getByRole("region", {name: "Sljedeći stol"});
     await expect(next).toContainText(`STOL ${number}`);
-    // which of tonight's Kola so far (the first of one published), and team 1 won both matches: the team's side first
-    await expect(next).toContainText(`Kolo 1/1 · ${table.team1.id === home.id ? "2 : 0" : "0 : 2"}`);
+    // which of tonight's Kola so far (the first of one published), and no score of the table
+    await expect(next).toContainText("Kolo 1/1");
+    await expect(next).not.toContainText(/\d : \d/);
     await expect(next).toContainText(home.name);
     await expect(next).toContainText(away.name);
     await expect(page.getByRole("button", {name: "Odlazimo", exact: true})).toHaveCount(0);
@@ -188,3 +192,73 @@ test("liga na Početnoj prije početka, a kolo je već izašlo: Odlazimo između
     await rounds.restore();
   }
 });
+
+// Kraj večeri (canvas Plave kartice K02, DECISIONS 136): once the team's table of the night's last Kolo is played, the
+// card says so with the team's numbers of the night (Pobjede, Neriješeno, Porazi, Razlika), the player's rating change
+// over it, and the night's Dnevni poredak. The night plays one Kolo (Broj kola 1, put back after); team 1 wins both
+// matches.
+test("liga na Početnoj nakon zadnjeg kola: Kraj večeri s brojkama ekipe, promjenom rejtinga i Dnevnim poretkom", async ({as, db, night, healthy}) => {
+  const {home, away, phone} = await pickTeams(db, night.league.id);
+  const rounds = await setNightRounds(night.admin, night.league.id, night.night, 1);
+  try {
+    const table = await publishTable(night.admin, db, night.league.id, night.night, [home.id, away.id]);
+    await playLeagueTable(night.admin, db, table.roundId);
+    const first = table.team1.id === home.id;
+    // the home team's difference is its two matches' points; the rating row of the night is written when the table closes
+    const matches = await db.match.findMany({where: {round_id: table.roundId}});
+    const diff = matches.reduce((s, m) => s + m.player_pair1_score - m.player_pair2_score, 0) * (first ? 1 : -1);
+    const player = home.players.find((p) => p.username === phone)!;
+    const rated = await db.playerRatingHistory.findUnique({where: {player_id_night: {player_id: player.id, night: new Date(`${night.night}T00:00:00.000Z`)}}});
+    expect(rated, "the closed table rated the night").not.toBeNull();
+
+    const page = await as(phone);
+    await page.goto("/");
+    const end = page.getByRole("region", {name: "Kraj večeri"});
+    await expect(end).toContainText(night.league.name);
+    await expect(end).toContainText(home.name);
+    await expect(end.getByRole("list", {name: "Vaši rezultati"}).getByRole("listitem")).toHaveText([
+      new RegExp(`^${first ? 1 : 0}\\s*Pobjede$`),
+      /^0\s*Neriješeno$/,
+      new RegExp(`^${first ? 0 : 1}\\s*Porazi$`),
+      new RegExp(`^${escape(formatChange(diff))}\\s*Razlika$`),
+    ]);
+    await expect(end.getByRole("img", {name: `Promjena rejtinga ${formatChange(rated!.change)}`})).toBeVisible();
+    await expect(end.getByRole("region", {name: "Kraj"}).getByRole("heading")).toHaveText("Odigrano jedino kolo");
+    // tonight's card has no date, and the numbers take the place's row
+    await expect(end.getByRole("link", {name: /^Raspored, /})).toHaveCount(0);
+    await expect(end.getByRole("group", {name: "Lokacija"})).toHaveCount(0);
+    await healthy(page);
+
+    await end.getByRole("link", {name: "Dnevni poredak"}).click();
+    await expect(page).toHaveURL(new RegExp(`/league/${night.league.id}/daily-standings\\?date=${night.night}$`));
+  } finally {
+    await removeNight(night.admin, night.league.id, night.night);
+    await rounds.restore();
+  }
+});
+
+// Before the day the league's card is Sljedeća večer, the only league card with a date (canvas Plave kartice, DECISIONS
+// 136), and the date opens that league's Raspored (answer 29). C1's league has only tonight's night, so the test moves
+// it to next week (its teams move with it) and back.
+test("liga na Početnoj prije svoje večeri: kartica Sljedeća večer s datumom koji otvara Raspored lige", async ({as, db, night, healthy}) => {
+  const {home, phone} = await pickTeams(db, night.league.id);
+  const tonight = new Date(`${night.night}T00:00:00.000Z`);
+  const nextWeek = new Date(tonight.getTime() + 7 * 86_400_000);
+  const key = (d: Date) => ({league_id_night: {league_id: night.league.id, night: d}});
+  await db.leagueNight.update({where: key(tonight), data: {night: nextWeek}});
+  try {
+    const page = await as(phone);
+    await page.goto("/");
+    const card = page.getByRole("region", {name: "Tvoja natjecanja"}).getByRole("region", {name: "Sljedeća večer"}).filter({hasText: night.league.name});
+    await expect(card).toContainText(home.name);
+    const date = card.getByRole("link", {name: /^Raspored, /});
+    await expect(date).toContainText(nightLabel(nextWeek.toISOString().slice(0, 10)));
+    await healthy(page);
+
+    await date.click();
+    await expect(page).toHaveURL(new RegExp(`/raspored\\?league=${night.league.id}$`));
+  } finally {
+    await db.leagueNight.update({where: key(nextWeek), data: {night: tonight}});
+  }
+});
+

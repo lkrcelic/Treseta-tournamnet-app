@@ -1,12 +1,14 @@
 // Početna's tournament card on the phone, the same blue card as the league's (Claude Design 01 A · sve plave kartice,
-// DECISIONS 117): before the day the team with Prijavljeni or Lista čekanja, Lokacija with Okupljanje od and the round
-// Otvori u kartama, and Pozovi društvo (Turnir 2, 3); on the day Turnir danas with Potvrda dolaska instead (Liga 4,
-// Turnir 4), Tu smo turning the card into Krećemo uskoro (Liga 5b, Turnir 9c), and after the start Niste
-// potvrdili dolazak with Tu smo · Želimo uskočiti (Turnir 6, Liga 8b). Each test makes its own tournament (removed after
-// it) for a team in no league, so nothing else is on its Početna.
+// DECISIONS 117, sized and trimmed by the canvas Plave kartice, DECISIONS 136): before the day the date, the team with
+// Prijavljeni or Lista čekanja, the place with Okupljanje od and the round Otvori u kartama, and Pozovi ekipu (Turnir 2,
+// 3); on the day Turnir danas without the date, with Potvrda dolaska instead (Liga 4, Turnir 4), Tu smo turning the
+// card into Krećemo uskoro (Liga 5b, Turnir 9c), and after the start Niste potvrdili dolazak with Tu smo · Želimo
+// uskočiti (Turnir 6, Liga 8b); once the team's table of the last Kolo is played, Kraj turnira with its numbers. Each
+// test makes its own tournament (removed after it) for teams in no league, so nothing else is on its Početna.
 import {expect, type Page} from "@playwright/test";
 import type {Db} from "../../helpers/db";
-import {addTeams, day, escape, markArrived, pickTeams, runClock, test, type Entry} from "../../helpers/c3";
+import {formatChange} from "@/app/_lib/ui/ratings";
+import {addTeams, day, escape, handsTo, makeReady, markArrived, pickTeams, playTable, publishNextKolo, runClock, test, type Entry} from "../../helpers/c3";
 
 // free teams with a phone whose players are in no league: their Početna has only this tournament's card to show
 async function teamsInNoLeague(db: Db, n: number): Promise<Entry[]> {
@@ -24,7 +26,7 @@ const cardOf = (page: Page, title: string, name: string) =>
 
 const placeWithMap = (db: Db) => db.location.findFirstOrThrow({where: {url: {startsWith: "https://"}}, orderBy: {location_id: "asc"}});
 
-test("turnir koji dolazi: ekipa s Prijavljeni, Lokacija s Okupljanjem i Otvori u kartama, Pozovi društvo bez Potvrde dolaska, a kartica otvara turnir", async ({as, db, admin, tournaments, healthy}) => {
+test("turnir koji dolazi: datum, ekipa s Prijavljeni, mjesto s Okupljanjem i Otvori u kartama, Pozovi ekipu bez Potvrde dolaska, a kartica otvara turnir", async ({as, db, admin, tournaments, healthy}) => {
   const [team] = await teamsInNoLeague(db, 1);
   const place = await placeWithMap(db);
   const t = await tournaments.make({name: "Kup na Početnoj", date: day(5), location_id: place.location_id});
@@ -36,10 +38,14 @@ test("turnir koji dolazi: ekipa s Prijavljeni, Lokacija s Okupljanjem i Otvori u
   const card = cardOf(page, "Sljedeći turnir", t.name);
   await expect(card).toBeVisible();
   await expect(card.getByRole("link", {name: `Sljedeći turnir: ${t.name}`})).toHaveAttribute("href", `/turniri/${t.id}`);
-  await expect(card).toContainText("3 kola · 1 partija po kolu");
-  // the team's row: its initials, the name and the Prijavljeni chip (Turnir 2)
+  // the date, before the day only; no line of the format above the name (canvas Plave kartice)
+  await expect(card).toContainText(/(pon|uto|sri|čet|pet|sub|ned) \d{1,2}\. \d{1,2}\./);
+  await expect(card).not.toContainText("3 kola");
+  // the team's row: its initials, the name and the Prijavljeni pill (Turnir 2)
   await expect(card).toContainText(new RegExp(`${escape(team.name)}\\s*Prijavljeni`));
-  // Lokacija: the time and the place, Okupljanje od under it (no address), and the round Otvori u kartama
+  // the place's row (Lokacija for screen readers, no heading): the time and the place, Okupljanje od under it (no
+  // address), and the round Otvori u kartama
+  await expect(card.getByRole("group", {name: "Lokacija"})).toContainText(place.name);
   await expect(card).toContainText(`23:59 · ${place.name}`);
   await expect(card).toContainText("Okupljanje od 23:58");
   if (place.address) await expect(card).not.toContainText(place.address);
@@ -50,7 +56,7 @@ test("turnir koji dolazi: ekipa s Prijavljeni, Lokacija s Okupljanjem i Otvori u
   await expect(card.getByRole("button", {name: /Tu smo/})).toHaveCount(0);
   await healthy(page);
 
-  const invite = card.getByRole("region", {name: "Pozovi društvo"});
+  const invite = card.getByRole("region", {name: "Pozovi ekipu"});
   await expect(invite.getByRole("button", {name: "Podijeli turnir"})).toBeVisible();
   await invite.getByRole("button", {name: "Kopiraj poveznicu"}).click();
   await expect(invite.getByRole("status")).toHaveText("Poveznica je kopirana.");
@@ -77,11 +83,11 @@ test("turnir na listi čekanja: kartica kaže Lista čekanja i pokazuje lokaciju
   // the waiting team sees where it is played too (Turnir 3: "Lokacija dodana")
   await expect(card).toContainText(`23:59 · ${place.name}`);
   await expect(card.getByRole("link", {name: "Otvori u kartama"})).toBeVisible();
-  await expect(card.getByRole("region", {name: "Pozovi društvo"})).toBeVisible();
+  await expect(card.getByRole("region", {name: "Pozovi ekipu"})).toBeVisible();
   await healthy(page);
 });
 
-test("na dan turnira kartica je Turnir danas, s Potvrdom dolaska od okupljanja i gumbom koji čeka, bez Pozovi društvo", async ({as, db, admin, tournaments, healthy}) => {
+test("na dan turnira kartica je Turnir danas bez datuma, s Potvrdom dolaska od okupljanja i gumbom koji čeka, bez Pozovi ekipu", async ({as, db, admin, tournaments, healthy}) => {
   const [team] = await teamsInNoLeague(db, 1);
   const t = await tournaments.make({name: "Kup danas na Početnoj", date: day()});
   await addTeams(admin, t.id, [team]);
@@ -95,7 +101,8 @@ test("na dan turnira kartica je Turnir danas, s Potvrdom dolaska od okupljanja i
   const box = card.getByRole("region", {name: "Potvrda dolaska"});
   await expect(box.getByRole("heading", {name: "Potvrda dolaska od 23:58"})).toBeVisible();
   await expect(box.getByRole("button", {name: "Tu smo", exact: true})).toBeDisabled();
-  await expect(card.getByRole("region", {name: "Pozovi društvo"})).toHaveCount(0);
+  await expect(card.getByRole("region", {name: "Pozovi ekipu"})).toHaveCount(0);
+  await expect(card).not.toContainText(/(pon|uto|sri|čet|pet|sub|ned) \d{1,2}\. \d{1,2}\./);
   await healthy(page);
 });
 
@@ -109,7 +116,7 @@ test("Tu smo u prozoru potvrde: gumb se stisne, kartica postaje Krećemo uskoro 
   const card = cardOf(page, "Turnir danas", t.name);
   const box = card.getByRole("region", {name: "Potvrda dolaska"});
   await expect(box.getByRole("heading", {name: "Potvrdite dolazak do 23:59"})).toBeVisible();
-  // the team's chip has the empty circle until it confirms (Turnir 4)
+  // the team's pill says it is signed up (no icon in it since the canvas Plave kartice)
   await expect(card).toContainText(new RegExp(`${escape(team.name)}\\s*Prijavljeni`));
   await healthy(page);
 
@@ -164,4 +171,46 @@ test("nakon početka bez potvrde: Niste potvrdili dolazak i Tu smo · Želimo us
   const back = await db.tournamentTeam.findUniqueOrThrow({where: {tournament_id_team_id: {tournament_id: t.id, team_id: team.id}}});
   expect([back.active, back.arrived_at != null], "the team plays from the next Kolo").toEqual([true, true]);
   await healthy(page);
+});
+
+// Kraj turnira (canvas Plave kartice K04, DECISIONS 136): the team played its table of the last Kolo while the others
+// still play, so its card says so: the team's numbers (Pobjede, Neriješeno, Porazi, Razlika), the player's rating change
+// over the day, and Poredak turnira. One Kolo of two tables; the team of Stol 1 wins it 44 : 0 (Treseta: four hands of 11,
+// Bela: 7 × 152 : 10).
+test("kad ekipa odigra stol zadnjeg kola: Kraj turnira s brojkama ekipe, promjenom rejtinga i Poretkom turnira", async ({as, db, admin, tournaments, healthy}) => {
+  const teams = await teamsInNoLeague(db, 4);
+  const t = await makeReady(tournaments.make, admin, teams, {name: "Kup do kraja na Početnoj", rounds: 1});
+  const kolo = await publishNextKolo(admin, t.id);
+  const tables = await db.round.findMany({where: {tournamentRounds: {some: {tournament_id: t.id}}, round_number: kolo}, orderBy: {table_number: "asc"}});
+  const ours = tables[0];
+  const me = teams.find((x) => x.id === ours.team1_id)!;
+  const player = me.players.find((p) => p.username === me.phone)!;
+  // the phone's player is in the table's lineup (a team of three plays two, and the day's rating is theirs only)
+  const {teams: lineup} = (await (await admin.get(`/api/rounds/${ours.id}/lineup`)).json()) as {teams: {id: number; selected: number[]}[]};
+  const picked = lineup.map((x) => ({team_id: x.id, player_ids: x.id === me.id ? [player.id, ...x.selected.filter((id) => id !== player.id)].slice(0, 2) : x.selected}));
+  const saved = await admin.put(`/api/rounds/${ours.id}/lineup`, {data: {teams: picked}});
+  expect(saved.ok(), `Tko igra: ${await saved.text()}`).toBeTruthy();
+  await playTable(admin, ours.id, [handsTo(44, 0)]);
+  // the team's difference is its match's points; the rating row of the day is written when the table closes
+  const match = await db.match.findFirstOrThrow({where: {round_id: ours.id}});
+  const diff = match.player_pair1_score - match.player_pair2_score;
+  const rated = await db.playerRatingHistory.findUnique({where: {player_id_night: {player_id: player.id, night: new Date(`${day()}T00:00:00.000Z`)}}});
+  expect(rated, "the closed table rated the day").not.toBeNull();
+
+  const page = await as(me.phone!);
+  await page.goto("/");
+  // the tournament is still played, so Početna is status 3: the card on top, the Kolo's tables under it
+  const card = page.getByRole("region", {name: "Kraj turnira"}).filter({has: page.getByRole("link", {name: `Kraj turnira: ${t.name}`})});
+  await expect(card).toBeVisible();
+  await expect(page.getByRole("region", {name: "Turnir"}).getByRole("tab", {selected: true})).toContainText("Kolo 1");
+  await expect(card.getByRole("list", {name: "Vaši rezultati"}).getByRole("listitem")).toHaveText([/^1\s*Pobjede$/, /^0\s*Neriješeno$/, /^0\s*Porazi$/, new RegExp(`^${escape(formatChange(diff))}\\s*Razlika$`)]);
+  await expect(card.getByRole("img", {name: `Promjena rejtinga ${formatChange(rated!.change)}`})).toBeVisible();
+  await expect(card.getByRole("region", {name: "Kraj"}).getByRole("heading")).toHaveText("Odigrano jedino kolo");
+  // a finished team can't leave, and the place's row gives way to the numbers
+  await expect(page.getByRole("button", {name: /^Odlazimo/})).toHaveCount(0);
+  await expect(card.getByRole("group", {name: "Lokacija"})).toHaveCount(0);
+  await healthy(page);
+
+  await card.getByRole("link", {name: "Poredak turnira"}).click();
+  await expect(page).toHaveURL(new RegExp(`/turniri/${t.id}/poredak$`));
 });

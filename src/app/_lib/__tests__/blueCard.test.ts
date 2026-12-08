@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {
   blueTitle,
+  endCard,
+  eveningOver,
   isTableShape,
   lastTournamentTable,
   leagueCanLeave,
@@ -33,7 +35,7 @@ test("only the name and the title differ: Sljedeća večer / Sljedeći turnir be
   assert.equal(blueTitle("tournament", true), "Turnir danas");
 });
 
-test("before the day both cards invite (Pozovi društvo), whatever else is known (Liga 1–3, Turnir 2–3)", () => {
+test("before the day both cards invite (Pozovi ekipu), whatever else is known (Liga 1–3, Turnir 2–3)", () => {
   assert.equal(leagueCardState(league({tonight: false, arrival: null, evening: null})), "invite");
   // a tournament with a start time has its window's phase "before" on every day before its own (the API's day): the old
   // card showed Potvrda dolaska with a disabled Tu smo there
@@ -139,9 +141,10 @@ test("an excluded team sees Isključeni before anything else (Turnir 12); a tour
   assert.equal(tournamentCardState(tournament({dayPhase: "none", started: true})), "plain");
 });
 
+// Kraj turnira ("done") is drawn as the night's card, like Kraj večeri, since the canvas Plave kartice (DECISIONS 136)
 test("the table's shape and Odlazimo under it: at a table after this Kolo, between tables Odlazimo, none for a team that can't leave", () => {
-  for (const s of ["starting", "table", "next", "bye", "joining", "waiting", "excluded", "done"] as const) assert.ok(isTableShape(s), s);
-  for (const s of ["invite", "plain", "arrivalSoon", "arrivalOpen", "missed", "left", "tooLate", "askAdmin", "ban", "end"] as const) assert.ok(!isTableShape(s), s);
+  for (const s of ["starting", "table", "next", "bye", "joining", "waiting", "excluded"] as const) assert.ok(isTableShape(s), s);
+  for (const s of ["invite", "plain", "arrivalSoon", "arrivalOpen", "missed", "left", "tooLate", "askAdmin", "ban", "end", "done"] as const) assert.ok(!isTableShape(s), s);
   assert.equal(leaveUnder("table", true), "atTable");
   assert.equal(leaveUnder("starting", true), "between");
   assert.equal(leaveUnder("waiting", true), "between");
@@ -227,4 +230,39 @@ test("who has Odlazimo: a league's team that is here; a tournament's team that p
   assert.equal(tournamentCanLeave(me({waiting: true, arrival: true}), true), true);
   assert.equal(tournamentCanLeave(me({waiting: true, arrival: true}), false), true);
   assert.equal(tournamentCanLeave(me({excluded: true, arrival: true}), true), false);
+});
+
+test("a league team's evening is over once its table of the place's last Kolo is closed, and not before", () => {
+  const table = (k: number, of: number) => ({kolo: [k, of] as [number, number]});
+  assert.equal(eveningOver({lastTable: table(5, 5), lastKoloOut: true}), true);
+  // the last Kolo is out, but the team's latest closed table is the one before it
+  assert.equal(eveningOver({lastTable: table(4, 5), lastKoloOut: true}), false);
+  // every published Kolo played, but the place has more to come
+  assert.equal(eveningOver({lastTable: table(3, 3), lastKoloOut: false}), false);
+  assert.equal(eveningOver({lastTable: null, lastKoloOut: true}), false);
+});
+
+test("Kraj večeri and Kraj turnira show the team's wins, draws, losses and points difference, and the player's rating change", () => {
+  const end = endCard({wins: 3, draws: 1, losses: 1, point_difference: 486}, 14, 5);
+  assert.equal(end.title, "Odigrano svih 5 kola");
+  assert.deepEqual(end.tiles, [
+    {label: "Pobjede", value: "3"},
+    {label: "Neriješeno", value: "1"},
+    {label: "Porazi", value: "1"},
+    {label: "Razlika", value: "+486"},
+  ]);
+  assert.deepEqual(end.rating, {text: "+14", tone: "up"});
+  // a negative difference and change with a real minus sign, a zero without one
+  const down = endCard({wins: 0, draws: 1, losses: 2, point_difference: -312}, -9, 3);
+  assert.equal(down.tiles![3].value, "−312");
+  assert.deepEqual(down.rating, {text: "−9", tone: "down"});
+  assert.deepEqual(endCard({wins: 1, draws: 0, losses: 1, point_difference: 0}, 0, 2).rating, {text: "0", tone: "flat"});
+});
+
+test("the end card's title counts the Kola in Croatian, and without the standings or the day's rating it leaves those out", () => {
+  assert.equal(endCard(null, null, 1).title, "Odigrano jedino kolo");
+  assert.equal(endCard(null, null, 3).title, "Odigrana sva 3 kola");
+  assert.equal(endCard(null, null, 7).title, "Odigrano svih 7 kola");
+  assert.equal(endCard(null, null, 3).tiles, null);
+  assert.equal(endCard(null, undefined, 3).rating, null);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {leagueClock, leagueMoment} from "@/app/_lib/dates";
 import {admittedFromWaiting, arrivalPhase, arrivalWindow, DayEntry, hasRoom, isTournamentDay, koloTeams, noShowStep, noShowTimes, startSwitch, tournamentTimesErrors} from "@/app/_lib/tournamentDay";
-import {addToDay, banActive, banDay, banDaysLeft, banUntil, untilLabel} from "@/app/_lib/bans";
+import {addToDay, banActive, banDay, banDaysLeft, banUntil, leagueBanLine, untilLabel} from "@/app/_lib/bans";
 import {tableState, StateTable} from "@/app/_lib/tableState";
 
 // A tournament's day: the arrival window and the start time's switch, who a Kolo pairs, the no-show clock, the bans
@@ -196,4 +196,12 @@ test("the admin's table statuses", () => {
   assert.equal(tableState({...base, open: false, started: true, matches: [{score1: 1001, score2: 700, time_expired: false}]}, at(80), 35, clock).label, "Gotovo");
   // a table of another day never asks
   assert.equal(tableState({...base, today: false}, at(9), 35, clock).label, "Novo");
+});
+
+// The Zabrana box on Početna's league card is two sentences: whose ban and until when, then who to ask (canvas Plave
+// kartice L14, DECISIONS 136: "Do tada ekipa ne igra u ligi" went, the box's title says it)
+test("a banned league team reads whose ban it is, until when, and to ask the organizer", () => {
+  assert.equal(leagueBanLine({until: "2026-11-08", player: null, me: true}), "Imaš zabranu do 8. 11. 2026. Za pitanja se javite organizatoru.");
+  assert.equal(leagueBanLine({until: null, player: "Marko Horvat", me: false}), "Marko Horvat ima zabranu. Za pitanja se javite organizatoru.");
+  assert.equal(leagueBanLine({until: "2026-11-08", player: null, me: false}), "Ekipa ima zabranu do 8. 11. 2026. Za pitanja se javite organizatoru.");
 });
