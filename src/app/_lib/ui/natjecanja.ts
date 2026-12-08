@@ -243,27 +243,29 @@ export function placeMedal(place: number): 0 | 1 | 2 | null {
   return place >= 1 && place <= 3 ? ((place - 1) as 0 | 1 | 2) : null;
 }
 
-// What a state says, for its pill and for screen readers
-export function chipLabel(c: NatChip): {text: string; aria: string} {
+// What a state says: on its pill and for screen readers (the row's name). The pill has no words (the user, 8.12., DECISIONS
+// 142): a place is "#37", a medal's place (the first three) only its number beside the medal, a table its number beside
+// the table; every other state is its icon alone (text null). The words stay in `aria`.
+export function chipLabel(c: NatChip): {text: string | null; aria: string} {
   switch (c.kind) {
     case "igras":
-      return {text: "Igraš", aria: "Igraš"};
+      return {text: null, aria: "Igraš"};
     case "prijavi":
-      return {text: "Prijavi", aria: "Prijave otvorene"};
+      return {text: null, aria: "Prijave otvorene"};
     case "cekanje":
-      return {text: "Čekanje", aria: "Popunjeno, lista čekanja"};
+      return {text: null, aria: "Popunjeno, lista čekanja"};
     case "zatvoreno":
-      return {text: "Zatvoreno", aria: "Prijave zatvorene"};
+      return {text: null, aria: "Prijave zatvorene"};
     case "stol":
-      return {text: `Stol ${c.table}`, aria: `Igraš, stol ${c.table}`};
+      return {text: String(c.table), aria: `Igraš, stol ${c.table}`};
     case "prati":
-      return {text: "Prati", aria: "Prati uživo"};
+      return {text: null, aria: "Prati uživo"};
     case "mjesto":
-      return {text: `${c.place}. mjesto`, aria: `Vaše mjesto: ${c.place}.`};
+      return {text: placeMedal(c.place) == null ? `#${c.place}` : String(c.place), aria: `Vaše mjesto: ${c.place}.`};
     case "rezultati":
-      return {text: "Rezultati", aria: "Rezultati"};
+      return {text: null, aria: "Rezultati"};
     case "otkazano":
-      return {text: "Otkazano", aria: "Otkazano"};
+      return {text: null, aria: "Otkazano"};
   }
 }
 

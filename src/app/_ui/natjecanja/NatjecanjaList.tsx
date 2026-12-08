@@ -14,6 +14,7 @@ import LeaderboardOutlinedIcon from "@mui/icons-material/LeaderboardOutlined";
 import MilitaryTechOutlinedIcon from "@mui/icons-material/MilitaryTechOutlined";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 import PlaylistAddRoundedIcon from "@mui/icons-material/PlaylistAddRounded";
+import TableRestaurantRoundedIcon from "@mui/icons-material/TableRestaurantRounded";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import {Box} from "@mui/material";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
@@ -172,13 +173,15 @@ export function NatRowLink({r}: {r: NatRow}) {
   );
 }
 
-// the state on the right, outlined with a white middle in its colour (N1IkoneC3)
-function Chip({chip, text}: {chip: NatChip; text: string}) {
+// the state on the right, outlined with a white middle in its colour (N1IkoneC3). No words (the user, 8.12., DECISIONS 142):
+// an icon alone is a 26 px circle; a place "#37", a medal with its place's number, a table with its number (chipLabel)
+function Chip({chip, text}: {chip: NatChip; text: string | null}) {
   const look: {fg: string; line: string; icon: React.ReactNode} = (() => {
     switch (chip.kind) {
       case "igras":
-      case "stol":
         return {fg: color.navy, line: color.navy, icon: <PersonOutlineRoundedIcon />};
+      case "stol":
+        return {fg: color.navy, line: color.navy, icon: <TableRestaurantRoundedIcon />};
       case "prijavi":
         return {fg: color.green, line: color.green, icon: <AddRoundedIcon />};
       case "cekanje":
@@ -205,7 +208,8 @@ function Chip({chip, text}: {chip: NatChip; text: string}) {
       aria-hidden
       sx={{
         height: 26,
-        p: look.icon ? "0 9px 0 7px" : "0 10px",
+        p: text == null ? 0 : look.icon ? "0 9px 0 7px" : "0 10px",
+        ...(text == null && {width: 26, justifyContent: "center"}),
         borderRadius: "13px",
         display: "flex",
         alignItems: "center",

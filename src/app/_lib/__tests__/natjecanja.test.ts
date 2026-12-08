@@ -172,7 +172,7 @@ test("Završeno: newest first, the team's place or Rezultati, Otkazano; a league
   assert.equal(second.href, "/league/3/daily-standings?date=2026-11-12");
   assert.equal(list.find((r) => r.key === "t1")?.sub, "Kartaš · 16 ekipa");
   assert.equal(list.find((r) => r.key === "t3")?.sub, "Kartaš");
-  assert.deepEqual(chipLabel({kind: "mjesto", place: 3}), {text: "3. mjesto", aria: "Vaše mjesto: 3."});
+  assert.deepEqual(chipLabel({kind: "mjesto", place: 3}), {text: "3", aria: "Vaše mjesto: 3."});
 });
 
 test("Završeno: a league night the player's team played says its place that night, one it didn't play Rezultati (the user, 29.11.)", () => {
@@ -209,7 +209,18 @@ test("tonight's league night leaves Uživo for Završeno once played out, before
 
 test("the place's pill has a medal for the first three places only: gold, silver, bronze", () => {
   assert.deepEqual([1, 2, 3, 4, 12].map(placeMedal), [0, 1, 2, null, null]);
-  assert.equal(chipLabel({kind: "mjesto", place: 12}).text, "12. mjesto");
+  assert.equal(chipLabel({kind: "mjesto", place: 12}).text, "#12");
+});
+
+test("the state's pill has no words (the user, 8.12.): #37 from the fourth place on, the number beside the medal, the table's number, else the icon alone; screen readers still get the words", () => {
+  const shown = (c: Parameters<typeof chipLabel>[0]) => chipLabel(c).text;
+  assert.deepEqual([1, 2, 3, 4, 37].map((place) => shown({kind: "mjesto", place})), ["1", "2", "3", "#4", "#37"]);
+  assert.equal(shown({kind: "stol", table: 4}), "4");
+  for (const kind of ["igras", "prijavi", "cekanje", "zatvoreno", "prati", "rezultati", "otkazano"] as const) assert.equal(shown({kind}), null, kind);
+  assert.deepEqual(
+    [chipLabel({kind: "prijavi"}), chipLabel({kind: "otkazano"}), chipLabel({kind: "stol", table: 4}), chipLabel({kind: "mjesto", place: 37})].map((c) => c.aria),
+    ["Prijave otvorene", "Otkazano", "Igraš, stol 4", "Vaše mjesto: 37."]
+  );
 });
 
 test("the rows go into months in their order (Studeni, Prosinac)", () => {
