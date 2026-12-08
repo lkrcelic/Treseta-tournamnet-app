@@ -788,3 +788,25 @@ test("a tournament card's chips name only what differs from a league match: bez 
   assert.equal(rulesChips({declarations: true, score_threshold: 41, match_end: "NA_PROLAZ"}), " · na prolaz");
   assert.equal(rulesChips({declarations: false, score_threshold: 51, match_end: "NA_PROLAZ"}), " · bez zvanja · do 51 · na prolaz");
 });
+
+// The Turniri tab's card on top (the user, 8.12.: "Only playing teams", DECISIONS 139): STOL ? · Kolo n uskoro only for
+// a team that still plays a Kolo of the tournament being played; everyone else gets the next one coming up
+test("the Turniri card shows a tournament being played only to a team still waiting for its next Kolo", async () => {
+  const {turniriTopTournament, waitsForKolo} = await import("@/app/_lib/tournaments");
+  const today = "2026-12-08";
+  const me = {status: "REGISTERED" as const, active: true, excluded: null as unknown};
+  const live = {id: 1, phase: "active" as const, date: today, rounds: 5, live_kolo: 2 as number | null, completed_kolos: 1, me: me as typeof me | null};
+  const next = {...live, id: 2, phase: "upcoming" as const, date: "2026-12-15", live_kolo: null, completed_kolos: 0, me: null};
+  // a team in it, between its tables: the card
+  assert.equal(turniriTopTournament([next, live], today)?.id, 1);
+  assert.equal(waitsForKolo({...live, live_kolo: null, completed_kolos: 3}), true);
+  // excluded, didn't confirm or left: the next tournament instead
+  assert.equal(turniriTopTournament([live, next].map((t) => (t.id === 1 ? {...t, me: {...me, excluded: {reason: "x"}}} : t)), today)?.id, 2);
+  assert.equal(turniriTopTournament([{...live, me: {...me, active: false}}, next], today)?.id, 2);
+  // done: the last Kolo is out (its table no longer open) or every Kolo is done
+  assert.equal(turniriTopTournament([{...live, live_kolo: 5, completed_kolos: 4}, next], today)?.id, 2);
+  assert.equal(waitsForKolo({...live, live_kolo: null, completed_kolos: 5}), false);
+  // a guest, or a team on the waiting list, and nothing coming up: no card
+  assert.equal(turniriTopTournament([{...live, me: null}], today), null);
+  assert.equal(turniriTopTournament([{...live, me: {...me, status: "WAITING" as const}}], today), null);
+});

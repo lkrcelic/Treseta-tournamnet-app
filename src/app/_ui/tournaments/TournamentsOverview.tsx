@@ -8,7 +8,7 @@ import useStartGame from "@/app/_hooks/useStartGame";
 import {useTournaments} from "@/app/_hooks/useTournaments";
 import {TournamentCard} from "@/app/_interfaces/tournament";
 import {leagueDateString} from "@/app/_lib/dates";
-import {liveTournaments, mainTournament as pickMainTournament, upcomingTournaments} from "@/app/_lib/tournaments";
+import {liveTournaments, mainTournament as pickMainTournament, turniriTopTournament, upcomingTournaments} from "@/app/_lib/tournaments";
 import {BurzaHomeCard, NextNightPlaceholder} from "@/app/_ui/home/HomeCards";
 import {StartCard} from "@/app/_ui/home/StartCard";
 import {ErrorNote, SectionLabel} from "@/app/_ui/sp";
@@ -40,7 +40,8 @@ export default function TournamentsOverview({withBurza = false}: {withBurza?: bo
   const game = useStartGame({scope: "tournament"});
   const {posts} = useBurza();
   const list = tournaments ?? [];
-  const main = mainTournament(list);
+  // the card on top: a tournament being played only for a team still waiting for its next Kolo (DECISIONS 139)
+  const main = turniriTopTournament(list, leagueDateString());
   // every one, for anyone: the rows open /turniri/uzivo and /turniri/nadolazeci, the card on top's one included
   const live = liveTournaments(list);
   const upcoming = upcomingTournaments(list, leagueDateString());
