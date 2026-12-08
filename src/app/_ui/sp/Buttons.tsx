@@ -140,7 +140,6 @@ export function ActionPair({
   onNext,
   nextDisabled,
   nextLoading,
-  height,
 }: {
   onBack: () => void;
   backLabel?: string;
@@ -148,15 +147,11 @@ export function ActionPair({
   onNext: () => void;
   nextDisabled?: boolean;
   nextLoading?: boolean;
-  // lower than the usual 56 (Bela blok's Upis igre, 48)
-  height?: number;
 }) {
   return (
     <Box sx={{display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", flex: "none"}}>
-      <OutlineButton onClick={onBack} height={height}>
-        {backLabel}
-      </OutlineButton>
-      <SolidButton onClick={onNext} disabled={nextDisabled} loading={nextLoading} height={height}>
+      <OutlineButton onClick={onBack}>{backLabel}</OutlineButton>
+      <SolidButton onClick={onNext} disabled={nextDisabled} loading={nextLoading}>
         {nextLabel}
       </SolidButton>
     </Box>
