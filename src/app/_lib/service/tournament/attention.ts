@@ -45,8 +45,7 @@ const QUIET_S = 600;
 const DAY_S = 30;
 const FAST_S = 5;
 
-export async function attentionFor(viewer: Viewer): Promise<Attention> {
-  const now = new Date();
+export async function attentionFor(viewer: Viewer, now: Date = new Date()): Promise<Attention> {
   const today = tournamentDays(now);
   const teams = await prisma.teamPlayer.findMany({where: {player_id: viewer.id}, select: {team_id: true}});
   const teamIds = teams.map((t) => t.team_id);
@@ -58,7 +57,7 @@ export async function attentionFor(viewer: Viewer): Promise<Attention> {
     select: {tournament_id: true, tournament_name: true, organizer_phone: true},
   });
   if (tournaments.length === 0) return quiet;
-  for (const t of tournaments) await syncTournament(t.tournament_id);
+  for (const t of tournaments) await syncTournament(t.tournament_id, {now});
 
   const tables = await prisma.round.findMany({
     where: {

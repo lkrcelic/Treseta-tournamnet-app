@@ -16,8 +16,7 @@ import {lockTournament} from "./lock";
 const MIN_GAP_MS = 4_000;
 const lastRun = new Map<number, number>();
 
-export async function syncTournament(tournamentId: number, {force = false}: {force?: boolean} = {}): Promise<void> {
-  const now = new Date();
+export async function syncTournament(tournamentId: number, {force = false, now = new Date()}: {force?: boolean; now?: Date} = {}): Promise<void> {
   const last = lastRun.get(tournamentId) ?? 0;
   if (!force && now.getTime() - last < MIN_GAP_MS) return;
   lastRun.set(tournamentId, now.getTime());
