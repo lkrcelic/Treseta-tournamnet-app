@@ -1,5 +1,6 @@
 import {prisma} from "@/app/_lib/prisma";
 import {sayingIndex} from "@/app/_lib/blok/view";
+import {SAYING_MAX, SAYING_TOO_LONG} from "@/app/_lib/blok/saying";
 import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
 import {displayName} from "@/app/_lib/players/names";
@@ -16,7 +17,7 @@ export const SAYING_NOT_FOUND = "Izreka ne postoji.";
 
 export async function sendSaying(viewer: Viewer, req: {text: string; suit: SayingView["suit"]; showUsername: boolean}): Promise<void> {
   const text = req.text.trim().replace(/\s+/g, " ");
-  if (!text || text.length > 120) throw new InvalidResultError("Izreka može imati najviše 120 znakova.");
+  if (!text || text.length > SAYING_MAX) throw new InvalidResultError(SAYING_TOO_LONG);
   const pending = await prisma.saying.count({where: {author_id: viewer.id, status: "PENDING"}});
   if (pending >= MAX_PENDING) throw new InvalidResultError(TOO_MANY_PENDING);
   await prisma.saying.create({data: {text, suit: req.suit, author_id: viewer.id, show_username: req.showUsername}});

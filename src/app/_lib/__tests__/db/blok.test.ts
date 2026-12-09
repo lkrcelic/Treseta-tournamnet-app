@@ -258,8 +258,8 @@ test("Izreka dana: five waiting at most per player; the approved ones take turns
   for (let i = 0; i < MAX_PENDING; i++) await sendSaying(P(5), {text: `${tag} izreka ${i}`, suit: "KOPE", showUsername: i % 2 === 0});
   await assert.rejects(sendSaying(P(5), {text: `${tag} još jedna`, suit: "SPADE", showUsername: true}), (e: Error) => e.message === TOO_MANY_PENDING);
   await sendSaying(P(7), {text: `${tag} izreka obrisanog`, suit: "BATE", showUsername: true});
-  // 120 characters at most
-  await assert.rejects(sendSaying(P(7), {text: "x".repeat(121), suit: "SPADE", showUsername: true}), /najviše 120 znakova/);
+  // 80 characters at most (Bela's DECISIONS 144)
+  await assert.rejects(sendSaying(P(7), {text: "x".repeat(81), suit: "SPADE", showUsername: true}), /najviše 80 znakova/);
   const mine = (await adminSayings()).filter((s) => s.text.startsWith(tag));
   assert.ok(mine.every((s) => s.status === "PENDING"));
   const idOf = (text: string) => mine.find((s) => s.text === `${tag} ${text}`)!.id;

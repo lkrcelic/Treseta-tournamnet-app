@@ -2,6 +2,7 @@
 
 import type {BlokSeriesRow, BlokSideView, SayingView} from "@/app/_interfaces/blok";
 import {forSide, type Pair} from "@/app/_lib/blok/rules";
+import {SAYING_BOX, SAYING_LINE_HEIGHT, sayingAuthor, sayingStep} from "@/app/_lib/blok/saying";
 import {pairName, settingsLabel, shortDate, sideInitials, tallyLeader} from "@/app/_lib/blok/view";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, teamColor, teamOnNavy, tint} from "@/app/_styles/tokens";
@@ -192,12 +193,28 @@ export function SuitMark({suit, height}: {suit: SayingView["suit"]; height: numb
   );
 }
 
-// Izreka dana (BlokA2Izreka, BlokIzrekaPotpis): the suit next to the saying, @username under it; + for a logged-in
-// player (answer 41). The card keeps its height, so the screen doesn't jump from one day to the next.
+// Izreka dana (option B of the user's 9.12. proposals, DECISIONS 144): the saying, smaller in steps by its length
+// (sayingStep), in a box that is always as high, so the card never jumps from one day to the next; under it the author,
+// or "@anonimni igrač"; and the suit, big, turned and cut by the card's bottom right corner. The saying stops left of
+// the suit. + for a logged-in player (answer 41). Nova izreka shows the same card as its preview.
+// Each suit's picture has its own size and turn (the user, 9.12.): pik and tref are tall and narrow. Treseta: Bela's
+// sizes for the suits until Treseta has pictures of its own (Kope as herc, Dinari as karo, Špade as pik, Bate as tref);
+// until then the suit is SuitMark's tile, turned in the corner as the picture would be.
+const BIG_SUIT: Record<SayingView["suit"], {height: number; right: number; bottom: number; turn: number}> = {
+  KOPE: {height: 84, right: -14, bottom: -19, turn: -12},
+  DINARI: {height: 93, right: -14, bottom: -22, turn: -12},
+  SPADE: {height: 102, right: -8, bottom: -32, turn: -20},
+  BATE: {height: 103, right: -4, bottom: -30, turn: -20},
+};
+// the room the saying leaves on its right for the suit
+const SAYING_SUIT_ROOM = 62;
+
 export function SayingCard({saying, addHref}: {saying: SayingView; addHref: string | null}) {
+  const step = sayingStep(saying.text.length);
+  const big = BIG_SUIT[saying.suit];
   return (
-    <Box component="section" aria-label="Izreka dana" sx={{flex: "none", background: color.white, borderRadius: "24px", boxShadow: shadow.card, minHeight: 180, boxSizing: "border-box", p: "18px 20px", display: "flex", flexDirection: "column", gap: "12px"}}>
-      <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 24}}>
+    <Box component="section" aria-label="Izreka dana" sx={{flex: "none", position: "relative", overflow: "hidden", background: color.white, borderRadius: "24px", boxShadow: shadow.card, boxSizing: "border-box", p: "14px 20px", display: "flex", flexDirection: "column", gap: "6px"}}>
+      <Box sx={{position: "relative", zIndex: 1, display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 24}}>
         <Box component="h2" sx={{m: 0, fontSize: 12, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}>
           Izreka dana
         </Box>
@@ -212,18 +229,16 @@ export function SayingCard({saying, addHref}: {saying: SayingView; addHref: stri
           </Box>
         )}
       </Box>
-      <Box sx={{flex: 1, minHeight: 0, display: "flex", alignItems: "center", gap: "14px"}}>
-        <SuitMark suit={saying.suit} height={56} />
-        <Box sx={{display: "flex", flexDirection: "column", gap: "8px", minWidth: 0}}>
-          <Box component="p" sx={{m: 0, fontFamily: font.display, fontWeight: 800, fontSize: saying.text.length > 70 ? 19 : 23, lineHeight: 1.15, overflowWrap: "anywhere"}}>
-            „{saying.text}”
-          </Box>
-          {saying.username && (
-            <Box component="span" sx={{fontSize: 14, fontWeight: 600, color: color.muted}}>
-              @{saying.username}
-            </Box>
-          )}
+      <Box sx={{position: "relative", zIndex: 1, height: SAYING_BOX, pr: `${SAYING_SUIT_ROOM}px`, display: "flex", alignItems: "center"}}>
+        <Box component="p" sx={{m: 0, width: "100%", fontFamily: font.display, fontWeight: 800, fontSize: step.size, lineHeight: SAYING_LINE_HEIGHT, overflowWrap: "anywhere"}}>
+          „{saying.text || "…"}”
         </Box>
+      </Box>
+      <Box component="span" sx={{position: "relative", zIndex: 1, height: 24, display: "flex", alignItems: "flex-end", pr: `${SAYING_SUIT_ROOM}px`, fontSize: 14, fontWeight: 600, lineHeight: "21px", color: color.muted, overflowWrap: "anywhere"}}>
+        {sayingAuthor(saying.username)}
+      </Box>
+      <Box aria-hidden sx={{position: "absolute", right: big.right, bottom: big.bottom, display: "block", transform: `rotate(${big.turn}deg)`}}>
+        <SuitMark suit={saying.suit} height={big.height} />
       </Box>
     </Box>
   );

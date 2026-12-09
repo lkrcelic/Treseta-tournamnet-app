@@ -60,3 +60,56 @@ test("igrač šalje izreke, admin jednu odobrava, a drugu odbija na računalu, a
     for (const o of others) await db.saying.update({where: {id: o.id}, data: {status: "APPROVED", decided_at: o.decided_at}});
   }
 });
+
+// Izreka dana's card (DECISIONS 144): the saying gets smaller by its length (23 px short, 15 px at the full 80
+// characters) in a box that is always as high, so the card is as high for any saying; an author who hid their username
+// is "@anonimni igrač", on Blok and in Nova izreka's preview, which is the same card.
+test("Izreka dana je jednako visoka za kratku i punu izreku, a bez imena piše @anonimni igrač", async ({as, db, world, healthy}) => {
+  const [author] = blokPlayers(world, 3, 1);
+  const short = "Tko ne zove, taj ne pije.";
+  const full = "Kad imaš napolu u ruci, nemoj se žuriti, već strpljivo čekaj da se partner javi.";
+  expect(full.length).toBe(80);
+  await db.saying.deleteMany({where: {author_id: author.id}});
+  const others = await db.saying.findMany({where: {status: "APPROVED"}, select: {id: true, decided_at: true}});
+  await db.saying.updateMany({where: {id: {in: others.map((o) => o.id)}}, data: {status: "PENDING", decided_at: null}});
+  try {
+    const mine = await db.saying.create({data: {text: short, suit: "SPADE", author_id: author.id, show_username: false, status: "APPROVED", decided_at: new Date()}});
+    const guest = await as("guest");
+    await guest.goto("/blok/mi-vi/nova");
+    await guest.getByRole("button", {name: "Kreni"}).click();
+    await guest.goto("/blok");
+    const card = guest.getByRole("region", {name: "Izreka dana"});
+    const saying = card.getByRole("paragraph");
+    await expect(saying).toHaveText(`„${short}”`);
+    await expect(card).toContainText("@anonimni igrač");
+    await expect(saying).toHaveCSS("font-size", "23px");
+    const shortHeight = (await card.boundingBox())!.height;
+
+    await db.saying.update({where: {id: mine.id}, data: {text: full, show_username: true}});
+    await guest.reload();
+    await expect(saying).toHaveText(`„${full}”`);
+    await expect(card).toContainText(`@${author.username}`);
+    await expect(card).not.toContainText("anonimni");
+    await expect(saying).toHaveCSS("font-size", "15px");
+    // three lines of 15 px at most, and the card is not a pixel higher than with the short saying
+    expect((await saying.boundingBox())!.height).toBeLessThanOrEqual(53);
+    expect(Math.abs((await card.boundingBox())!.height - shortHeight)).toBeLessThan(1);
+    await healthy(guest);
+
+    // Nova izreka: the preview is the same card, "@anonimni igrač" once Prikaži moj username is off, and 80 at most
+    const page = await as(author.username);
+    await page.goto("/blok/izreka");
+    await page.getByRole("textbox", {name: "Izreka"}).fill(`${full} i još`);
+    await expect(page.getByRole("textbox", {name: "Izreka"})).toHaveValue(full);
+    await expect(page.getByText("80 / 80")).toBeVisible();
+    const preview = page.getByRole("region", {name: "Izreka dana"});
+    await expect(preview).toContainText(`@${author.username}`);
+    await page.getByRole("switch", {name: /Prikaži moj username/}).click();
+    await expect(preview).toContainText("@anonimni igrač");
+    await expect(preview.getByRole("paragraph")).toHaveCSS("font-size", "15px");
+    await healthy(page);
+  } finally {
+    await db.saying.deleteMany({where: {author_id: author.id}});
+    for (const o of others) await db.saying.update({where: {id: o.id}, data: {status: "APPROVED", decided_at: o.decided_at}});
+  }
+});

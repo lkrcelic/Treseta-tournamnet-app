@@ -5,7 +5,8 @@ import type {SayingView} from "@/app/_interfaces/blok";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import useAuthStore from "@/app/_store/authStore";
 import {color, font, shadow} from "@/app/_styles/tokens";
-import {SUIT_NAME, SuitMark} from "@/app/_ui/blok/BlokParts";
+import {SAYING_MAX} from "@/app/_lib/blok/saying";
+import {SayingCard, SUIT_NAME, SuitMark} from "@/app/_ui/blok/BlokParts";
 import {BlokSubPage, SectionTitle} from "@/app/_ui/blok/Settings";
 import {ActionBar, buttonBase, ErrorNote, OutlineButton, PrimaryButton, Screen, SwitchRow} from "@/app/_ui/sp";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
@@ -13,31 +14,12 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import {Box} from "@mui/material";
 import React, {useState} from "react";
 
-// Nova izreka (canvas BlokIzrekaBojaA, note izr): up to 120 characters, the card's suit (Treseta's: Špade · Kope · Bate · Dinari, the
-// picked one cream with a navy edge), Prikaži moj username (on by default), how it will look, and Pošalji izreku → Hvala
-// (BlokIzrekaPoslano). It waits for an admin (decision 2), then takes its turn as Izreka dana (answer 18). Needs a
-// login.
+// Nova izreka (canvas BlokIzrekaBojaA, note izr): up to 80 characters (SAYING_MAX, DECISIONS 144), the card's suit
+// (Treseta's: Špade · Kope · Bate · Dinari, the picked one cream with a navy edge), Prikaži moj username (on by default), how it will
+// look (the Izreka dana card itself, as Blok shows it), and Pošalji izreku → Hvala (BlokIzrekaPoslano). It waits for an
+// admin (decision 2), then takes its turn as Izreka dana (answer 18). Needs a login.
 
-const MAX = 120;
 const SUITS: SayingView["suit"][] = ["SPADE", "KOPE", "BATE", "DINARI"];
-
-function SayingPreview({text, suit, username}: {text: string; suit: SayingView["suit"]; username: string | null}) {
-  return (
-    <Box sx={{display: "flex", alignItems: "center", gap: "12px"}}>
-      <SuitMark suit={suit} height={44} />
-      <Box sx={{display: "flex", flexDirection: "column", gap: "8px", minWidth: 0}}>
-        <Box component="span" sx={{fontFamily: font.display, fontSize: 19, fontWeight: 800, lineHeight: 1.15, overflowWrap: "anywhere"}}>
-          „{text.trim() || "…"}”
-        </Box>
-        {username && (
-          <Box component="span" sx={{fontSize: 14, fontWeight: 600, color: color.muted}}>
-            @{username}
-          </Box>
-        )}
-      </Box>
-    </Box>
-  );
-}
 
 export default function NewSayingPage() {
   const router = useTransitionRouter();
@@ -77,8 +59,8 @@ export default function NewSayingPage() {
             Izreka je poslana. Kad je admin odobri i dođe na red, bit će izreka dana na Bloku{sent.username ? ", s tvojim usernameom" : ""}.
           </Box>
         </Box>
-        <Box sx={{background: color.white, borderRadius: "22px", boxShadow: shadow.card, p: "16px 18px", mt: "10px"}}>
-          <SayingPreview {...sent} />
+        <Box sx={{mt: "10px"}}>
+          <SayingCard saying={sent} addHref={null} />
         </Box>
         <Box sx={{flex: 1}} />
         <OutlineButton onClick={() => setSent(null)}>Dodaj još jednu</OutlineButton>
@@ -94,7 +76,7 @@ export default function NewSayingPage() {
         <Box
           component="textarea"
           aria-label="Izreka"
-          maxLength={MAX}
+          maxLength={SAYING_MAX}
           rows={2}
           value={text}
           placeholder="Npr. Tko ne broji karte, broji tuđe pobjede."
@@ -102,7 +84,7 @@ export default function NewSayingPage() {
           sx={{width: "100%", border: 0, outline: 0, resize: "none", background: "none", font: "inherit", fontFamily: font.display, fontSize: 20, fontWeight: 800, lineHeight: 1.25, color: color.ink, p: 0}}
         />
         <Box component="span" aria-live="polite" sx={{position: "absolute", right: 14, bottom: 8, fontSize: 12, color: color.muted}}>
-          {text.length} / {MAX}
+          {text.length} / {SAYING_MAX}
         </Box>
       </Box>
       <SectionTitle>Boja karte</SectionTitle>
@@ -131,17 +113,12 @@ export default function NewSayingPage() {
             Prikaži moj username
           </Box>
           <Box component="span" sx={{fontSize: 13, color: color.muted}}>
-            {showName && username ? `Ispod izreke piše @${username}` : "Izreka ide bez imena"}
+            {showName && username ? `Ispod izreke piše @${username}` : "Ispod izreke piše @anonimni igrač"}
           </Box>
         </Box>
       </SwitchRow>
       <SectionTitle>Ovako će izgledati</SectionTitle>
-      <Box sx={{background: color.paper2, borderRadius: "20px", border: `1px solid ${color.line}`, p: "14px 16px", display: "flex", flexDirection: "column", gap: "8px"}}>
-        <Box component="span" sx={{fontSize: 11, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}>
-          Izreka dana
-        </Box>
-        <SayingPreview text={text} suit={suit} username={showName ? username : null} />
-      </Box>
+      <SayingCard saying={{text: text.trim(), suit, username: showName ? username : null}} addHref={null} />
       <ActionBar
         note={
           <Box component="span" sx={{display: "inline-flex", alignItems: "center", gap: "6px"}}>

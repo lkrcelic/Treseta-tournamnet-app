@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {parseHandAdd, parseSaying, parseSettings} from "@/app/_interfaces/blok";
 
-// What Trešeta blok's routes take from a phone: a saying of 1–120 characters, a target of 31, 41 or 51, a hand with two
+// What Trešeta blok's routes take from a phone: a saying of 1–80 characters, a target of 31, 41 or 51, a hand with two
 // sides' points and zvanja (counts of 3 and 4); anything else is refused before it reaches the rules
 
-test("an izreka has 1 to 120 characters, without the spaces around it", () => {
-  assert.equal(parseSaying({text: "x".repeat(120), suit: "KOPE", showUsername: true}).text.length, 120);
+test("an izreka has 1 to 80 characters, without the spaces around it", () => {
+  assert.equal(parseSaying({text: "x".repeat(80), suit: "KOPE", showUsername: true}).text.length, 80);
   assert.equal(parseSaying({text: "  Tko ne napne, taj ne zna.  ", suit: "SPADE", showUsername: false}).text, "Tko ne napne, taj ne zna.");
-  assert.throws(() => parseSaying({text: "x".repeat(121), suit: "KOPE", showUsername: true}), /najviše 120 znakova/);
+  assert.throws(() => parseSaying({text: "x".repeat(81), suit: "KOPE", showUsername: true}), /najviše 80 znakova/);
   assert.throws(() => parseSaying({text: "   ", suit: "KOPE", showUsername: true}), /Upiši izreku/);
   // a suit of Treseta's cards only (Bela's HERC isn't one)
   assert.throws(() => parseSaying({text: "Trešeta", suit: "HERC", showUsername: true}));

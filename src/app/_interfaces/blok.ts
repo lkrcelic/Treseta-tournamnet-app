@@ -2,6 +2,7 @@ import {z} from "zod";
 import {CUSTOM_HAND_MAX, type Side} from "@/app/_lib/game/scoring";
 import type {BlokHand, BlokHandInput as BlokHandInputType, BlokTarget, Pair, SideStats} from "@/app/_lib/blok/rules";
 import {BLOK_TARGETS} from "@/app/_lib/blok/rules";
+import {SAYING_MAX, SAYING_TOO_LONG} from "@/app/_lib/blok/saying";
 
 // Trešeta blok's requests and answers (Bela's REDESIGN_PLAN.md package 5, on Treseta's hand). Pairs are in the serija's own side order (1, 2);
 // viewerSide says which of them is the viewer's, and the screens draw that one on the left.
@@ -39,7 +40,7 @@ export const BlokNewSeriesRequest = z.object({team1Id: id, team2Id: id, target, 
 export const BlokNewTeamRequest = z.object({name: z.string().trim().min(1, "Upiši ime ekipe.").max(100), partnerId: id});
 
 export const SayingRequest = z.object({
-  text: z.string().trim().min(1, "Upiši izreku.").max(120, "Izreka može imati najviše 120 znakova."),
+  text: z.string().trim().min(1, "Upiši izreku.").max(SAYING_MAX, SAYING_TOO_LONG),
   suit: z.enum(["SPADE", "KOPE", "BATE", "DINARI"]),
   showUsername: z.boolean(),
 });
