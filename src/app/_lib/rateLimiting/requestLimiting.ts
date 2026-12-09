@@ -1,36 +1,44 @@
 import {NextRequest} from "next/server";
 
-const MAX_REQUESTS = 1000; 
-const TIME_WINDOW = 1 * 60 * 1000; // minute * seconds * miliseconds
+export const MAX_REQUESTS = 1000;
+export const TIME_WINDOW = 1 * 60 * 1000; // minute * seconds * miliseconds
 
-const rateLimitStore = new Map<string, {count: number; lastRequest: number}>();
+// The window starts at a client's first request and does not move with later ones,
+// so steady traffic under the limit never adds up to a block (#4)
+const rateLimitStore = new Map<string, {count: number; windowStart: number}>();
 
-async function apiRateLimiter(request: NextRequest): Promise<boolean> {
-  const key = request.ip || request.headers.get("x-forwarded-for")?.split(",")[0] || "anonymous";
-  const now = Date.now();
+type RequestLike = {ip?: string; headers: {get(name: string): string | null}};
+
+// Without an address (next dev/start with no proxy) every client shares "anonymous";
+// on Vercel request.ip is always set
+export function apiRequestKey(request: RequestLike): string {
+  return request.ip || request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "anonymous";
+}
+
+// Counts one request of `key` at `now`; false when the client has used up its window
+export function countApiRequest(key: string, now: number = Date.now()): boolean {
   if (rateLimitStore.size >= 1000) {
     // drop finished windows so the in-memory store doesn't grow forever
     rateLimitStore.forEach((entry, storedKey) => {
-      if (now - entry.lastRequest > TIME_WINDOW) rateLimitStore.delete(storedKey);
+      if (now - entry.windowStart > TIME_WINDOW) rateLimitStore.delete(storedKey);
     });
   }
 
-  const entry = rateLimitStore.get(key) || {count: 0, lastRequest: now};
-  if (now - entry.lastRequest > TIME_WINDOW) {
-    rateLimitStore.set(key, {count: 1, lastRequest: now});
+  const entry = rateLimitStore.get(key);
+  if (!entry || now - entry.windowStart > TIME_WINDOW) {
+    rateLimitStore.set(key, {count: 1, windowStart: now});
     return true;
   }
 
-  if (entry.count >= MAX_REQUESTS) {
-    return false;
-  }
-
+  if (entry.count >= MAX_REQUESTS) return false;
   entry.count++;
-  entry.lastRequest = now;
-  rateLimitStore.set(key, entry);
   return true;
 }
 
+export function trackedApiClients(): number {
+  return rateLimitStore.size;
+}
+
 export async function isApiLimited(request: NextRequest): Promise<boolean> {
-  return !(await apiRateLimiter(request));
+  return !countApiRequest(apiRequestKey(request));
 }
