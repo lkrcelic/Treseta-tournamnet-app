@@ -8,6 +8,7 @@ import useGuestSheet from "@/app/_store/guestSheetStore";
 import {color, font, shadow} from "@/app/_styles/tokens";
 import {ChoiceCard, MiViMark, NotRatedNote, OpenGameCard, SayingCard, ScoreSheetDrawing, SeriesRowCard} from "@/app/_ui/blok/BlokParts";
 import {bringDeviceMiVi, deviceSeriesRow, useSignedIn} from "@/app/_ui/blok/data";
+import InstallSheet from "@/app/_ui/install/InstallSheet";
 import {PlayerTabPage} from "@/app/_ui/shell/PlayerTabPage";
 import {ErrorNote, LoadingRows, rowFocus} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
@@ -20,9 +21,19 @@ import React, {useCallback, useEffect, useState} from "react";
 // Izreka dana when none is unfinished, Nova partija, and every serija newest played first (answer 44); a serija's row
 // opens its unfinished partija, else its last partija's win screen (DECISIONS 125). A guest's Mi · Vi lives on the
 // phone and goes to the account after logging in (answers 8, 42). Public. The computer has no Blok (answer 15) and
-// goes to its Početna.
+// goes to its Početna. Opened in the phone's browser, the install sheet comes up here as on Početna (same week-long
+// snooze after Nastavi u pregledniku), since Blok is often the first page a guest opens.
 
 export default function BlokPage() {
+  return (
+    <>
+      <BlokContent />
+      <InstallSheet />
+    </>
+  );
+}
+
+function BlokContent() {
   const signedIn = useSignedIn();
   const showGuestSheet = useGuestSheet((s) => s.show);
   const [rows, setRows] = useState<BlokSeriesRow[] | null>(null);

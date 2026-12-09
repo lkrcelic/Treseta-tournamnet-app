@@ -6,6 +6,7 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 
 | Tok | Uloga | Test |
 | --- | --- | --- |
+| Blok u pregledniku mobitela nudi instalaciju aplikacije kao Početna; Nastavi u pregledniku je skloni na tjedan i na Bloku | gost | `blok/blok-instalacija.spec.ts` › Blok u pregledniku nudi instalaciju aplikacije … |
 | Prijava kroz API i Početna | igrač | `tests/smoke/baza.spec.ts` › a player logged in through the API lands on Početna |
 | Novo kolo → Tko igra večeras → Kreiraj → Skica → Odobri sva → Objavi → Dnevni poredak | admin | `tests/liga/c1-novo-kolo.spec.ts` › the admin creates tonight's Kolo with Novo kolo, approves and publishes it, and Dnevni poredak shows it |
 | Skica s ekipom koja više nije tu (Odlazimo nakon Skice): Objavi odbijen, Skica je imenuje, objava kad je ekipa opet tu (Belin DECISIONS 121) | admin, igrač | `tests/liga/c1-skica-nije-tu.spec.ts` › ekipa iz odobrene Skice koja stisne Odlazimo: Objavi je odbijen, Skica je imenuje i ne da objaviti dok ekipa nije opet tu |
