@@ -97,7 +97,11 @@ test("the round's wins count finished matches with a winner", () => {
 
 test("Custom takes 0–99 for each team, and at least one team's points", () => {
   assert.deepEqual(manualFields("", ""), {bad: false, points: null});
-  assert.deepEqual(manualFields("12", ""), {bad: false, points: null});
+  // an empty field shows the placeholder "0" and counts as 0, so 13 : 0 saves straight away (Bela #132)
+  assert.deepEqual(manualFields("13", ""), {bad: false, points: [13, 0]});
+  assert.deepEqual(manualFields("", "12"), {bad: false, points: [0, 12]});
+  assert.deepEqual(manualFields("0", ""), {bad: false, points: null});
+  assert.deepEqual(manualFields("12a", ""), {bad: true, points: null});
   assert.deepEqual(manualFields("12", "38"), {bad: false, points: [12, 38]});
   assert.deepEqual(manualFields("0", "0"), {bad: false, points: null});
   assert.deepEqual(manualFields("99", "0"), {bad: false, points: [99, 0]});
