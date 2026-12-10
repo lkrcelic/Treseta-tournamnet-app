@@ -4,7 +4,7 @@ import {prisma} from "@/app/_lib/prisma";
 import {attentionFor} from "@/app/_lib/service/tournament/attention";
 import {syncTournament} from "@/app/_lib/service/tournament/clock";
 import {answerAttendance} from "@/app/_lib/service/tournament/attendance";
-import {leagueNight} from "@/app/_lib/dates";
+import {leagueDate, leagueNight} from "@/app/_lib/dates";
 import {NO_SHOW_ASK_MS, NO_SHOW_SKIP_MS, NO_SHOW_UNLOCK_MS} from "@/app/_lib/tournamentDay";
 
 // The players' check on a tournament day (#127) against a real Postgres: which table is asked "Jesu li … za stolom?",
@@ -115,7 +115,8 @@ test("a player whose tournament is tomorrow gets the quiet answer, even with a t
   const other = await player("tmrb");
   const mine = await team("tmr A", viewer.id);
   const theirs = await team("tmr B", other.id);
-  const tomorrow = new Date(leagueNight(now).getTime() + 24 * 60 * 60_000);
+  // the calendar day after today's: between 00:00 and 08:00 the league night's next day is today, a tournament day
+  const tomorrow = new Date(leagueDate(now).getTime() + 24 * 60 * 60_000);
   const tournamentId = await tournament("tomorrow", [mine, theirs], {date: tomorrow});
   await table(tournamentId, mine, theirs, minutesAgo(5), 1, tomorrow);
   assert.deepEqual(await attentionFor(viewer, now), {now: now.toISOString(), prompt: null, notices: [], poll_in: 600});
