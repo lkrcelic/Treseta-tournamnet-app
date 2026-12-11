@@ -17,21 +17,33 @@ export function teamTag(team: {ban?: PlayBan | null; inactive?: boolean}): TeamT
 
 export type TeamChipView = {label: string; tone: "green" | "muted" | "red"; title?: string};
 
-// Novo kolo's two chips beside a team: its tag (above) and, after it, on a night with Potvrda dolaska (arrivalNight)
-// whether it came ("Tu · 19:42", "Otišla · 22:10", "Nije potvrdila"); fewer than two active players adds "1 igrač" in
-// red (#41, withShortTeam). A banned team has its tag only: it can't play, so its arrival says nothing.
-export function roundTeamChips(
-  team: {ban?: PlayBan | null; inactive: boolean; activePlayers?: number},
-  arrivalNight: boolean,
-  arrival: LeagueArrivalView | undefined
-): {tag: TeamTag | null; chip: TeamChipView | null} {
-  const tag = teamTag(team);
-  if (team.ban) return {tag, chip: null};
-  return {tag, chip: withShortTeam(arrivalNight ? arrivalChip(arrival) : null, team.activePlayers, false)};
+// A team's arrival tonight, as Novo kolo's Dolazak shows it (DECISIONS 146): here ("Tu · 19:42"), not confirmed, or
+// gone ("Otišla · 22:10"). title: who did it, for a hover.
+export type ArrivalState = "here" | "none" | "left";
+export type ArrivalStatusView = {state: ArrivalState; label: string; title?: string};
+
+export function arrivalStatus(a: LeagueArrivalView | undefined): ArrivalStatusView {
+  if (a?.here) return {state: "here", label: `Tu · ${leagueClock(new Date(a.arrived_at))}`, title: a.by_admin ? "Označio organizator" : `Potvrdio ${a.by ?? "igrač"}`};
+  if (a?.left_at) return {state: "left", label: `Otišla · ${leagueClock(new Date(a.left_at))}`, title: a.left_by_admin ? "Označio organizator" : "Ekipa je stisnula Odlazimo"};
+  return {state: "none", label: "Nije potvrdila"};
 }
 
-function arrivalChip(a: LeagueArrivalView | undefined): TeamChipView {
-  if (a?.here) return {label: `Tu · ${leagueClock(new Date(a.arrived_at))}`, tone: "green", title: a.by_admin ? "Uključio organizator" : `Potvrdio ${a.by ?? "igrač"}`};
-  if (a?.left_at) return {label: `Otišla · ${leagueClock(new Date(a.left_at))}`, tone: "muted", title: a.left_by_admin ? "Isključio organizator" : "Ekipa je stisnula Odlazimo"};
-  return {label: "Nije potvrdila", tone: "muted"};
+// The one button beside it, the only thing that changes it: Potvrdi dolazak → Otišli (→ Vrati ekipu, if it was a
+// mistake). here: what the button makes the team.
+export type ArrivalActionView = {label: string; title: string; here: boolean};
+
+export function arrivalAction(state: ArrivalState): ArrivalActionView {
+  if (state === "here") return {label: "Otišli", title: "Ekipa je otišla: ne igra sljedeća kola", here: false};
+  if (state === "left") return {label: "Vrati ekipu", title: "Vrati ekipu među one koji su tu", here: true};
+  return {label: "Potvrdi dolazak", title: "Označi da je ekipa došla", here: true};
+}
+
+// Novo kolo's two chips beside a team on the phone: its tag (above) and, after it, whether it came ("Tu · 19:42",
+// "Otišla · 22:10", "Nije potvrdila"); fewer than two active players adds "1 igrač" in red (#41, withShortTeam). A
+// banned team has its tag only: it can't play, so its arrival says nothing.
+export function roundTeamChips(team: {ban?: PlayBan | null; inactive: boolean; activePlayers?: number}, arrival: LeagueArrivalView | undefined): {tag: TeamTag | null; chip: TeamChipView | null} {
+  const tag = teamTag(team);
+  if (team.ban) return {tag, chip: null};
+  const status = arrivalStatus(arrival);
+  return {tag, chip: withShortTeam({label: status.label, tone: status.state === "here" ? "green" : "muted", title: status.title}, team.activePlayers, false)};
 }

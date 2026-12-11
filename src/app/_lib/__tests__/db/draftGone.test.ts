@@ -10,8 +10,9 @@ import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 // Odlazimo or was switched off in Novo kolo before Objavi is named in the Skica, and Objavi refuses an approved round
 // that seats it and publishes nothing, as a tournament refuses a stale draft (DECISIONS 71); once the team is here
 // again the Skica goes out. Objavi holds the arrivals' lock, so a button pressed while it runs counts. Only tonight's
-// night with a start time asks; the bye is no team that comes. The clock is 19:30 in Zagreb on 29.11.; the night
-// starts at 20:00, Tu smo opens at 19:00. Run with `npm run test:db` on a throwaway database.
+// night asks, with a start time or without one (DECISIONS 146); the bye is no team that comes. The clock is 19:30 in
+// Zagreb on 29.11.; the night starts at 20:00, Tu smo opens at 19:00. Run with `npm run test:db` on a throwaway
+// database.
 
 const tag = `dg${Date.now()}`;
 const NIGHT = "2026-11-29";
@@ -153,9 +154,18 @@ test("the bye is no team that comes: a Skica with Slobodna runda goes out", asyn
   assert.deepEqual(await statuses(leagueId), ["PUBLISHED", "PUBLISHED"]);
 });
 
-test("a night without a start time has no Potvrda dolaska: nobody confirmed, and the Skica goes out", async () => {
+// changed by DECISIONS 146: every league confirms arrivals, a night without a start time through the admin's Potvrdi
+// dolazak (it used to let such a Skica out with nobody confirmed)
+test("a night without a start time asks too: nobody confirmed holds Objavi; the admin's Potvrdi dolazak lets the Skica out", async () => {
   const leagueId = leagues[1];
   await approvedSkica(leagueId);
+  assert.deepEqual((await getDraftNight(leagueId, NIGHT))!.gone, teams);
+  const all = `${tag} Lav, ${tag} Orao, ${tag} Vuk i ${tag} Zec`;
+  await assert.rejects(publishNight(leagueId, NIGHT), {
+    message: `Skica se ne može objaviti. Nakon što je skica složena, ${all} više nisu tu. Uredi stolove ili odbaci skicu pa složi kolo ponovo.`,
+  });
+  assert.deepEqual(await statuses(leagueId), ["APPROVED", "APPROVED"]);
+  await setArrivals(leagueId, teams, true);
   assert.deepEqual((await getDraftNight(leagueId, NIGHT))!.gone, []);
   await publishNight(leagueId, NIGHT);
   assert.deepEqual(await statuses(leagueId), ["PUBLISHED", "PUBLISHED"]);

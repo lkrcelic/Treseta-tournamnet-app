@@ -2,7 +2,7 @@ import {Prisma} from "@prisma/client";
 import {prisma} from "@/app/_lib/prisma";
 import {leagueClock, leagueNightString} from "@/app/_lib/dates";
 import {effectiveTime} from "@/app/_lib/nights";
-import {arrivalEffect, asksAdmin, isHere, LeagueArrivalAction, lastRoundOut, leagueArrivalPhase, leagueArrivalWindow, LeagueArrivalWindow, nightPlayedOut, placeKolos} from "@/app/_lib/leagueArrival";
+import {arrivalEffect, asksAdmin, isHere, LeagueArrivalAction, lastRoundOut, leagueArrivalPhase, leagueArrivalWindow, LeagueArrivalWindow, nightPlayedOut, notHereRefusal, placeKolos} from "@/app/_lib/leagueArrival";
 import {isSlot, Slot} from "@/app/_lib/locations";
 import {LeagueArrivals, LeagueArrivalTimes, LeagueArrivalView, MyLeagueArrival} from "@/app/_interfaces/leagueArrival";
 import {displayName} from "@/app/_lib/players/names";
@@ -12,8 +12,10 @@ import {NotFoundError} from "@/app/_lib/service/admin/tables";
 import {isByeTeam} from "@/app/_lib/bye";
 
 // Potvrda dolaska in the league (DECISIONS #73): Tu smo on a night of the league that has a start time, from half an
-// hour before it until 08:00; Ipak otkazujemo before the start and Odlazimo after it; and the admin's switches in Novo
-// kolo, which mark a team here or not.
+// hour before it until 08:00; Ipak otkazujemo before the start and Odlazimo after it; and the admin's Potvrdi dolazak,
+// Otišli and Vrati ekipu in Novo kolo, on any night of any league (DECISIONS 146): a Kolo is made only of the teams
+// that are here. On a night played at two places (DECISIONS #98) only a
+// team that Podjela put at one of them can come, and each place counts its own Kola.
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -217,17 +219,25 @@ export async function teamArrivalAction(leagueId: number, teamId: number, viewer
   });
 }
 
-// Skica (DECISIONS 121): of these teams, the ones that aren't here tonight (no Tu smo, or it left). Only tonight's night
-// of a league with Potvrda dolaska asks, the one Novo kolo pairs the teams that are here on; on another night, or one
-// without a start time, every team may play. The bye isn't a team that comes.
+// Novo kolo and Skica (DECISIONS 121, 146): of these teams, the ones that aren't here tonight (no Tu smo nor Potvrdi
+// dolazak, or it left). Only tonight's night asks, the one Novo kolo pairs the teams that are here on; on another night
+// every team may play. The bye isn't a team that comes.
 export async function notHereTonight(leagueId: number, night: string, teamIds: number[], db: Db = prisma, now = new Date()): Promise<number[]> {
   const ids = Array.from(new Set(teamIds.filter((id) => !isByeTeam(id))));
   if (ids.length === 0) return [];
-  const tonight = await tonightOf(leagueId, now, db);
-  if (!tonight?.window || tonight.night !== night) return [];
+  if (night !== leagueNightString(now)) return [];
   const rows = await db.leagueArrival.findMany({where: {league_id: leagueId, night: nightValue(night), team_id: {in: ids}}, select: {team_id: true, left_at: true}});
   const byTeam = new Map(rows.map((r) => [r.team_id, r]));
   return ids.filter((id) => !isHere(byTeam.get(id)));
+}
+
+// Novo kolo refuses a team that isn't here tonight (DECISIONS 146), naming the teams, so a Kolo is made only of the
+// teams the admin or their phones confirmed
+export async function assertHereTonight(leagueId: number, teamIds: number[], db: Db = prisma, now = new Date()): Promise<void> {
+  const gone = await notHereTonight(leagueId, leagueNightString(now), teamIds, db, now);
+  if (gone.length === 0) return;
+  const names = await db.team.findMany({where: {team_id: {in: gone}}, select: {team_name: true}});
+  throw new InvalidResultError(notHereRefusal(names.map((t) => t.team_name)));
 }
 
 // The card of one team (after its button), read inside the button's transaction
@@ -241,34 +251,32 @@ async function myTonightFor(tx: Tx, leagueId: number, teamId: number, night: str
   return {night, ...timesOf(window), arrival: row ? view(row) : null, last_round: last.has(placeKey(leagueId, slot)), two_places: places.two.has(leagueId), slot};
 }
 
-// The admin's Novo kolo: tonight's window (null: the league doesn't play tonight, or the night has no start time) and
-// the arrival of every team that came. slot: on a night with two places, only the teams Podjela put at that place (a
-// team that moved counts where it is now); on a one-place night it changes nothing.
+// The admin's Novo kolo: tonight's window (null: the league doesn't play tonight, or the night has no start time, so
+// only the admin confirms) and the arrival of every team that came. slot: on a night with two places, only the teams
+// Podjela put at that place (a team that moved counts where it is now); on a one-place night it changes nothing.
 export async function leagueArrivals(leagueId: number, now = new Date(), db: Db = prisma, slot?: Slot): Promise<LeagueArrivals> {
   const tonight = await tonightOf(leagueId, now, db);
   const night = tonight?.night ?? leagueNightString(now);
-  if (!tonight?.window) return {night, window: null, teams: {}};
   const rows = await db.leagueArrival.findMany({where: {league_id: leagueId, night: nightValue(night)}, select: arrivalSelect});
   let shown = rows;
   if (slot != null) {
     const places = await tonightPlaces(rows, night, db);
     if (places.two.has(leagueId)) shown = rows.filter((r) => places.slots.get(teamKey(leagueId, r.team_id)) === slot);
   }
-  return {night, window: timesOf(tonight.window), teams: Object.fromEntries(shown.map((r) => [r.team_id, view(r)]))};
+  return {night, window: tonight?.window ? timesOf(tonight.window) : null, teams: Object.fromEntries(shown.map((r) => [r.team_id, view(r)]))};
 }
 
-// The admin's switches in Novo kolo (a team's own, or Označi sve) on a night with Potvrda dolaska, at any time of that
-// night: here marks the teams arrived (a team already here keeps its own Tu smo), not here takes them out of the next
-// Novo kolo as if they had left. Answers with the night's arrivals (slot: at that place, as leagueArrivals).
+// The admin's buttons in Novo kolo, tonight in any league, also without a start time or a night in Datumi (DECISIONS
+// 146): here marks the teams arrived (Potvrdi dolazak, Vrati ekipu; a team already here keeps its own Tu smo), not here
+// takes them out of the next Kolo as if they had left (Otišli). Answers with the
+// night's arrivals (slot: at that place, as leagueArrivals).
 export async function setArrivals(leagueId: number, teamIds: number[], here: boolean, now = new Date(), slot?: Slot): Promise<LeagueArrivals> {
   const ids = Array.from(new Set(teamIds));
   await prisma.$transaction(async (tx) => {
     await lockArrivals(tx, leagueId);
-    const tonight = await tonightOf(leagueId, now, tx);
-    if (!tonight?.window) throw new InvalidResultError("Večeras u ovoj ligi nema potvrde dolaska.");
     const inLeague = await tx.leagueTeam.count({where: {league_id: leagueId, team_id: {in: ids}}});
     if (inLeague !== ids.length) throw new InvalidResultError("Sve ekipe moraju biti iz ove lige.");
-    const night = nightValue(tonight.night);
+    const night = nightValue(leagueNightString(now));
     const rows = await tx.leagueArrival.findMany({where: {league_id: leagueId, night, team_id: {in: ids}}, select: {team_id: true, left_at: true}});
     const byTeam = new Map(rows.map((r) => [r.team_id, r]));
     for (const teamId of ids) {

@@ -1,5 +1,6 @@
-// C1's own setup: the league "E2E · Novo kolo" (leagues.newRound: 8 teams, no start time, so no Tu smo) with tonight
-// empty before and after each test, so every test builds its own Kolo and --repeat-each never meets the last one's.
+// C1's own setup: the league "E2E · Novo kolo" (leagues.newRound: 8 teams, no start time, so no Tu smo: the admin
+// confirms who came) with tonight empty before and after each test, nobody here, so every test builds its own Kolo and
+// --repeat-each never meets the last one's.
 import type {APIRequestContext} from "@playwright/test";
 import {ONBOARDED, type Db} from "./db";
 import {test as base} from "./fixtures";
@@ -32,10 +33,11 @@ export const test = base.extend<{night: Night; correction: CorrectionTable; newc
   night: async ({api, db, world}, use) => {
     const {id, name, tonight} = world.leagues.newRound;
     const admin = await api("admin");
-    // Novo kolo remembers the admin's choices for tonight (Broj kola, who sits out) on the server
+    // Novo kolo remembers the admin's choices for tonight (Broj kola) on the server, and who is here tonight
     const clear = async () => {
       await removeNight(admin, id, tonight!);
       await db.createRoundDraft.deleteMany({where: {league_id: id}});
+      await db.leagueArrival.deleteMany({where: {league_id: id}});
     };
     await clear();
     await use({league: {id, name}, night: tonight!, admin});

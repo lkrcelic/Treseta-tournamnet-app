@@ -1,9 +1,9 @@
 // Potvrda dolaska in the league (DECISIONS #73): on a night of the league that has a start time, a team says it has
 // come (Tu smo) from Okupljanje (without one, half an hour before the start; #80) until the night is over: when its
-// Broj kola are all finished (#94), at 08:00 at the latest. Novo kolo pairs the teams that
-// are here, and the admin's switches there mark a team here or not (a team without a phone). Before the start a team
-// takes its confirmation back (Ipak otkazujemo), after it it leaves (Odlazimo) and is out of the next Novo kolo; Tu smo
-// again brings it back. Framework free so it can be unit tested.
+// Broj kola are all finished (#94), at 08:00 at the latest. Novo kolo pairs the teams that are here, on every night
+// (DECISIONS 146), and the admin's buttons there mark a team here or not (a team without a phone, or a night without a
+// start time). Before the start a team takes its confirmation back (Ipak otkazujemo), after it it leaves (Odlazimo)
+// and is out of the next Novo kolo; Tu smo again brings it back. Framework free so it can be unit tested.
 import {leagueMoment, NIGHT_ENDS_AT_HOUR} from "@/app/_lib/dates";
 
 // without an Okupljanje, Tu smo opens this long before the night's start
@@ -109,4 +109,12 @@ export function arrivalEffect(phase: LeagueArrivalPhase, action: LeagueArrivalAc
   }
   if (!here) return "none";
   return phase === "started" || koloOut ? "leave" : "withdraw";
+}
+
+// Novo kolo refused (DECISIONS 146): the teams it was asked to pair that aren't here tonight, sorted, so the admin knows
+// whom to confirm (or whom another admin marked Otišli meanwhile)
+export function notHereRefusal(names: readonly string[]): string {
+  const sorted = [...names].sort((a, b) => a.localeCompare(b, "hr"));
+  const list = sorted.length > 1 ? `${sorted.slice(0, -1).join(", ")} i ${sorted[sorted.length - 1]}` : (sorted[0] ?? "");
+  return `Kolo nije kreirano: ${list} ${sorted.length > 1 ? "nisu tu" : "nije tu"}. Potvrdi dolazak ekipe koja je došla.`;
 }

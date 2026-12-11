@@ -222,7 +222,8 @@ export async function seedScenarioLeagues(ctx: Ctx, people: People, freeTeams: T
   };
   const accounts = async (teamId: number) => usernames(ctx, people.rosters, teamId);
 
-  // Novo kolo → Skica → Objavi, by the admin; no start time, so no arrival: every active team plays
+  // Novo kolo → Skica → Objavi, by the admin; no start time, so no Tu smo: nobody is here until the admin confirms
+  // (DECISIONS 146)
   const newRoundTeams = take(8, 1);
   const newRound = await scenarioLeague(ctx, people, "newRound", "E2E · Novo kolo", newRoundTeams, null);
   ctx.catalog.leagues.newRound.tonight = ctx.tonightString;
@@ -238,6 +239,8 @@ export async function seedScenarioLeagues(ctx: Ctx, people: People, freeTeams: T
   const scorepadTeams = take(12);
   const scorepad = await scenarioLeague(ctx, people, "scorepad", "E2E · Scorepad", scorepadTeams, null);
   const leagueId = scorepad.built.league.league_id;
+  // no start time: the admin's Potvrdi dolazak for every team, since Objavi takes only the teams that are here
+  await setArrivals(leagueId, scorepadTeams.map((t) => t.team_id), true, ctx.now);
   await batch(ctx, scorepad.built, scorepadTeams.map((t) => t.team_id), 1, [], new Map());
   await approveNight(leagueId, ctx.tonightString);
   await publishNight(leagueId, ctx.tonightString);
@@ -272,6 +275,7 @@ export async function seedScenarioLeagues(ctx: Ctx, people: People, freeTeams: T
   const nextWeek = addDays(ctx.tonight, 7);
   await ctx.prisma.leagueNight.create({data: {league_id: playedOutId, night: nextWeek}});
   await ctx.prisma.league.update({where: {league_id: playedOutId}, data: {end_date: nextWeek}});
+  await setArrivals(playedOutId, playedOutTeams.map((t) => t.team_id), true, ctx.now);
   await batch(ctx, playedOut.built, playedOutTeams.map((t) => t.team_id), 2, [], new Map());
   await approveNight(playedOutId, ctx.tonightString);
   await publishNight(playedOutId, ctx.tonightString);

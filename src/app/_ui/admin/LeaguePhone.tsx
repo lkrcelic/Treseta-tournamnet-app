@@ -2,8 +2,8 @@
 
 import {deleteLeagueRoundAPI, LeagueRoundSummary} from "@/app/_fetchers/admin/daily";
 import {addTeamToLeagueAPI, removeTeamFromLeagueAPI, setLeagueTeamActiveAPI} from "@/app/_fetchers/league/leagues";
-import {getCreateRoundDraftAPI} from "@/app/_fetchers/round/createRoundDraft";
 import {getLeagueArrivalsAPI} from "@/app/_fetchers/league/arrival";
+import {playingCount} from "@/app/_lib/ui/nightTeams";
 import {LeagueArrivals} from "@/app/_interfaces/leagueArrival";
 import useLeagueNights from "@/app/_hooks/useLeagueNights";
 import useLeagueRounds from "@/app/_hooks/useLeagueRounds";
@@ -11,7 +11,6 @@ import useLeagueTeams, {LeagueTeam} from "@/app/_hooks/useLeagueTeams";
 import useLeagues from "@/app/_hooks/useLeagues";
 import useNavStack from "@/app/_hooks/useNavStack";
 import {useLeagueStandings} from "@/app/_hooks/useStandings";
-import {isPlaying} from "@/app/_lib/createRoundDraft";
 import {leagueNightString} from "@/app/_lib/dates";
 import {exceptionLabel, gatheringLabel, NIGHT_STATUS_LABEL, NightStatus, nightLabel, nightRemovalAsks, nightRemovalQuestion, nightsLeftLabel, nightStatus} from "@/app/_lib/nights";
 import {count, matchesQuery, NOUN} from "@/app/_lib/ui/text";
@@ -130,17 +129,12 @@ export default function LeaguePhone({leagueId, view}: {leagueId: number; view: T
   );
 }
 
-// The navy Novo kolo card: tonight and how many teams play (on a night with Potvrda dolaska the teams that are here;
-// otherwise the admin's choice for tonight, else the active teams)
+// The navy Novo kolo card: tonight and how many teams play, the ones that are here (Bela's DECISIONS 146)
 function NewRoundCard({leagueId, teams}: {leagueId: number; teams: LeagueTeam[] | null}) {
   const tonight = useMemo(() => leagueNightString(), []);
-  const [sittingOut, setSittingOut] = useState<Set<number> | null | undefined>(undefined);
   const [arrivals, setArrivals] = useState<LeagueArrivals | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
-    getCreateRoundDraftAPI(leagueId)
-      .then((d) => !cancelled && setSittingOut(d ? new Set(d.sitting_out) : null))
-      .catch(() => !cancelled && setSittingOut(null));
     getLeagueArrivalsAPI(leagueId)
       .then((a) => !cancelled && setArrivals(a))
       .catch(() => !cancelled && setArrivals(null));
@@ -148,8 +142,7 @@ function NewRoundCard({leagueId, teams}: {leagueId: number; teams: LeagueTeam[] 
       cancelled = true;
     };
   }, [leagueId]);
-  const plays = (t: LeagueTeam) => (arrivals?.window ? arrivals.teams[t.id]?.here === true : isPlaying(t, sittingOut ?? null));
-  const playing = teams && sittingOut !== undefined && arrivals !== undefined ? teams.filter(plays).length : null;
+  const playing = arrivals === undefined ? null : playingCount(teams, arrivals?.teams ?? {});
   return (
     <Box
       component={TransitionLink}

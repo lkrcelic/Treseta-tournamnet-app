@@ -11,6 +11,7 @@ import {draftNight, nightCardAction, noNextNight, PlaceTonight, placesTonight, t
 import useNightSplit from "@/app/_hooks/useNightSplit";
 import useLocationFilter from "@/app/_hooks/useLocationFilter";
 import {getLeagueArrivalsAPI} from "@/app/_fetchers/league/arrival";
+import {playingCount} from "@/app/_lib/ui/nightTeams";
 import {LeagueArrivals} from "@/app/_interfaces/leagueArrival";
 import {Slot} from "@/app/_lib/locations";
 import CallSplitRoundedIcon from "@mui/icons-material/CallSplitRounded";
@@ -87,7 +88,8 @@ export default function AdminTonight() {
   }, [leagueId, placeNames != null, daily.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const places = placeNames ? placesTonight(rows, leagueRounds.rounds ?? [], tonight) : null;
   const placeTeams = (slot: Slot) => (split.split ? split.split.teams.filter((t) => t.slot === slot) : null);
-  const placeHere = (slot: Slot) => (arrivals?.window ? (placeTeams(slot)?.filter((t) => arrivals.teams[t.team_id]?.here).length ?? null) : null);
+  // every night counts the teams that play, with a start time or without one (DECISIONS 146)
+  const placeHere = (slot: Slot) => playingCount(placeTeams(slot)?.map((t) => ({id: t.team_id})), arrivals?.teams);
   // Dnevni poredak opened on a place shows that place (its own memory, Sve | place | place)
   const [, setDailyPlace] = useLocationFilter(leagueId ?? 0);
 

@@ -189,7 +189,8 @@ function CreateRoundAt({
                   <Box component="ul" aria-label="Ekipe koje ne igraju" sx={{listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", gap: "8px"}}>
                     {out.map((t) => {
                       const why = cr.outReason(t);
-                      const quiet = why === "inactive" || why === "absent";
+                      // Treseta: no league bans, so every team here is a quiet chip (Bela: a banned one red)
+                      const quiet = true;
                       return (
                         <Box component="li" key={t.id} sx={{minWidth: 0, maxWidth: "100%"}}>
                           <Box
@@ -259,7 +260,7 @@ function CreateRoundAt({
       <BottomSheet open={sheet} onClose={() => setSheet(false)} title="Tko igra večeras?" closable tall>
         <Box sx={{flex: "none", display: "flex", alignItems: "center", gap: "12px"}}>
           <Box component="p" sx={{m: 0, flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.45, color: color.ink2}}>
-            {cr.arrivalNote ?? "Isključene ekipe ne ulaze u ovo kolo. Neaktivnu ekipu možeš uključiti samo za večeras."}
+            {cr.arrivalNote}
           </Box>
           <SolidButton height={44} onClick={() => setSheet(false)} sx={{flex: "none", px: "18px", borderRadius: "14px", fontSize: 16}}>
             Gotovo

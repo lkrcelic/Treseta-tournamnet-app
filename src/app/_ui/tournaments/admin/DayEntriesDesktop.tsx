@@ -2,8 +2,9 @@
 
 import {teamTag} from "@/app/_lib/ui/teamTag";
 import TeamChipBadge from "@/app/_ui/teams/TeamChipBadge";
+import ArrivalTile from "@/app/_ui/arrival/ArrivalTile";
 import {AdminTournament, TournamentEntryView} from "@/app/_interfaces/tournament";
-import {color, font, shadow, tint} from "@/app/_styles/tokens";
+import {color, tint} from "@/app/_styles/tokens";
 import {Card, ellipsis, EmptyState, ErrorNote, InfoNote, NARROW_DESKTOP} from "@/app/_ui/sp";
 import HourglassTopRoundedIcon from "@mui/icons-material/HourglassTopRounded";
 import HowToRegRoundedIcon from "@mui/icons-material/HowToRegRounded";
@@ -22,24 +23,6 @@ import {ActiveSwitch, ArrivalButton, ArrivalChip, AtStartCard, clockOf, ExcludeC
 
 const handles = (e: TournamentEntryView) => e.players.map((p) => p.name).join(" · ");
 
-function Tile({icon, value, label, tone}: {icon: React.ReactNode; value: string | number; label: string; tone?: string}) {
-  return (
-    <Box sx={{flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: "12px", p: "14px 16px", borderRadius: "20px", background: color.white, boxShadow: shadow.card}}>
-      <Box aria-hidden sx={{flex: "none", width: 40, height: 40, borderRadius: "12px", background: tone ?? color.paper, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 22}}}>
-        {icon}
-      </Box>
-      <Box sx={{minWidth: 0, display: "flex", flexDirection: "column"}}>
-        <Box component="span" sx={{fontFamily: font.display, fontSize: 24, fontWeight: 800, lineHeight: 1.1}}>
-          {value}
-        </Box>
-        <Box component="span" sx={{fontSize: 13, color: color.ink2, ...ellipsis}}>
-          {label}
-        </Box>
-      </Box>
-    </Box>
-  );
-}
-
 export default function DayEntriesDesktop({t, onChanged}: {t: AdminTournament; onChanged: (t: AdminTournament) => void}) {
   const day = useTeamDay(t, onChanged);
   const started = t.started_at != null;
@@ -54,10 +37,10 @@ export default function DayEntriesDesktop({t, onChanged}: {t: AdminTournament; o
     <Box sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "16px"}}>
       {!started && s && t.day && (
         <Box sx={{flex: "none", display: "flex", gap: "14px"}}>
-          <Tile icon={<HowToRegRoundedIcon />} value={s.here} label="Tu" tone={tint.green[12]} />
-          <Tile icon={<RadioButtonUncheckedRoundedIcon />} value={s.not_confirmed} label="Nije potvrdilo" />
-          <Tile icon={<HourglassTopRoundedIcon />} value={`${s.waiting_here} od ${s.waiting}`} label="Lista čekanja · tu" tone={tint.gold[16]} />
-          <Tile
+          <ArrivalTile icon={<HowToRegRoundedIcon />} value={s.here} label="Tu" tone={tint.green[12]} />
+          <ArrivalTile icon={<RadioButtonUncheckedRoundedIcon />} value={s.not_confirmed} label="Nije potvrdilo" />
+          <ArrivalTile icon={<HourglassTopRoundedIcon />} value={`${s.waiting_here} od ${s.waiting}`} label="Lista čekanja · tu" tone={tint.gold[16]} />
+          <ArrivalTile
             icon={<ScheduleRoundedIcon />}
             value={clockOf(t.day.closes)}
             label={t.day.phase === "closed" ? "Potvrda dolaska je zatvorena" : `Potvrda dolaska do ${clockOf(t.day.closes)}${left != null ? ` · još ${left} min` : ""}`}

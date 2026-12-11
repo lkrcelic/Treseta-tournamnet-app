@@ -13,6 +13,7 @@ import {seatRounds} from "@/app/_lib/matching/smokingTables";
 import {smokingSetup} from "@/app/_lib/service/round/smoking";
 import {teamSmokers} from "@/app/_lib/service/team/smokers";
 import {teamAverageAges} from "@/app/_lib/service/team/ages";
+import {assertHereTonight} from "@/app/_lib/service/league/arrival";
 
 // the pairing stops searching after a few seconds; this leaves room for the database around it
 export const maxDuration = 30;
@@ -30,6 +31,8 @@ export async function POST(request: NextRequest) {
     // tonight's rounds still waiting in Skica (at that place) are published or discarded first (checked again when
     // they are saved)
     if ((await tonightDraftTables(league_id, undefined, slot)) > 0) throw new DraftWaitingError();
+    // a Kolo is made only of the teams that are here (Bela's DECISIONS 146; no league bans in Treseta)
+    await assertHereTonight(league_id, present_teams);
     const numberOfRounds = parsed.numberOfRounds ?? 3;
     const windowSize = parsed.windowSize ?? 8;
 

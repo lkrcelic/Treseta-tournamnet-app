@@ -40,6 +40,8 @@ before(async () => {
     teams.push(t.team_id);
     await prisma.leagueTeam.create({data: {league_id: leagueId, team_id: t.team_id}});
     await prisma.leagueNightTeam.create({data: {league_id: leagueId, night: tonight, team_id: t.team_id, slot: i < 4 ? 1 : 2}});
+    // every team is here: Objavi refuses a Kolo that seats a team that isn't (DECISIONS 146)
+    await prisma.leagueArrival.create({data: {league_id: leagueId, night: tonight, team_id: t.team_id, by_admin: true}});
   }
   // last week's Kolo 6, so tonight's first Kolo is 7
   await prisma.round.create({
@@ -51,6 +53,7 @@ after(async () => {
   const ids = (await prisma.round.findMany({where: {leagueRounds: {some: {league_id: leagueId}}}, select: {id: true}})).map((r) => r.id);
   await prisma.match.deleteMany({where: {round_id: {in: ids}}});
   await prisma.round.deleteMany({where: {id: {in: ids}}});
+  await prisma.leagueArrival.deleteMany({where: {league_id: leagueId}});
   await prisma.league.delete({where: {league_id: leagueId}});
   await prisma.team.deleteMany({where: {team_id: {in: teams}}});
   await prisma.location.deleteMany({where: {location_id: {in: places}}});

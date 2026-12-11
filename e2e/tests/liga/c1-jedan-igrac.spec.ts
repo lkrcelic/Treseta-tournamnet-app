@@ -22,13 +22,14 @@ test("a team with one active player is marked in Ekipe and Novo kolo, and Tko ig
     await expect(row(home.name)).toBeVisible();
     await expect(row(home.name)).not.toContainText("aktivnog igrača");
 
-    // Novo kolo · Tko igra večeras?: a red "1 igrač" beside the team, which still plays tonight
+    // Novo kolo · Tko igra večeras?: a red "1 igrač" after the team's arrival; it can still be switched on for tonight
     await page.goto(`/league/${leagueId}/manage?view=create`);
     await expect(page.getByRole("heading", {name: "Novo kolo"})).toBeVisible();
     await page.getByRole("region", {name: "Tko igra večeras"}).getByRole("button", {name: "Promijeni"}).click();
     const sheet = page.getByRole("dialog", {name: "Tko igra večeras?"});
-    await expect(sheet.getByRole("switch", {name: new RegExp(`^${escape(away.name)}\\s*1 igrač$`)})).toBeChecked();
-    await expect(sheet.getByRole("switch", {name: home.name, exact: true})).toBeChecked();
+    await sheet.getByRole("switch", {name: new RegExp(`^${escape(away.name)}\\s*Nije potvrdila · 1 igrač$`)}).click();
+    await expect(sheet.getByRole("switch", {name: new RegExp(`^${escape(away.name)}\\s*Tu · \\d{1,2}:\\d{2} · 1 igrač$`)})).toBeChecked();
+    await expect(sheet.getByRole("switch", {name: new RegExp(`^${escape(home.name)}\\s*Nije potvrdila$`)})).not.toBeChecked();
     await sheet.getByRole("button", {name: "Gotovo"}).click();
     await expect(sheet).toBeHidden();
 

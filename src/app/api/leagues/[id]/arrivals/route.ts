@@ -12,8 +12,9 @@ import {NextRequest, NextResponse} from "next/server";
 const leagueNotFound = () => NextResponse.json({error: "Liga ne postoji."}, {status: STATUS.NotFound});
 const NO_STORE = {"Cache-Control": "no-store"};
 
-// Novo kolo on a night with Potvrda dolaska (DECISIONS #73): tonight's window ({window: null}: none tonight) and every
-// team that came, asked again while the admin is on Novo kolo; ?slot=1|2: only that place's teams on a two-place night
+// Novo kolo (DECISIONS #73, 146): tonight's window ({window: null}: no start time tonight, so only the admin confirms)
+// and every team that came, asked again while the admin is on Novo kolo; ?slot=1|2: only that place's teams on a
+// two-place night
 export async function GET(request: NextRequest, {params}: {params: {id: string}}) {
   const auth = await requireAdmin(request);
   if (auth.response) return auth.response;
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest, {params}: {params: {id: string}}
   }
 }
 
-// The admin's switches there: these teams are here (Označi dolazak, for a team without a phone) or not
+// The admin's buttons there, on any night: these teams are here (Potvrdi dolazak, Vrati ekipu) or not (Otišli)
 export async function POST(request: NextRequest, {params}: {params: {id: string}}) {
   const auth = await requireAdmin(request);
   if (auth.response) return auth.response;

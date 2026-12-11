@@ -33,8 +33,8 @@ export type MyLeagueArrival = LeagueArrivalTimes & {
   slot: Slot | null;
 };
 
-// The admin's Novo kolo: tonight's night, its window (null: no Potvrda dolaska tonight, so Novo kolo pairs the active
-// teams as before) and the arrival of every team that came (on a two-place night asked for one place: the teams at
+// The admin's Novo kolo: tonight's night, its window (null: no start time tonight, so no Tu smo: only the admin's
+// Potvrdi dolazak; DECISIONS 146) and the arrival of every team that came (on a two-place night asked for one place: the teams at
 // that place)
 export type LeagueArrivals = {
   night: string;

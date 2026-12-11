@@ -61,16 +61,20 @@ test("Neaktivna stands beside a team's name in Ekipe lige and Novo kolo, and Zab
       await expect(row(name)).not.toContainText("Zabrana");
     }
 
-    // Novo kolo: Neaktivna before whether the team came; a team with a sign-up ban is like any other here
+    // Novo kolo's table: Neaktivna beside the name, then Dolazak and its button (Bela's DECISIONS 146). A team with a
+    // sign-up ban is like any other here (no league bans): the two that came play, the inactive one too.
     await page.goto(`/league/${league.league_id}/manage?view=create`);
-    const present = page.getByRole("region", {name: "Prisutne ekipe"});
-    const team = (name: string) => present.getByRole("switch", {name: new RegExp(`^${escape(name)}`)});
-    await expect(team(names.inactive)).toContainText(/Neaktivna\s*Tu · \d{1,2}:\d{2}/);
-    await expect(team(names.both)).toContainText(/Neaktivna\s*Nije potvrdila/);
-    await expect(team(names.banned)).toContainText(/Tu · \d{1,2}:\d{2}/);
-    await expect(team(names.plain)).toContainText("Nije potvrdila");
+    const present = page.getByRole("region", {name: "Ekipe večeras"});
+    const team = (name: string) => present.getByRole("listitem", {name, exact: true});
+    // (the teams have no players, so "Bez igrača" follows the tag)
+    await expect(team(names.inactive)).toContainText(/Neaktivna\s*Bez igrača\s*Tu · \d{1,2}:\d{2}\s*Otišli$/);
+    await expect(team(names.both)).toContainText(/Neaktivna\s*Bez igrača\s*Nije potvrdila\s*Potvrdi dolazak$/);
+    await expect(team(names.banned)).toContainText(/Tu · \d{1,2}:\d{2}\s*Otišli$/);
+    await expect(team(names.plain)).toContainText(/Nije potvrdila\s*Potvrdi dolazak$/);
     for (const name of Object.values(names)) await expect(team(name)).not.toContainText("Zabrana");
     await expect(team(names.plain)).not.toContainText("Neaktivna");
+    await expect(page.getByRole("region", {name: "Večeras", exact: true})).toContainText(/^2\s*Tu\s*2\s*Nije potvrdilo\s*4\s*Ekipe u ligi\s*2\s*Neaktivne ekipe/);
+    await expect(page.getByRole("button", {name: /^Kreiraj kolo · 2 ekipe/})).toBeVisible();
 
     // the tournament: the ban beside the name in Prijavljene ekipe and on Lista čekanja
     await page.goto(`/turniri/${tournament.tournament_id}/upravljanje?view=prijave`);
