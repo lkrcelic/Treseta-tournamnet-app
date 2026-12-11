@@ -10,7 +10,7 @@ import {addConferences, escape, expect, test, tonightTables, type Conferences, t
 // Novo kolo for tonight, one Kolo; `out`: the teams switched off in Tko igra večeras (they left)
 async function openNovoKolo(page: Page, liga: Liga, out: KTeam[] = []) {
   // a Kolo is made of the teams that are here (Bela's DECISIONS 146): every team's Potvrdi dolazak first, and the
-  // phone's switch for a team takes it out (Otišli)
+  // phone's Otišli for a team takes it out
   const here = await liga.admin.post(`/api/leagues/${liga.id}/arrivals`, {data: {team_ids: liga.teams.map((t) => t.id), here: true}});
   expect(here.ok(), `Potvrdi dolazak: ${await here.text()}`).toBeTruthy();
   await page.goto(`/league/${liga.id}/manage?view=create`);
@@ -23,11 +23,10 @@ async function openNovoKolo(page: Page, liga: Liga, out: KTeam[] = []) {
   if (out.length) {
     await who.getByRole("button", {name: "Promijeni"}).click();
     const sheet = page.getByRole("dialog", {name: "Tko igra večeras?"});
+    // Otišli under a team's name in Tko igra večeras? takes it out (Bela's DECISIONS 149)
     for (const t of out) {
-      // the switch reads the team's arrival after its name ("Bura Tu · 22:36")
-      const team = sheet.getByRole("switch", {name: new RegExp(`^${escape(t.name)}( |$)`)});
-      await team.click();
-      await expect(team).not.toBeChecked();
+      await sheet.getByRole("button", {name: `Otišli: ${t.name}`}).click();
+      await expect(sheet.getByRole("button", {name: `Vrati ekipu: ${t.name}`})).toBeVisible();
     }
     await sheet.getByRole("button", {name: "Gotovo"}).click();
     await expect(sheet).toBeHidden();

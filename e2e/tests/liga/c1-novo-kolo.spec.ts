@@ -1,7 +1,7 @@
 // C1 · the admin starts tonight's league night on the phone: Večer lige → the league → Novo kolo → Tko igra večeras →
 // Kreiraj → Skica kola → Odobri sva → Objavi → Dnevni poredak. League "E2E · Novo kolo" (no start time, so no Tu smo:
-// nobody is here until the admin switches a team on, and the Kolo is made of the teams that are here; DECISIONS 146).
-// The `night` fixture empties tonight before and after.
+// nobody is here until the admin presses Potvrdi dolazak, and the Kolo is made of the teams that are here; DECISIONS
+// 146, the phone's rows 149). The `night` fixture empties tonight before and after.
 import {expect, test} from "../../helpers/c1";
 import {escape} from "../../helpers/scorepad";
 
@@ -34,42 +34,54 @@ test("the admin creates tonight's Kolo with Novo kolo, approves and publishes it
   const who = page.getByRole("region", {name: "Tko igra večeras"});
   await expect(who.getByRole("status")).toHaveText(/^0 \/ 8\s*ekipa igra večeras$/);
   const sheet = page.getByRole("dialog", {name: "Tko igra večeras?"});
-  // Tko igra večeras?: switching a team on confirms it came ("Tu · 19:42")
-  const switchOn = async (names: string[]) => {
-    await who.getByRole("button", {name: "Promijeni"}).click();
-    for (const name of names) {
-      const team = sheet.getByRole("switch", {name: new RegExp(`^${escape(name)}\\s*Nije potvrdila$`)});
-      await expect(team).not.toBeChecked();
-      await team.click();
-      await expect(sheet.getByRole("switch", {name: new RegExp(`^${escape(name)}\\s*Tu · \\d{1,2}:\\d{2}$`)})).toBeChecked();
-    }
+  const row = (name: string) => sheet.getByRole("listitem", {name, exact: true});
+  const done = async () => {
     await sheet.getByRole("button", {name: "Gotovo"}).click();
     await expect(sheet).toBeHidden();
   };
-  // seven first: three tables and the bye's, which is a table like any other (DECISIONS 106)
-  await switchOn([...playing, out[0]]);
+  // Tko igra večeras?: Potvrdi dolazak under a team's name confirms it came ("Tu · 19:42") and turns into Otišli
+  const confirm = async (names: string[]) => {
+    await who.getByRole("button", {name: "Promijeni"}).click();
+    for (const name of names) {
+      await expect(row(name)).toContainText("Nije potvrdila");
+      await sheet.getByRole("button", {name: `Potvrdi dolazak: ${name}`}).click();
+      await expect(row(name)).toContainText(/Tu · \d{1,2}:\d{2}/);
+      await expect(sheet.getByRole("button", {name: `Otišli: ${name}`})).toBeVisible();
+    }
+    await done();
+  };
+  // seven first: three tables and the bye's, which is a table like any other (DECISIONS 106), with a note under Tko igra
+  await confirm([...playing, out[0]]);
   await expect(who.getByRole("status")).toHaveText(/^7 \/ 8\s*ekipa igra večeras$/);
+  await expect(page.getByText("7 ekipa igra: jedna dobiva slobodnu rundu.")).toBeVisible();
   await expect(page.getByRole("button", {name: "Kreiraj 1 kolo · 4 stola"})).toBeVisible();
-  // then one of them leaves (its switch off: Otišla), and six play
+  // then one of them leaves (Otišli: Otišla · 22:10, its button Vrati ekipu), and six play
   await who.getByRole("button", {name: "Promijeni"}).click();
-  await sheet.getByRole("switch", {name: new RegExp(`^${escape(out[0])}\\s*Tu · `)}).click();
-  await expect(sheet.getByRole("switch", {name: new RegExp(`^${escape(out[0])}\\s*Otišla · \\d{1,2}:\\d{2}$`)})).not.toBeChecked();
-  await sheet.getByRole("button", {name: "Gotovo"}).click();
-  await expect(sheet).toBeHidden();
+  await sheet.getByRole("button", {name: `Otišli: ${out[0]}`}).click();
+  await expect(row(out[0])).toContainText(/Otišla · \d{1,2}:\d{2}/);
+  await expect(sheet.getByRole("button", {name: `Vrati ekipu: ${out[0]}`})).toBeVisible();
+  await done();
   await expect(who.getByRole("status")).toHaveText(/^6 \/ 8\s*ekipa igra večeras$/);
-  // Ne igra: the one that left says Otišla, the one that didn't come Nije tu
+  await expect(page.getByText(/slobodnu rundu/)).toHaveCount(0);
+  // Ne igra: the one that left with its Dolazak, the one that didn't come Nije potvrdila; they say what they are and
+  // change only in the sheet
   const notPlaying = who.getByRole("list", {name: "Ekipe koje ne igraju"}).getByRole("listitem");
-  await expect(notPlaying).toHaveText([new RegExp(`^${escape(out[0])}\\s*Otišla$`), new RegExp(`^${escape(out[1])}\\s*Nije tu$`)]);
-  // a tap on one brings it back (Vrati ekipu), and the sheet's switch sends it off again
-  await who.getByRole("button", {name: `${out[0]}, otišla. Dodaj u kolo`}).click();
+  await expect(notPlaying).toHaveText([new RegExp(`^${escape(out[0])}\\s*Otišla · \\d{1,2}:\\d{2}$`), new RegExp(`^${escape(out[1])}\\s*Nije potvrdila$`)]);
+  await expect(who.getByRole("list", {name: "Ekipe koje ne igraju"}).getByRole("button")).toHaveCount(0);
+  // Vrati ekipu brings it back, and Otišli sends it off again
+  await who.getByRole("button", {name: "Promijeni"}).click();
+  await sheet.getByRole("button", {name: `Vrati ekipu: ${out[0]}`}).click();
+  await expect(row(out[0])).toContainText(/Tu · \d{1,2}:\d{2}/);
+  await done();
   await expect(who.getByRole("status")).toHaveText(/^7 \/ 8\s*ekipa igra večeras$/);
   await who.getByRole("button", {name: "Promijeni"}).click();
-  await sheet.getByRole("switch", {name: new RegExp(`^${escape(out[0])}\\s*Tu · `)}).click();
-  await sheet.getByRole("button", {name: "Gotovo"}).click();
-  await expect(sheet).toBeHidden();
+  await sheet.getByRole("button", {name: `Otišli: ${out[0]}`}).click();
+  await done();
   await expect(who.getByRole("status")).toHaveText(/^6 \/ 8\s*ekipa igra večeras$/);
-  // on the server too: the six and the one that left, all by the admin
-  const arrivals = await db.leagueArrival.findMany({where: {league_id: leagueId}, include: {team: true}});
+  // on the server too: the six and the one that left, all by the admin (the last Otišli may still be on its way)
+  const saved = () => db.leagueArrival.findMany({where: {league_id: leagueId}, include: {team: true}});
+  await expect.poll(async () => (await saved()).filter((a) => a.left_at != null).map((a) => a.team.team_name)).toEqual([out[0]]);
+  const arrivals = await saved();
   expect(arrivals.filter((a) => a.left_at == null).map((a) => a.team.team_name).sort()).toEqual([...playing].sort());
   expect(arrivals.filter((a) => a.left_at != null).map((a) => a.team.team_name)).toEqual([out[0]]);
   expect(arrivals.every((a) => a.by_admin)).toBe(true);

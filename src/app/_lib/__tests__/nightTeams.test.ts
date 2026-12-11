@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {arrivalCounts, inArrivalFilter, listedFirst, matchesTeam, nightArrival, playingCount, playsTonight, tonightList} from "@/app/_lib/ui/nightTeams";
+import {arrivalCounts, byeNote, inArrivalFilter, listedFirst, matchesTeam, nightArrival, offListArrival, playingCount, playsTonight, sitsOutLabel, tonightList} from "@/app/_lib/ui/nightTeams";
 
 // Novo kolo pairs the teams that are here and not banned, also inactive ones, on every night (DECISIONS 146); a banned
 // team's arrival doesn't count. The tiles, the filters Sve / Tu / Nisu tu / Neaktivne, the search by team or player,
@@ -91,4 +91,29 @@ test("the counts with a list: Na popisu večeri is X od Y, Nije potvrdilo counts
 test("the table puts the list's teams first, those off it after them, each in the order they came", () => {
   assert.deepEqual(listedFirst(teams, list).map((t) => t.id), [1, 2, 4, 3, 5]);
   assert.deepEqual(listedFirst(teams, null).map((t) => t.id), [1, 2, 3, 4, 5]);
+});
+
+// Novo kolo on the phone (M3, DECISIONS 149): Ne igra says why each team of the list sits out, and an odd number
+// playing gets a note about the bye
+
+test("Ne igra: a banned team shows its Zabrana in red, whatever its arrival; the others their Dolazak", () => {
+  assert.deepEqual(sitsOutLabel(teams[3], came), {label: "Zabrana · trajno", banned: true});
+  assert.deepEqual(sitsOutLabel(teams[1], left), {label: "Otišla · 22:10", banned: false});
+  assert.deepEqual(sitsOutLabel(teams[4], undefined), {label: "Nije potvrdila", banned: false});
+});
+
+test("a team off the list shows its Dolazak only when it came or left; one that never came, or a banned one, none", () => {
+  assert.equal(offListArrival(teams[0], came)?.label, "Tu · 19:42");
+  assert.equal(offListArrival(teams[1], left)?.label, "Otišla · 22:10");
+  assert.equal(offListArrival(teams[4], undefined), null);
+  assert.equal(offListArrival(teams[3], came), null);
+});
+
+test("an odd number playing gets the bye note; an even one, or too few for a Kolo, none", () => {
+  assert.equal(byeNote(16, false), null);
+  assert.equal(byeNote(1, true), null);
+  assert.equal(byeNote(0, false), null);
+  assert.equal(byeNote(3, false), "3 ekipe igraju: jedna dobiva slobodnu rundu.");
+  assert.equal(byeNote(15, true), "15 ekipa igra: jedna dobiva slobodnu rundu. Za paran broj dodaj još jednu ekipu na popis večeri.");
+  assert.equal(byeNote(21, false), "21 ekipa igra: jedna dobiva slobodnu rundu.");
 });

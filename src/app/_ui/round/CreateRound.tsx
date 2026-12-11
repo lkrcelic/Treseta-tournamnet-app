@@ -11,10 +11,10 @@ import {leagueClock} from "@/app/_lib/dates";
 import {CreateRoundDraft, MAX_ROUNDS, MAX_WINDOW} from "@/app/_lib/createRoundDraft";
 import {onBeforeLogout} from "@/app/_utils/beforeLogout";
 import {FIRST_SMOKING_TABLES, smokingSummary} from "@/app/_lib/ui/smoking";
-import {ArrivalStatusView, roundTeamChips, teamTag} from "@/app/_lib/ui/teamTag";
-import {arrivalCounts, ArrivalFilter, inArrivalFilter, listedFirst, matchesTeam, nightArrival, onList, playsTonight, tonightList} from "@/app/_lib/ui/nightTeams";
+import {ArrivalStatusView, teamTag} from "@/app/_lib/ui/teamTag";
+import {arrivalCounts, ArrivalFilter, inArrivalFilter, listedFirst, matchesTeam, nightArrival, offListArrival, onList, playsTonight, sitsOutLabel, tonightList} from "@/app/_lib/ui/nightTeams";
 import {withShortTeam} from "@/app/_lib/ui/shortTeam";
-import TeamChipBadge, {TeamChip} from "@/app/_ui/teams/TeamChipBadge";
+import TeamChipBadge from "@/app/_ui/teams/TeamChipBadge";
 import ArrivalAction from "@/app/_ui/arrival/ArrivalAction";
 import ArrivalStatus from "@/app/_ui/arrival/ArrivalStatus";
 import ArrivalTile from "@/app/_ui/arrival/ArrivalTile";
@@ -43,15 +43,7 @@ const SAVE_DELAY_MS = 500;
 // how often Novo kolo asks for tonight's arrivals, so a team's Tu smo (or another admin's button) shows by itself
 const ARRIVALS_POLL_MS = 15_000;
 
-// Why a team sits out (DECISIONS 146, 147): it is off the list of a night for
-// selected teams, or it isn't here (didn't confirm, or left). An inactive team plays once it is here.
-// Treseta's league has no bans (BELA_SYNC.md · Tu smo without the bans).
-export type OutReason = "offList" | "absent" | "left";
-export const OUT_LABEL: Record<OutReason, string> = {offList: "Izvan popisa", absent: "Nije tu", left: "Otišla"};
 export type {ArrivalFilter};
-
-// The chips beside a team in the list (roundTeamChips). title: what a hover says.
-export type {TeamChip};
 
 // A team's arrival after the admin's switch, before the server answers
 function switchedArrival(a: LeagueArrivalView | undefined, here: boolean, now: string): LeagueArrivalView | undefined {
@@ -298,6 +290,8 @@ export function useCreateRound(
   const isOn = (t: LeagueTeam) => playsTonight(t, arrivals?.teams[t.id], list);
   const inList = (t: LeagueTeam) => onList(list, t.id);
   const statusOf = (t: LeagueTeam): ArrivalStatusView => nightArrival(t, arrivals?.teams[t.id]);
+  // the phone's sheet: a team off the list shows its Dolazak only when it came or left
+  const offListStatusOf = (t: LeagueTeam) => offListArrival(t, arrivals?.teams[t.id]);
   // the team's name or one of its players
   const found = useMemo(() => (teams ?? []).filter((t) => matchesTeam(t, query)), [teams, query]);
   // the list's teams first, those off it after them
@@ -324,24 +318,15 @@ export function useCreateRound(
   };
   // Dodaj (on) and Makni on tonight's list
   const setOnList = (t: LeagueTeam, on: boolean) => switchList(t.id, on);
-  // the phone's switch: here or gone
-  const toggle = (id: number) => {
-    const team = all.find((t) => t.id === id);
-    if (team) setHere(team, !isOn(team));
-  };
-
-  // Neaktivna beside the name, as on every admin list of teams (Bela's DECISIONS 145; no league bans), then (the phone) its arrival
-  const chipsOf = (t: LeagueTeam) => roundTeamChips({inactive: inactive.has(t.id), activePlayers: t.activePlayers}, arrivals?.teams[t.id]);
-  const tagOf = (t: LeagueTeam): TeamChip | null => chipsOf(t).tag;
-  const chipOf = (t: LeagueTeam): TeamChip | null => chipsOf(t).chip;
-  const outReason = (t: LeagueTeam): OutReason => (!inList(t) ? "offList" : statusOf(t).state === "left" ? "left" : "absent");
+  // the phone's Ne igra: why a team of the list sits out, its Dolazak (no league bans)
+  const sitsOut = (t: LeagueTeam) => sitsOutLabel(t, arrivals?.teams[t.id]);
   // when the phones can say Tu smo themselves, and the place's teams on a two-place night
   const placeNote = place ? ` Popis su samo ekipe raspoređene na lokaciju ${place.name}.` : "";
   const opens = arrivals?.window ? leagueClock(new Date(arrivals.window.opens)) : null;
-  // the phone's line over its switches, and what the desktop's note adds to its own
+  // the phone's line over its list of teams, and what the desktop's note adds to its own
   const arrivalNote = opens
-    ? `Tu smo od ${opens}: ekipa se uključi sama kad potvrdi dolazak. Ekipu bez mobitela uključi ovdje.${placeNote}${list ? " Ekipa izvan popisa večeri ne igra dok je ne dodaš." : ""}`
-    : `Uključi ekipu kad dođe: kolo igraju samo ekipe koje su tu${list ? " i na popisu večeri" : ""}.${placeNote}`;
+    ? `Tu smo od ${opens}: ekipa sama potvrdi dolazak. Ekipi bez mobitela stisni Potvrdi dolazak.${placeNote}${list ? " Ekipa izvan popisa večeri ne igra dok je ne dodaš." : ""}`
+    : `Kolo igraju ekipe koje su tu${list ? " i na popisu večeri" : ""}: stisni Potvrdi dolazak kad ekipa dođe.${placeNote}`;
   const windowNote = `${opens ? `Ekipe same potvrđuju Tu smo od ${opens}.` : "Liga nema vrijeme početka pa dolazak potvrđuješ ti."}${placeNote}`;
   const startTile = arrivals?.window ? {value: leagueClock(new Date(arrivals.window.start)), label: `Početak · Tu smo od ${opens}`} : {value: "—", label: "Početak nije zadan"};
   // the league's teams, or on a night for selected teams how many of them are on its list
@@ -509,24 +494,22 @@ export function useCreateRound(
     visible,
     inactive,
     isOn,
-    toggle,
     // tonight's list on a night for selected teams (null: none), whether a team is on it, and Dodaj / Makni
     list,
     inList,
     setOnList,
     // Dolazak and Akcija (the desktop's table), its filters and counts, and the start time's and the teams' tiles
     statusOf,
+    offListStatusOf,
     setHere,
     teamsTile,
     filter,
     setFilter,
     counts,
     startTile,
-    // the chip beside each team (the phone), why one sits out, and the line over the list (the phone) or in the note
+    // why one sits out and the line over the list (the phone), the line in the desktop's note
     windowNote,
-    chipOf,
-    tagOf,
-    outReason,
+    sitsOut,
     arrivalNote,
     query,
     setQuery,

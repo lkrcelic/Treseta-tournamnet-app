@@ -4,7 +4,6 @@
 
 import {PlayBan, playBanChip, playBanText} from "@/app/_lib/bans";
 import {leagueClock} from "@/app/_lib/dates";
-import {withShortTeam} from "@/app/_lib/ui/shortTeam";
 import type {LeagueArrivalView} from "@/app/_interfaces/leagueArrival";
 
 export type TeamTag = {label: string; tone: "red" | "muted"; title: string};
@@ -36,14 +35,4 @@ export function arrivalAction(state: ArrivalState): ArrivalActionView {
   if (state === "here") return {label: "Otišli", title: "Ekipa je otišla: ne igra sljedeća kola", here: false};
   if (state === "left") return {label: "Vrati ekipu", title: "Vrati ekipu među one koji su tu", here: true};
   return {label: "Potvrdi dolazak", title: "Označi da je ekipa došla", here: true};
-}
-
-// Novo kolo's two chips beside a team on the phone: its tag (above) and, after it, whether it came ("Tu · 19:42",
-// "Otišla · 22:10", "Nije potvrdila"); fewer than two active players adds "1 igrač" in red (#41, withShortTeam). A
-// banned team has its tag only: it can't play, so its arrival says nothing.
-export function roundTeamChips(team: {ban?: PlayBan | null; inactive: boolean; activePlayers?: number}, arrival: LeagueArrivalView | undefined): {tag: TeamTag | null; chip: TeamChipView | null} {
-  const tag = teamTag(team);
-  if (team.ban) return {tag, chip: null};
-  const status = arrivalStatus(arrival);
-  return {tag, chip: withShortTeam({label: status.label, tone: status.state === "here" ? "green" : "muted", title: status.title}, team.activePlayers, false)};
 }

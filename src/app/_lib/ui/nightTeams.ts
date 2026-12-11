@@ -6,8 +6,8 @@
 // the league's navy card and the place cards on Večer lige count with it.
 
 import {PlayBan} from "@/app/_lib/bans";
-import {arrivalStatus, ArrivalStatusView} from "@/app/_lib/ui/teamTag";
-import {matchesQuery} from "@/app/_lib/ui/text";
+import {arrivalStatus, ArrivalStatusView, teamTag} from "@/app/_lib/ui/teamTag";
+import {matchesQuery, plural} from "@/app/_lib/ui/text";
 import type {LeagueArrivalView} from "@/app/_interfaces/leagueArrival";
 
 type Arrivals = Readonly<Record<number, LeagueArrivalView>> | null | undefined;
@@ -76,4 +76,27 @@ export function playingCount(teams: readonly (Banned & {id: number})[] | null | 
 export function listedFirst<T extends {id: number}>(teams: readonly T[], list: TonightList): T[] {
   if (list == null) return [...teams];
   return [...teams.filter((t) => list.has(t.id)), ...teams.filter((t) => !list.has(t.id))];
+}
+
+// Novo kolo on the phone (Claude Design "Ekipe večeri" M3, DECISIONS 149): beside a team of tonight's list under Ne
+// igra, why it sits out: its ban (Zabrana · 8. 1., in red), else its Dolazak (Otišla · 21:12, Nije potvrdila)
+export function sitsOutLabel(team: Banned, arrival: LeagueArrivalView | undefined): {label: string; banned: boolean} {
+  const tag = teamTag({ban: team.ban});
+  return tag ? {label: tag.label, banned: true} : {label: nightArrival(team, arrival).label, banned: false};
+}
+
+// Tko igra večeras? on the phone (M4, DECISIONS 149): the Dolazak of a team off tonight's list, shown faded, only when
+// it came or left (a team taken off during the night keeps its arrival, 147); null when it never came, so the list's
+// outsiders don't each say Nije potvrdila
+export function offListArrival(team: Banned, arrival: LeagueArrivalView | undefined): ArrivalStatusView | null {
+  const status = nightArrival(team, arrival);
+  return status.state === "none" ? null : status;
+}
+
+// Under Tko igra večeras when an odd number plays: one team gets the bye (DECISIONS 106); on a night for selected
+// teams, how to make it even. null: an even number, or too few to make a Kolo.
+export function byeNote(playing: number, list: boolean): string | null {
+  if (playing < 3 || playing % 2 === 0) return null;
+  const more = list ? " Za paran broj dodaj još jednu ekipu na popis večeri." : "";
+  return `${playing} ${plural(playing, "ekipa igra", "ekipe igraju", "ekipa igra")}: jedna dobiva slobodnu rundu.${more}`;
 }

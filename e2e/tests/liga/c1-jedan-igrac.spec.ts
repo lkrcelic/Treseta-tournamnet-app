@@ -22,14 +22,19 @@ test("a team with one active player is marked in Ekipe and Novo kolo, and Tko ig
     await expect(row(home.name)).toBeVisible();
     await expect(row(home.name)).not.toContainText("aktivnog igrača");
 
-    // Novo kolo · Tko igra večeras?: a red "1 igrač" after the team's arrival; it can still be switched on for tonight
+    // Novo kolo · Tko igra večeras?: a red "1 igrač" beside the team's name; Potvrdi dolazak still confirms it for tonight
     await page.goto(`/league/${leagueId}/manage?view=create`);
     await expect(page.getByRole("heading", {name: "Novo kolo"})).toBeVisible();
     await page.getByRole("region", {name: "Tko igra večeras"}).getByRole("button", {name: "Promijeni"}).click();
     const sheet = page.getByRole("dialog", {name: "Tko igra večeras?"});
-    await sheet.getByRole("switch", {name: new RegExp(`^${escape(away.name)}\\s*Nije potvrdila · 1 igrač$`)}).click();
-    await expect(sheet.getByRole("switch", {name: new RegExp(`^${escape(away.name)}\\s*Tu · \\d{1,2}:\\d{2} · 1 igrač$`)})).toBeChecked();
-    await expect(sheet.getByRole("switch", {name: new RegExp(`^${escape(home.name)}\\s*Nije potvrdila$`)})).not.toBeChecked();
+    const awayRow = sheet.getByRole("listitem", {name: away.name, exact: true});
+    await expect(awayRow).toContainText("1 igrač");
+    await expect(awayRow).toContainText("Nije potvrdila");
+    await sheet.getByRole("button", {name: `Potvrdi dolazak: ${away.name}`}).click();
+    await expect(awayRow).toContainText(/Tu · \d{1,2}:\d{2}/);
+    const homeRow = sheet.getByRole("listitem", {name: home.name, exact: true});
+    await expect(homeRow).toContainText("Nije potvrdila");
+    await expect(homeRow).not.toContainText("1 igrač");
     await sheet.getByRole("button", {name: "Gotovo"}).click();
     await expect(sheet).toBeHidden();
 

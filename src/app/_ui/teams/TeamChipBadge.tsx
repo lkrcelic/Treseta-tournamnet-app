@@ -6,7 +6,7 @@ import {Box} from "@mui/material";
 import React from "react";
 
 // The small tag beside a team's name on the admin's lists: Zabrana in red, Neaktivna or an arrival in grey, Tu in
-// green (teamTag, roundTeamChips). title: what a hover says.
+// green (teamTag, withShortTeam). title: what a hover says.
 export type TeamChip = TeamChipView;
 
 export default function TeamChipBadge({chip}: {chip: TeamChip}) {
