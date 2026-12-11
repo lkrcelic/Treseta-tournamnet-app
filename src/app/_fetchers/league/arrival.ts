@@ -26,3 +26,7 @@ export const getLeagueArrivalsAPI = (leagueId: number, slot: Slot | null = null)
 // Novo kolo's switches: these teams are here or not (admin)
 export const setLeagueArrivalsAPI = (leagueId: number, teamIds: number[], here: boolean, slot: Slot | null = null) =>
   send<LeagueArrivals>(`/api/leagues/${leagueId}/arrivals`, "POST", {team_ids: teamIds, here, ...(slot != null && {slot})}, "Nije spremljeno.");
+
+// Novo kolo's Dodaj and Makni (DECISIONS 147): these teams go on tonight's list or off it (admin)
+export const setNightListAPI = (leagueId: number, teamIds: number[], on: boolean) =>
+  send<LeagueArrivals>(`/api/leagues/${leagueId}/night-list`, "POST", {team_ids: teamIds, on}, "Popis večeri nije spremljen.");

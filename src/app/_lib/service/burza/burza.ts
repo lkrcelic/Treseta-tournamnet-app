@@ -24,6 +24,8 @@ import {PhotoContext, photoContext, PLAYER_PHOTO, TEAM_PHOTO} from "@/app/_lib/s
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
 import {isAdmin} from "@/app/_lib/service/auth/requireUser";
 import {nightValue, tonightOverLeagues} from "@/app/_lib/service/league/nights";
+import {nightListKey, onNightList} from "@/app/_lib/nightList";
+import {nightListsOf} from "@/app/_lib/service/league/nightList";
 import {displayName} from "@/app/_lib/players/names";
 import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {Player, Prisma} from "@prisma/client";
@@ -98,18 +100,21 @@ async function viewContext(viewer: Player | null, posts: PostRow[]): Promise<Vie
           select: {
             team_id: true,
             team_name: true,
-            leagueTeams: {where: {active: true}, select: {league: {select: {nights: {where: {night: {gte: from}}, select: {night: true}}}}}},
+            leagueTeams: {where: {active: true}, select: {league: {select: {league_id: true, nights: {where: {night: {gte: from}}, select: {night: true}}}}}},
           },
         })
       : Promise.resolve([]),
     viewer ? photoContext(viewer) : null,
   ]);
 
+  // a night for selected teams keeps busy only the teams on its list (DECISIONS 147): a player of a team off it may sub
+  const lists = await nightListsOf(Array.from(new Set(teams.flatMap((t) => t.leagueTeams.map((lt) => lt.league.league_id)))), {from: isoDate(from)});
   const busy = new Map<string, string>();
   for (const t of teams) {
     for (const lt of t.leagueTeams) {
       for (const n of lt.league.nights) {
         const night = isoDate(n.night);
+        if (!onNightList(lists.get(nightListKey(lt.league.league_id, night)), t.team_id)) continue;
         if (!busy.has(night)) busy.set(night, t.team_name);
       }
     }
@@ -305,7 +310,10 @@ async function substituteFacts(
   const players = team.teamPlayers.map((tp) => tp.player_id);
   const today = leagueNightString();
   const leagueNight = ad.night != null && (await tx.leagueNight.count({where: {league_id: ad.league_id, night: nightValue(ad.night)}})) > 0;
+  // a night for selected teams (DECISIONS 147): only a team on its list looks for a substitute for it
+  const onList = !leagueNight || ad.night == null || onNightList((await nightListsOf([ad.league_id], {night: ad.night}, tx)).get(nightListKey(ad.league_id, ad.night)), ad.team_id);
   return {
+    onList,
     admin: isAdmin(user),
     onTeam: players.includes(user.id),
     teamInLeague: team.leagueTeams.length > 0,

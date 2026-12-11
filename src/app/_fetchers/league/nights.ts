@@ -1,5 +1,5 @@
 import {apiFetch, responseErrorMessage} from "@/app/_fetchers/errorMessage";
-import {LeagueNightAdd, LeagueNightRow, LeagueNightUpdate} from "@/app/_interfaces/league";
+import {LeagueNightAdd, LeagueNightRow, LeagueNightUpdate, NightSelectionView} from "@/app/_interfaces/league";
 
 // A league's nights with whether each has rounds and when it starts (public)
 export async function getLeagueNightsAPI(leagueId: number): Promise<LeagueNightRow[]> {
@@ -35,4 +35,11 @@ export async function removeLeagueNightAPI(leagueId: number, date: string, withR
   const query = [withRounds && "with_rounds=1", withArrivals && "with_arrivals=1"].filter(Boolean).join("&");
   const response = await apiFetch(`/api/leagues/${leagueId}/nights/${date}${query ? `?${query}` : ""}`, {method: "DELETE"});
   if (!response.ok) throw new Error(await responseErrorMessage(response, "Večer nije uklonjena."));
+}
+
+// Uredi večer · Tko igra ovu večer (DECISIONS 147): the night's list and the league's teams in Ukupni poredak's order
+export async function getNightSelectionAPI(leagueId: number, date: string): Promise<NightSelectionView> {
+  const response = await apiFetch(`/api/leagues/${leagueId}/nights/${date}/selection`, {cache: "no-store"});
+  if (!response.ok) throw new Error(await responseErrorMessage(response, "Popis večeri se nije učitao."));
+  return response.json();
 }

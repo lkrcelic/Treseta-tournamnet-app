@@ -3,7 +3,7 @@
 import {deleteLeagueRoundAPI, LeagueRoundSummary} from "@/app/_fetchers/admin/daily";
 import {addTeamToLeagueAPI, removeTeamFromLeagueAPI, setLeagueTeamActiveAPI} from "@/app/_fetchers/league/leagues";
 import {getLeagueArrivalsAPI} from "@/app/_fetchers/league/arrival";
-import {playingCount} from "@/app/_lib/ui/nightTeams";
+import {playingCount, tonightList} from "@/app/_lib/ui/nightTeams";
 import {LeagueArrivals} from "@/app/_interfaces/leagueArrival";
 import useLeagueNights from "@/app/_hooks/useLeagueNights";
 import useLeagueRounds from "@/app/_hooks/useLeagueRounds";
@@ -60,6 +60,7 @@ import {LeagueGatheringFields, useLeagueDetails} from "@/app/league/[leagueId]/m
 import {DatesNight, defaultGatheringLabel, gatheringDefaults, GatheringDefaults, nightEditable, useLeagueDates} from "@/app/league/[leagueId]/manage/DatesView";
 import {adminCardSx, adminLabelSx, DayPicker, PhoneStepper} from "./AdminParts";
 import {NightGatheringForm, NightInfo} from "./GatheringForm";
+import {nightListLabel, selectedTeamsLabel} from "@/app/_lib/nightList";
 import {GatheringLine} from "@/app/_ui/gathering/Gathering";
 import {LeagueSponsorsPhone} from "@/app/_ui/sponsors/LeagueSponsors";
 import {GAME_MINUTES_MAX, GAME_MINUTES_MIN} from "@/app/_lib/gameTime";
@@ -142,7 +143,7 @@ function NewRoundCard({leagueId, teams}: {leagueId: number; teams: LeagueTeam[] 
       cancelled = true;
     };
   }, [leagueId]);
-  const playing = arrivals === undefined ? null : playingCount(teams, arrivals?.teams ?? {});
+  const playing = arrivals === undefined ? null : playingCount(teams, arrivals?.teams ?? {}, tonightList(arrivals));
   return (
     <Box
       component={TransitionLink}
@@ -493,6 +494,7 @@ function DatesTab({leagueId, defaults}: {leagueId: number; defaults: GatheringDe
             )}
           </Box>
           <Box component="span" sx={{fontSize: 14, color: color.cream}}>
+            {next?.selected_only && `${selectedTeamsLabel(next.selected ?? 0)} · `}
             {nightsLeftLabel(ld.toGo, ld.nights ? ld.list.length : undefined)}
           </Box>
         </Box>
@@ -542,7 +544,7 @@ function DatesTab({leagueId, defaults}: {leagueId: number; defaults: GatheringDe
                   component="button"
                   type="button"
                   aria-haspopup="dialog"
-                  aria-label={`${nightLabel(n.date)}${gathering ? `, ${gathering}` : ""}${own ? ` (${own.toLowerCase()})` : ""}: ${NIGHT_STATUS_LABEL[status].toLowerCase()}. ${nightEditable(n, ld.today) ? "Uredi večer" : "Otvori večer"}`}
+                  aria-label={`${nightLabel(n.date)}${n.selected_only ? `, ${nightListLabel(n.selected ?? 0, true)}` : ""}${gathering ? `, ${gathering}` : ""}${own ? ` (${own.toLowerCase()})` : ""}: ${NIGHT_STATUS_LABEL[status].toLowerCase()}. ${nightEditable(n, ld.today) ? "Uredi večer" : "Otvori večer"}`}
                   onClick={() => {
                     ld.clearError();
                     setOpen(n.date);
@@ -578,6 +580,7 @@ function DatesTab({leagueId, defaults}: {leagueId: number; defaults: GatheringDe
                       ownGathering={n.gathering_time != null}
                       ownPlace={n.location != null}
                       size={12.5}
+                      lead={n.selected_only ? nightListLabel(n.selected ?? 0) : null}
                     />
                   </Box>
                   <Box component="span" sx={{flex: "none", height: 26, display: "flex", alignItems: "center", px: "9px", borderRadius: "8px", background: NIGHT_PILL[status].bg, color: NIGHT_PILL[status].ink, fontSize: 13, fontWeight: 700}}>
@@ -638,6 +641,7 @@ function DatesTab({leagueId, defaults}: {leagueId: number; defaults: GatheringDe
           <NightGatheringForm
             key={opened.date}
             night={opened}
+            leagueId={leagueId}
             today={ld.today}
             taken={ld.taken}
             leagueTime={defaults.time}

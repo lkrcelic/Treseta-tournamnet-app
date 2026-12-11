@@ -5,6 +5,7 @@
 
 import {count, NOUN} from "./text";
 import {liveDayLabel, monthLabel} from "../tournaments";
+import {nightListLabel} from "../nightList";
 
 export type NatTab = "tvoje" | "sljedece" | "uzivo" | "zavrseno";
 export const NAT_TABS: {key: NatTab; label: string}[] = [
@@ -34,8 +35,23 @@ export type NatTournament = {
 // a league night: time and place as it is played (its own or the league's; placeId: that place, for Karta); rounds: the
 // Kolos published that night; myPlace: the player's team's place on it, once played (GET /api/schedule/places); over:
 // the night is over (the nights read's `over`: tonight's once played out, DECISIONS 115)
-// teams: tonight's teams at the tables (Uživo's "16 ekipa"), null or left out when not known
-export type NatNight = {date: string; time: string | null; place: string | null; placeId?: number | null; otherPlaceId?: number | null; rounds: number; myPlace?: number | null; over?: boolean; teams?: number | null};
+// teams: tonight's teams at the tables (Uživo's "16 ekipa"), null or left out when not known. list: a night for the
+// teams on its list only (Ekipe večeri, DECISIONS 147): how many are on it and the N of Odaberi prvih N ("Top 16"; null:
+// picked by hand); null or left out: every team's. onList: the player's team is on it (false: the night isn't the
+// team's, though the league is)
+export type NatNight = {
+  date: string;
+  time: string | null;
+  place: string | null;
+  placeId?: number | null;
+  otherPlaceId?: number | null;
+  rounds: number;
+  myPlace?: number | null;
+  over?: boolean;
+  teams?: number | null;
+  list?: {count: number; top: number | null} | null;
+  onList?: boolean;
+};
 
 export type NatLeague = {
   league_id: number;
@@ -72,6 +88,8 @@ export type NatRow = {
   date: string;
   time: string | null;
   name: string;
+  // beside the name: "Top 16" on a night for the first of the standings (DECISIONS 147)
+  tag?: string | null;
   sub: string;
   chip: NatChip | null;
   href: string;
@@ -126,7 +144,9 @@ export function natjecanjaRows(input: {
     sorted.forEach((n) => {
       if (n.rounds > 0 && n.date <= night) gathered++;
       const where = tabOfNight(n, night);
-      if (!where || !(where === tab || (tab === "tvoje" && where === "sljedece" && l.mine))) return;
+      // a night for selected teams is the player's only when their team is on its list (DECISIONS 147)
+      const mine = l.mine && (n.list == null || n.onList !== false);
+      if (!where || !(where === tab || (tab === "tvoje" && where === "sljedece" && mine))) return;
       rows.push({
         key: `l${l.league_id}-${n.date}`,
         kind: "league",
@@ -135,8 +155,9 @@ export function natjecanjaRows(input: {
         date: n.date,
         time: n.time,
         name: l.name,
-        sub: where === "zavrseno" ? join([`${gathered}. okupljanje`, n.place]) : where === "uzivo" ? join([n.teams ? count(n.teams, NOUN.ekipa) : null, n.place]) : join([n.time, n.place]),
-        chip: where === "uzivo" ? (l.mine && leagueStol != null ? {kind: "stol", table: leagueStol} : l.mine && l.notHere !== n.date ? {kind: "igras"} : {kind: "prati"}) : where === "zavrseno" ? endChip(n) : l.mine ? {kind: "igras"} : null,
+        tag: where === "sljedece" && n.list?.top != null ? `Top ${n.list.top}` : null,
+        sub: where === "zavrseno" ? join([`${gathered}. okupljanje`, n.place]) : where === "uzivo" ? join([n.teams ? count(n.teams, NOUN.ekipa) : null, n.place]) : nextSub(n, mine),
+        chip: where === "uzivo" ? (mine && leagueStol != null ? {kind: "stol", table: leagueStol} : mine && l.notHere !== n.date ? {kind: "igras"} : {kind: "prati"}) : where === "zavrseno" ? endChip(n) : mine ? {kind: "igras"} : n.list ? {kind: "zatvoreno"} : null,
         // TEMPORARY until the league sign-up flow is designed (answer 21): a league opens its standings, no Prijavi.
         // Tonight's and a past night open that night's Dnevni poredak.
         href: where === "uzivo" ? `/league/${l.league_id}/daily-standings` : where === "zavrseno" ? `/league/${l.league_id}/daily-standings?date=${n.date}` : `/league/${l.league_id}/standings`,
@@ -150,6 +171,14 @@ export function natjecanjaRows(input: {
   const asc = tab === "sljedece" || tab === "tvoje";
   const mine = (r: NatRow) => (tab === "uzivo" && (r.chip?.kind === "stol" || r.chip?.kind === "igras") ? 0 : 1);
   return rows.sort((a, b) => (asc ? 1 : -1) * a.date.localeCompare(b.date) || mine(a) - mine(b) || (asc ? 1 : -1) * ((a.time ?? "").localeCompare(b.time ?? "") || a.name.localeCompare(b.name, "hr")));
+}
+
+// A night still to come: its time and place; a night for selected teams says how many play it, and to a team off its
+// list (or anyone outside the league) that it is closed, as a tournament with closed sign-ups (canvas N1, N2)
+function nextSub(n: NatNight, mine: boolean): string {
+  if (!n.list) return join([n.time, n.place]);
+  const teams = nightListLabel(n.list.count, true);
+  return mine ? join([n.time, teams, n.place]) : join([n.time, "prijave zatvorene", teams]);
 }
 
 // a played night: the team's place when it played that night (the user, 29.11.), otherwise Rezultati

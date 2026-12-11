@@ -22,6 +22,8 @@ import {SmokingTablesCard} from "@/app/_ui/round/SmokingTables";
 import {adminCardSx, adminLabelSx, PhoneStepper} from "./AdminParts";
 import {BottomSheet, buttonBase, EmptyState, ErrorNote, LoadingRows, PrimaryButton, Screen, ScrollArea, SearchInput, Segmented, SolidButton, SwitchRow, tabular, TopBar} from "@/app/_ui/sp";
 import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
+import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import RemoveCircleOutlineRoundedIcon from "@mui/icons-material/RemoveCircleOutlineRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import {Box} from "@mui/material";
 import React, {useMemo, useState} from "react";
@@ -34,7 +36,8 @@ const labelSx = adminLabelSx;
 // saved for the admin on the server for tonight. The rounds are created as drafts and Skica kola opens. While tonight's
 // rounds still wait in Skica, Kreiraj waits too: a note with Otvori skicu is in its place.
 // On a night played at two places a switch under the title picks the place (Claude Design 06 A): its teams, its own
-// choices and its Skica; each place has its own screen state (keyed by the place).
+// choices and its Skica; each place has its own screen state (keyed by the place). On a night for selected teams
+// (DECISIONS 147) the sheet lists the teams off its list under the others, each with Dodaj, and a team on it has Makni.
 export default function CreateRoundPhone({leagueId, initialSlot = null}: {leagueId: number; initialSlot?: Slot | null}) {
   const tonight = useMemo(() => leagueNightString(), []);
   const leagueRounds = useLeagueRounds(leagueId);
@@ -100,7 +103,10 @@ function CreateRoundAt({
   );
 
   const all = cr.teams ?? [];
-  const out = all.filter((t) => !cr.isOn(t));
+  // the teams that don't play: the list's first, then those off tonight's list (Izvan popisa: a tap adds one to it)
+  const out = [...all.filter((t) => !cr.isOn(t) && cr.inList(t)), ...all.filter((t) => !cr.inList(t))];
+  const listedVisible = cr.visible.filter((t) => cr.inList(t));
+  const offVisible = cr.visible.filter((t) => !cr.inList(t));
 
   return (
     <Screen fill gap={14}>
@@ -150,7 +156,7 @@ function CreateRoundAt({
               <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px"}}>
                 <Box role="status" sx={{display: "flex", flexDirection: "column", gap: "4px", minWidth: 0}}>
                   <Box component="span" sx={{fontFamily: font.display, fontSize: 34, fontWeight: 800, lineHeight: 1, whiteSpace: "nowrap", ...tabular}}>
-                    {cr.playing} / {all.length}
+                    {cr.playing} / {cr.list ? cr.counts.listed : all.length}
                   </Box>
                   <Box component="span" sx={{fontSize: 15, color: color.ink2, lineHeight: 1.2, whiteSpace: "nowrap"}}>
                     {plural(cr.playing, "ekipa igra", "ekipe igraju", "ekipa igra")} večeras{place && ` · ${place.name}`}
@@ -196,8 +202,8 @@ function CreateRoundAt({
                           <Box
                             component="button"
                             type="button"
-                            onClick={() => cr.toggle(t.id)}
-                            aria-label={`${t.name}, ${OUT_LABEL[why].toLowerCase()}. Dodaj u kolo`}
+                            onClick={() => (why === "offList" ? cr.setOnList(t, true) : cr.toggle(t.id))}
+                            aria-label={why === "offList" ? `${t.name}, izvan popisa. Dodaj na popis večeri` : `${t.name}, ${OUT_LABEL[why].toLowerCase()}. Dodaj u kolo`}
                             sx={{
                               ...buttonBase,
                               maxWidth: "100%",
@@ -272,21 +278,77 @@ function CreateRoundAt({
               <EmptyState>{all.length ? "Nijedna ekipa ne odgovara pretrazi." : "Ova liga još nema ekipa."}</EmptyState>
             </Box>
           ) : (
-            cr.visible.map((t) => {
-              const tag = cr.tagOf(t);
-              const chip = cr.chipOf(t);
-              return (
-                <Box component="li" key={t.id}>
-                  <SwitchRow checked={cr.isOn(t)} onChange={() => cr.toggle(t.id)} sx={{minHeight: 48, pl: "16px", pr: "12px", fontSize: 16, fontWeight: 600}}>
-                    <Box component="span" sx={{overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: cr.inactive.has(t.id) ? color.muted : undefined}}>
+            <>
+              {listedVisible.map((t) => {
+                const tag = cr.tagOf(t);
+                const chip = cr.chipOf(t);
+                return (
+                  <Box component="li" key={t.id} sx={{display: "flex", alignItems: "stretch"}}>
+                    <SwitchRow checked={cr.isOn(t)} onChange={() => cr.toggle(t.id)} sx={{flex: 1, minWidth: 0, minHeight: 48, pl: "16px", pr: cr.list ? "4px" : "12px", fontSize: 16, fontWeight: 600}}>
+                      <Box component="span" sx={{overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: cr.inactive.has(t.id) ? color.muted : undefined}}>
+                        {t.name}
+                      </Box>
+                      {tag && <TeamChipBadge chip={tag} />}
+                      {chip && <TeamChipBadge chip={chip} />}
+                    </SwitchRow>
+                    {cr.list && (
+                      <Box
+                        component="button"
+                        type="button"
+                        onClick={() => cr.setOnList(t, false)}
+                        aria-label={`Makni s popisa večeri: ${t.name}`}
+                        title="Makni s popisa večeri"
+                        sx={{...buttonBase, flex: "none", width: 40, display: "flex", alignItems: "center", justifyContent: "center", color: color.muted, borderBottom: `1px solid ${color.line}`, "& svg": {fontSize: 22}}}
+                      >
+                        <RemoveCircleOutlineRoundedIcon aria-hidden />
+                      </Box>
+                    )}
+                  </Box>
+                );
+              })}
+              {offVisible.length > 0 && (
+                <Box component="li" aria-hidden sx={{px: "16px", pt: "14px", pb: "6px", fontSize: 13, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted}}>
+                  Izvan popisa večeri · {offVisible.length}
+                </Box>
+              )}
+              {offVisible.map((t) => {
+                const tag = cr.tagOf(t);
+                return (
+                  <Box component="li" key={t.id} sx={{display: "flex", alignItems: "center", gap: "10px", minHeight: 48, pl: "16px", pr: "12px", borderBottom: `1px solid ${color.line}`}}>
+                    <Box component="span" sx={{flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 16, fontWeight: 600, color: color.muted}}>
                       {t.name}
                     </Box>
                     {tag && <TeamChipBadge chip={tag} />}
-                    {chip && <TeamChipBadge chip={chip} />}
-                  </SwitchRow>
-                </Box>
-              );
-            })
+                    <Box
+                      component="button"
+                      type="button"
+                      onClick={() => cr.setOnList(t, true)}
+                      aria-label={`Dodaj na popis večeri: ${t.name}`}
+                      sx={{
+                        ...buttonBase,
+                        ml: "auto",
+                        flex: "none",
+                        height: 36,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "4px",
+                        pl: "8px",
+                        pr: "12px",
+                        borderRadius: "10px",
+                        background: color.navy,
+                        color: color.white,
+                        fontSize: 14,
+                        fontWeight: 700,
+                        "& svg": {fontSize: 18},
+                      }}
+                    >
+                      <AddRoundedIcon aria-hidden />
+                      Dodaj
+                    </Box>
+                  </Box>
+                );
+              })}
+            </>
           )}
         </Box>
         {/* last, so it stays right above the keyboard (07b) */}

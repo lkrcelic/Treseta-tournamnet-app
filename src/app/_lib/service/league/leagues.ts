@@ -235,6 +235,8 @@ export async function removeTeamFromLeague(leagueId: number, teamId: number): Pr
     if (open) throw new InvalidResultError("Ekipa ima nezavršeno kolo u ovoj ligi. Prvo ga završi ili obriši.");
     await tx.leagueTeam.delete({where: {league_id_team_id: {league_id: leagueId, team_id: teamId}}});
     await tx.teamScore.deleteMany({where: {league_id: leagueId, team_id: teamId}});
+    // off the league's night lists too: it is no longer one of its teams (Datumi's "Igra N ekipa", DECISIONS 147)
+    await tx.leagueNightSelected.deleteMany({where: {league_id: leagueId, team_id: teamId}});
     return true;
   });
 }

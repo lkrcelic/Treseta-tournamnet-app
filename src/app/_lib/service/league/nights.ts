@@ -8,6 +8,8 @@ import {deleteNightTables, lockLeague, NotFoundError} from "@/app/_lib/service/a
 import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {Prisma} from "@prisma/client";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
+import {ONE_PLACE_ERROR} from "@/app/_lib/nightList";
+import {saveNightSelection} from "@/app/_lib/service/league/nightList";
 
 // League nights (Upravljanje ligom · Datumi): the nights a league plays. Raspored shows them to the players, and
 // Burza igrača offers only these nights to a team that needs a substitute.
@@ -32,6 +34,13 @@ export async function playedNightKeys(leagueIds: number[]): Promise<Set<string>>
 const LOCATION = {location: LOCATION_SELECT} as const;
 // a night's places: its own first one and its second one
 const NIGHT_PLACES = {location: LOCATION_SELECT, secondLocation: LOCATION_SELECT} as const;
+// who plays it (Ekipe večeri, DECISIONS 147): every team, or the teams on its list
+const NIGHT_SELECTION = {selected_only: true, selected_count: true, _count: {select: {selected: true}}} as const;
+const selectionOf = (n: {selected_only: boolean; selected_count: number | null; _count: {selected: number}}) => ({
+  selected_only: n.selected_only,
+  selected: n.selected_only ? n._count.selected : null,
+  selected_count: n.selected_count,
+});
 
 // A night's places as they will be saved are possible: a second place has a first one (the night's own or the
 // league's) and isn't that same place
@@ -149,7 +158,10 @@ export async function listLeagueNights(leagueId: number): Promise<LeagueNightRow
       gathering_time: true,
       rounds_per_night: true,
       ...LOCATION,
-      nights: {select: {night: true, start_time: true, gathering_time: true, rounds_per_night: true, ...NIGHT_PLACES}, orderBy: {night: "asc"}},
+      nights: {
+        select: {night: true, start_time: true, gathering_time: true, rounds_per_night: true, ...NIGHT_SELECTION, ...NIGHT_PLACES},
+        orderBy: {night: "asc"},
+      },
     },
   });
   if (!league) return null;
@@ -185,6 +197,7 @@ export async function listLeagueNights(leagueId: number): Promise<LeagueNightRow
       over: date < tonight ? rounds > 0 : date === tonight && overTonight,
       teams: date === tonight && teamsTonight > 0 ? teamsTonight : null,
       arrivals: arrivals.get(date) ?? 0,
+      ...selectionOf(n),
     };
   });
 }
@@ -268,7 +281,7 @@ export async function updateLeagueNight(leagueId: number, date: string, change: 
     await lockLeague(tx, leagueId);
     const current = await tx.leagueNight.findUnique({
       where: {league_id_night: {league_id: leagueId, night}},
-      select: {location_id: true, second_location_id: true, league: {select: {location_id: true}}},
+      select: {location_id: true, second_location_id: true, selected_only: true, league: {select: {location_id: true}}},
     });
     if (!current) return null;
     const rounds = await tx.round.count({where: {round_date: night, leagueRounds: {some: {league_id: leagueId}}}});
@@ -282,6 +295,9 @@ export async function updateLeagueNight(leagueId: number, date: string, change: 
       const second = change.second_location_id === undefined ? current.second_location_id : change.second_location_id;
       checkSecondPlace(first, current.league.location_id, second);
     }
+    // a night for selected teams is played at one place (Bela's DECISIONS 147)
+    const second = change.second_location_id === undefined ? current.second_location_id : change.second_location_id;
+    if (second != null && (change.selection?.selected_only ?? current.selected_only)) throw new InvalidResultError(ONE_PLACE_ERROR);
     // a one-place night has no Podjela
     if (change.second_location_id === null && current.second_location_id != null) {
       await tx.leagueNightTeam.deleteMany({where: {league_id: leagueId, night}});
@@ -302,10 +318,18 @@ export async function updateLeagueNight(leagueId: number, date: string, change: 
         gathering_time: true,
         rounds_per_night: true,
         ...NIGHT_PLACES,
+        ...NIGHT_SELECTION,
         league: {select: {start_time: true, gathering_time: true, rounds_per_night: true, ...LOCATION}},
       },
     })
       .catch(locationRefused);
+    const at = nightValue(moveTo ?? date);
+    // Tko igra ovu večer: the night's way and list as saved
+    const selection = change.selection
+      ? await saveNightSelection(tx, leagueId, at, change.selection, second).then(() =>
+          tx.leagueNight.findUniqueOrThrow({where: {league_id_night: {league_id: leagueId, night: at}}, select: NIGHT_SELECTION})
+        )
+      : updated;
     // a team looking for a substitute for that night looks for the new one
     if (moveTo != null) await tx.marketPost.updateMany({where: {league_id: leagueId, night}, data: {night: nightValue(moveTo)}});
     return {
@@ -324,7 +348,8 @@ export async function updateLeagueNight(leagueId: number, date: string, change: 
       // only a night not played yet changes here
       over: false,
       teams: null,
-      arrivals: await tx.leagueArrival.count({where: {league_id: leagueId, night: nightValue(moveTo ?? date), left_at: null}}),
+      arrivals: await tx.leagueArrival.count({where: {league_id: leagueId, night: at, left_at: null}}),
+      ...selectionOf(selection),
     };
   });
 }

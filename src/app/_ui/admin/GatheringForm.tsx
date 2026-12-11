@@ -3,9 +3,10 @@
 import {LeagueNightUpdate, MOVE_TO_PAST_ERROR, NIGHT_TAKEN, secondPlaceError} from "@/app/_interfaces/league";
 import {effectiveTime, isIsoDate, NightLocation, nightLabelLong, ownTimeOf, sameLocation} from "@/app/_lib/nights";
 import {count, NOUN} from "@/app/_lib/ui/text";
-import {color, font} from "@/app/_styles/tokens";
+import {color, font, tint} from "@/app/_styles/tokens";
 import {buttonBase, ErrorNote, Eyebrow, mergeSx, OutlineButton, Segmented, SolidButton, TextField, TimeField} from "@/app/_ui/sp";
 import {LocationPicker} from "@/app/_ui/locations/LocationPicker";
+import {NightListFields, useNightListDraft} from "@/app/_ui/admin/NightListFields";
 import AddLocationAltRoundedIcon from "@mui/icons-material/AddLocationAltRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import {PhoneStepper} from "@/app/_ui/admin/AdminParts";
@@ -125,8 +126,11 @@ export function nightDateError(date: string, today: string, taken: (date: string
 // night moved, so it came back under its new date). scrollFields: the form fills a tall sheet (the admin's phone), its
 // fields scroll and the buttons stay under them, so Drugo mjesto, an error or the keyboard can't push Spremi off the
 // sheet.
+// leagueId (Uredi večer): Tko igra ovu večer under the places, every team or the teams on the night's list (Bela's
+// DECISIONS 147); Spremi sends it with the rest. A night for selected teams is played at one place: no Dodaj drugu lokaciju.
 export function NightGatheringForm({
   night,
+  leagueId,
   isNew = false,
   onCancel,
   today,
@@ -147,6 +151,8 @@ export function NightGatheringForm({
   children,
 }: {
   night: NightForGathering;
+  // Uredi večer's Tko igra ovu večer (left out: none, as Dodaj večer)
+  leagueId?: number;
   isNew?: boolean;
   // Dodaj večer's Odustani
   onCancel?: () => void;
@@ -185,6 +191,9 @@ export function NightGatheringForm({
   // Dodaj drugu lokaciju was pressed and no place is picked yet
   const [addingSecond, setAddingSecond] = useState(false);
   const [saved, setSaved] = useState(savedAtStart);
+  // Tko igra ovu večer: an existing night's
+  const list = useNightListDraft(leagueId, night.date, !isNew);
+  const selectedOnly = list.draft?.selectedOnly ?? false;
 
   const dateChanged = isNew || date !== night.date;
   // a new night's empty date isn't an error yet, only not ready
@@ -203,9 +212,9 @@ export function NightGatheringForm({
   const firstPlace = mode === "own" ? place : leaguePlace;
   const secondChanged = !sameLocation(second, night.second_location);
   const secondError = secondPlaceError(firstPlace?.id, second?.id);
-  const dirty = dateChanged || timeChanged || roundsChanged || placeChanged || secondChanged;
+  const dirty = dateChanged || timeChanged || roundsChanged || placeChanged || secondChanged || list.change != null;
   // Drugo mjesto needs a place picked
-  const canSave = dirty && isIsoDate(date) && !dateError && !timeError && (mode === "league" || place != null) && !secondError && !saving;
+  const canSave = dirty && isIsoDate(date) && !dateError && !timeError && (mode === "league" || place != null) && !secondError && !list.error && !saving;
 
   const changed = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -232,7 +241,11 @@ export function NightGatheringForm({
     if (roundsChanged) change.rounds_per_night = ownRounds;
     if (placeChanged) change.location_id = wantedPlace?.id ?? null;
     if (secondChanged) change.second_location_id = second?.id ?? null;
-    if (await onSave(change)) setSaved(true);
+    if (list.change) change.selection = list.change;
+    if (await onSave(change)) {
+      setSaved(true);
+      list.saved();
+    }
   };
 
   const removeSecond = () => {
@@ -352,6 +365,8 @@ export function NightGatheringForm({
                 component="button"
                 type="button"
                 onClick={() => setAddingSecond(true)}
+                // a night for selected teams is played at one place (canvas frame 2)
+                disabled={selectedOnly}
                 sx={{
                   ...buttonBase,
                   height: 52,
@@ -366,15 +381,18 @@ export function NightGatheringForm({
                   gap: "8px",
                   "& svg": {fontSize: 22},
                   "&:hover": {background: color.paper2},
+                  "&:disabled": {border: `1px solid ${tint.navy[12]}`, color: color.faint, cursor: "default", background: color.white},
                 }}
               >
                 <AddLocationAltRoundedIcon aria-hidden />
                 Dodaj drugu lokaciju
               </Box>
+              {selectedOnly && <Box sx={{fontSize: 13, lineHeight: 1.4, color: color.muted, pl: "4px"}}>Večer samo za odabrane ekipe igra se na jednom mjestu.</Box>}
             </Box>
           )
         )}
         {second && <Box sx={{fontSize: 13, lineHeight: 1.4, color: color.muted, pl: "4px", mt: "-6px"}}>{splitHint}</Box>}
+        {list.enabled && <NightListFields list={list} second={second != null || addingSecond} phone={scrollFields} onChange={() => setSaved(false)} />}
         {error && <ErrorNote>{error}</ErrorNote>}
       </Box>
       {isNew ? (

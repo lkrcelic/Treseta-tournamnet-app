@@ -361,6 +361,8 @@ test("a substitute ad, new or published again, is for the author's team, its pla
     [{withOnTeam: false}, "Igrač s kojim zamjena igra mora biti u ekipi.", "Igrač s kojim zamjena igra više nije u ekipi."],
     [{night: "2026-10-06"}, "Ta večer je već prošla.", "Odaberi novu večer."],
     [{leagueNight: false}, "Liga te večeri ne igra.", "Odaberi novu večer."],
+    // a night for selected teams (DECISIONS 147): a team off its list doesn't look for a substitute for it
+    [{onList: false}, "Ekipa nije na popisu te večeri.", "Ekipa više nije na popisu te večeri."],
   ];
   for (const [change, create, repost] of cases) {
     assert.equal(substituteError({...team, ...change}, "create"), create);

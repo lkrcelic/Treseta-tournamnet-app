@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {arrivalCounts, inArrivalFilter, matchesTeam, nightArrival, playingCount, playsTonight} from "@/app/_lib/ui/nightTeams";
+import {arrivalCounts, inArrivalFilter, listedFirst, matchesTeam, nightArrival, playingCount, playsTonight, tonightList} from "@/app/_lib/ui/nightTeams";
 
 // Novo kolo pairs the teams that are here and not banned, also inactive ones, on every night (DECISIONS 146); a banned
 // team's arrival doesn't count. The tiles, the filters Sve / Tu / Nisu tu / Neaktivne, the search by team or player,
@@ -40,9 +40,9 @@ test("the filters: Tu the teams that play, Nisu tu the rest (gone and banned too
 });
 
 test("the counts of the tiles and the filters", () => {
-  assert.deepEqual(arrivalCounts(teams, arrivals), {all: 5, here: 2, away: 3, inactive: 2, notConfirmed: 2});
+  assert.deepEqual(arrivalCounts(teams, arrivals), {all: 5, here: 2, away: 3, inactive: 2, notConfirmed: 2, listed: 5, offList: 0});
   // nobody confirmed yet (a night without a start time, before the admin's first Potvrdi dolazak)
-  assert.deepEqual(arrivalCounts(teams, {}), {all: 5, here: 0, away: 5, inactive: 2, notConfirmed: 5});
+  assert.deepEqual(arrivalCounts(teams, {}), {all: 5, here: 0, away: 5, inactive: 2, notConfirmed: 5, listed: 5, offList: 0});
 });
 
 test("the search finds a team by its name or by one of its players", () => {
@@ -58,4 +58,37 @@ test("the navy card and a place's N tu count the teams that play, and wait for t
   assert.equal(playingCount(null, arrivals), null);
   // the place cards count Podjela's teams (team_id there): the same rule
   assert.equal(playingCount([{id: 4, ban}, {id: 3}], arrivals), 1);
+});
+
+// A night for selected teams (DECISIONS 147): Kvarta and Pagat are off its list. Kvarta came before it was taken off:
+// its arrival stays but doesn't count while it is off the list.
+const list = tonightList({list: {team_ids: [1, 2, 4]}});
+
+test("on a night for selected teams only the list's teams play; an arrival of a team off it doesn't count", () => {
+  assert.deepEqual(teams.map((t) => playsTonight(t, arrivals[t.id as keyof typeof arrivals], list)), [true, false, false, false, false]);
+  assert.equal(playingCount(teams, arrivals, list), 1);
+  // back on the list, its arrival counts again
+  assert.equal(playingCount(teams, arrivals, tonightList({list: {team_ids: [1, 2, 3, 4]}})), 2);
+  // no list: every team plays tonight
+  assert.equal(tonightList({list: null}), null);
+  assert.equal(tonightList(null), null);
+});
+
+test("the filters with a list: Nisu tu is the list's teams that don't play, Izvan popisa the rest", () => {
+  const shown = (f: "here" | "away" | "inactive" | "offList") => teams.filter((t) => inArrivalFilter(t, arrivals, f, list)).map((t) => t.name);
+  assert.deepEqual(shown("here"), ["Adut"]);
+  assert.deepEqual(shown("away"), ["Bura", "Mivi"]);
+  assert.deepEqual(shown("offList"), ["Kvarta", "Pagat"]);
+  assert.deepEqual(shown("inactive"), ["Kvarta", "Pagat"]);
+  // without a list nobody is off it
+  assert.deepEqual(teams.filter((t) => inArrivalFilter(t, arrivals, "offList")), []);
+});
+
+test("the counts with a list: Na popisu večeri is X od Y, Nije potvrdilo counts the list's teams only", () => {
+  assert.deepEqual(arrivalCounts(teams, arrivals, list), {all: 5, here: 1, away: 2, inactive: 2, notConfirmed: 1, listed: 3, offList: 2});
+});
+
+test("the table puts the list's teams first, those off it after them, each in the order they came", () => {
+  assert.deepEqual(listedFirst(teams, list).map((t) => t.id), [1, 2, 4, 3, 5]);
+  assert.deepEqual(listedFirst(teams, null).map((t) => t.id), [1, 2, 3, 4, 5]);
 });

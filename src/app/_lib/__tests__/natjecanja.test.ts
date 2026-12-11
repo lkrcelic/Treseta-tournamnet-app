@@ -363,3 +363,31 @@ test("on a two-place night the team whose place has played its Broj kola (no Pot
   const live = rows("uzivo", {leagues: [league({mine: true, notHere: notHereNight(done, TODAY), nights: [night(TODAY, {rounds: 2, over: false})]})]});
   assert.deepEqual(live.map((r) => r.chip), [{kind: "prati"}]);
 });
+
+test("a night for selected teams (canvas N1, N2): Top 16 beside the name; the list's team plays it, anyone else sees it closed and not under Tvoje", () => {
+  const top = {list: {count: 16, top: 16}};
+  const listed = rows("sljedece", {leagues: [league({mine: true, nights: [night("2026-12-02", {...top, onList: true})]})]})[0];
+  assert.equal(listed.tag, "Top 16");
+  assert.equal(listed.sub, "19:30 · igra 16 ekipa · Lanterna");
+  assert.equal(listed.chip?.kind, "igras");
+  const off = rows("sljedece", {leagues: [league({mine: true, nights: [night("2026-12-02", {...top, onList: false})]})]})[0];
+  assert.equal(off.tag, "Top 16");
+  assert.equal(off.sub, "19:30 · prijave zatvorene · igra 16 ekipa");
+  assert.equal(off.chip?.kind, "zatvoreno");
+  // outside the league too
+  assert.equal(rows("sljedece", {leagues: [league({nights: [night("2026-12-02", top)]})]})[0].chip?.kind, "zatvoreno");
+  // Tvoje: only the list's team
+  assert.equal(rows("tvoje", {leagues: [league({mine: true, nights: [night("2026-12-02", {...top, onList: true})]})]}).length, 1);
+  assert.equal(rows("tvoje", {leagues: [league({mine: true, nights: [night("2026-12-02", {...top, onList: false})]})]}).length, 0);
+  // a list picked by hand has no Top N; a night of every team's has neither tag nor count
+  const byHand = rows("sljedece", {leagues: [league({mine: true, nights: [night("2026-12-02", {list: {count: 17, top: null}, onList: true})]})]})[0];
+  assert.equal(byHand.tag, null);
+  assert.equal(byHand.sub, "19:30 · igra 17 ekipa · Lanterna");
+  assert.equal(rows("sljedece", {leagues: [league({mine: true, nights: [night("2026-12-02")]})]})[0].tag, null);
+});
+
+test("tonight's night for selected teams in Uživo: the list's team plays it (Igraš), a team off the list only follows it (Prati)", () => {
+  const tonight = (onList: boolean) => rows("uzivo", {leagues: [league({mine: true, nights: [night(TODAY, {rounds: 1, over: false, list: {count: 16, top: 16}, onList})]})]})[0];
+  assert.deepEqual(tonight(true).chip, {kind: "igras"});
+  assert.deepEqual(tonight(false).chip, {kind: "prati"});
+});

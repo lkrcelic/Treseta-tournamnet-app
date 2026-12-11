@@ -57,6 +57,9 @@ export default function useNatjecanjaData({places: wantPlaces = false}: {places?
             rounds: n.rounds,
             over: n.over,
             teams: n.teams,
+            // a night for selected teams (DECISIONS 147): the player's schedule has it only when their team is on the list
+            list: n.selected_only ? {count: n.selected ?? 0, top: n.selected_count} : null,
+            onList: mine != null && mine.nights.includes(n.date),
             myPlace: myPlaces.places?.get(`${l.id}|${n.date}`) ?? null,
           })),
         };

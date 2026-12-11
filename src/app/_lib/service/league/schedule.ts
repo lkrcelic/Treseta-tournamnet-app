@@ -14,12 +14,15 @@ import {eveningOver} from "@/app/_lib/ui/blueCard";
 import {displayName} from "@/app/_lib/players/names";
 import {Viewer} from "@/app/_lib/players/privacy";
 import {PLAYER_PHOTO, photoContext} from "@/app/_lib/service/players/photos";
+import {nightListKey, seesNight} from "@/app/_lib/nightList";
+import {nightListsOf} from "@/app/_lib/service/league/nightList";
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 const LOCATION = {location: LOCATION_SELECT} as const;
 
 // The leagues the player plays in through their teams, each with the team, its players and the league's nights (with
-// their start times and places)
+// their start times and places; a night for selected teams only when the team is on its list or played at it,
+// DECISIONS 147)
 // (Početna · Sljedeća večer, Raspored, Burza · Trebam zamjenu). The league with the soonest night comes first;
 // leagues whose season is over come last.
 export async function mySchedule(viewer: Viewer): Promise<MySchedule> {
@@ -55,10 +58,12 @@ export async function mySchedule(viewer: Viewer): Promise<MySchedule> {
   });
 
   const leagueIds = Array.from(new Set(teams.flatMap((t) => t.leagueTeams.map((lt) => lt.league.league_id))));
-  const [played, photos] = await Promise.all([playedNightKeys(leagueIds), photoContext(viewer)]);
+  const [played, photos, lists] = await Promise.all([playedNightKeys(leagueIds), photoContext(viewer), nightListsOf(leagueIds)]);
 
   const leagues: MyLeague[] = teams.flatMap((t) =>
-    t.leagueTeams.map(({active, league}) => {
+    t.leagueTeams.map(({active, league: all}) => {
+      // the nights the team sees: a night for selected teams only when it is on the list (or played at it)
+      const league = {...all, nights: all.nights.filter((n) => seesNight(lists.get(nightListKey(all.league_id, isoDate(n.night))), t.team_id))};
       const nights = league.nights.map((n) => isoDate(n.night));
       const times: Record<string, string> = {};
       const gatherings: Record<string, string> = {};

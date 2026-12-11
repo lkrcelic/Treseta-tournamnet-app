@@ -126,7 +126,7 @@ export function NatRowLink({r}: {r: NatRow}) {
       <Box
         component={TransitionLink}
         href={r.href}
-        aria-label={[`${r.name}, ${nightLabel(r.date)}`, r.sub, chip?.aria].filter(Boolean).join(", ")}
+        aria-label={[`${r.name}, ${nightLabel(r.date)}`, r.tag, r.sub, chip?.aria].filter(Boolean).join(", ")}
         sx={{...buttonBase, display: "flex", alignItems: "center", gap: "12px", p: "12px 16px", textAlign: "left", textDecoration: "none", color: color.ink, "&:active": {background: tint.navy[4]}}}
       >
         <Box
@@ -159,7 +159,17 @@ export function NatRowLink({r}: {r: NatRow}) {
         <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
           {/* the name in three steps as a team's (FitText, option A): full size, a bit smaller, two tiny lines; the line
               under it stays one line (option B): a bit smaller, then "…" (the user, 8.12., DECISIONS 141) */}
-          <FitText sx={{fontSize: 16, fontWeight: 700}}>{r.name}</FitText>
+          {r.tag ? (
+            // a pill right after the name (Top 16, DECISIONS 147): the name is only as wide as itself
+            <Box component="span" sx={{display: "flex", alignItems: "center", gap: "6px", minWidth: 0}}>
+              <FitText sx={{flex: "0 1 auto", fontSize: 16, fontWeight: 700}}>{r.name}</FitText>
+              <Box component="span" sx={{flex: "none", height: 18, px: "6px", borderRadius: "9px", background: color.cream, fontSize: 10, fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", color: color.ink, display: "inline-flex", alignItems: "center"}}>
+                {r.tag}
+              </Box>
+            </Box>
+          ) : (
+            <FitText sx={{fontSize: 16, fontWeight: 700}}>{r.name}</FitText>
+          )}
           {r.sub && (
             <FitText steps={ONE_LINE_STEPS} sx={{fontSize: 13, color: color.muted}}>
               {r.sub}

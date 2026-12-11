@@ -359,11 +359,18 @@ model LeagueNight {
   // rounds of the night are finished (at every place of a two-place night), the night is over for Potvrda dolaska
   // (CHECK 1..6 in the migration script)
   rounds_per_night   Int?
+  // Ekipe večeri (DECISIONS 147): only the teams on the night's list (LeagueNightSelected) see and play it; false: every
+  // team of the league, as before. Going back to every team keeps the list, so it comes back with Samo odabrane.
+  selected_only  Boolean @default(false)
+  // the N of the last Odaberi prvih N (Natjecanja's "Top 16"); null: the list wasn't taken from the standings. CHECK
+  // 2..500 in the migration script
+  selected_count Int?
 
-  league         League            @relation(fields: [league_id], references: [league_id], onDelete: Cascade)
-  location       Location?         @relation("NightLocation", fields: [location_id], references: [location_id], onDelete: Restrict)
-  secondLocation Location?         @relation("NightSecondLocation", fields: [second_location_id], references: [location_id], onDelete: Restrict)
+  league         League                @relation(fields: [league_id], references: [league_id], onDelete: Cascade)
+  location       Location?             @relation("NightLocation", fields: [location_id], references: [location_id], onDelete: Restrict)
+  secondLocation Location?             @relation("NightSecondLocation", fields: [second_location_id], references: [location_id], onDelete: Restrict)
   teams          LeagueNightTeam[]
+  selected       LeagueNightSelected[]
 
   @@id([league_id, night])
   @@index([location_id])
@@ -386,6 +393,22 @@ model LeagueNightTeam {
 
   @@id([league_id, night, team_id])
   @@index([league_id, night, slot])
+  @@index([team_id])
+}
+
+// Ekipe večeri (DECISIONS 147): a team on a night's list. Datumi · Uredi večer sets the whole list (Samo odabrane,
+// Odaberi prvih N), Novo kolo adds or removes one team, also during the night (from the next Kolo). The night moves and
+// goes with its rows; the list is read only while the night is selected_only.
+model LeagueNightSelected {
+  league_id Int
+  night     DateTime @db.Date
+  team_id   Int
+  added_at  DateTime @default(now())
+
+  leagueNight LeagueNight @relation(fields: [league_id, night], references: [league_id, night], onDelete: Cascade)
+  team        Team        @relation(fields: [team_id], references: [team_id], onDelete: Cascade)
+
+  @@id([league_id, night, team_id])
   @@index([team_id])
 }
 
@@ -559,6 +582,7 @@ model Team {
   signupBans      SignupBan[]
   leagueArrivals  LeagueArrival[]
   nightPlaces     LeagueNightTeam[]
+  nightLists      LeagueNightSelected[]
   blokSeries1     BlokSeries[]     @relation("BlokSeriesTeam1")
   blokSeries2     BlokSeries[]     @relation("BlokSeriesTeam2")
 }

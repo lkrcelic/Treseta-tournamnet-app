@@ -62,6 +62,7 @@ export type SubstituteFacts = {
   withOnTeam: boolean; // the player the substitute plays with is an active player of the team
   night: string | null; // the night the ad goes up on
   leagueNight: boolean; // the league plays that night
+  onList?: boolean; // the team plays it: the night is every team's, or the team is on its list (DECISIONS 147)
   today: string;
   playedOut?: boolean; // the night is tonight's and already played out (#75)
 };
@@ -75,6 +76,7 @@ const SUBSTITUTE_COPY = {
     past: "Ta večer je već prošla.",
     over: "Ta večer je već odigrana.",
     night: "Liga te večeri ne igra.",
+    list: "Ekipa nije na popisu te večeri.",
   },
   repost: {
     team: "Više nisi u toj ekipi.",
@@ -83,6 +85,7 @@ const SUBSTITUTE_COPY = {
     past: "Odaberi novu večer.",
     over: "Odaberi novu večer.",
     night: "Odaberi novu večer.",
+    list: "Ekipa više nije na popisu te večeri.",
   },
 } as const;
 
@@ -95,6 +98,7 @@ export function substituteError(f: SubstituteFacts, mode: "create" | "repost"): 
   if (!f.night || f.night < f.today) return copy.past;
   if (f.night === f.today && f.playedOut) return copy.over;
   if (!f.leagueNight) return copy.night;
+  if (f.onList === false) return copy.list;
   return null;
 }
 
