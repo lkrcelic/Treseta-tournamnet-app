@@ -152,8 +152,10 @@ export async function createTournament(admin: APIRequestContext, o: TournamentOp
     data: {
       name: `${OWN}${o.name}`,
       date: o.date ?? zagrebDay(),
-      gathering_time: o.gathering_time ?? null,
-      start_time: o.start_time ?? null,
+      // every tournament has Okupljanje and Početak (Bela's DECISIONS #99): 23:58 and 23:59 unless the test says
+      // otherwise, so a tournament of today keeps Potvrda dolaska shut and its start doesn't come while the test runs
+      gathering_time: o.gathering_time ?? "23:58",
+      start_time: o.start_time ?? "23:59",
       location_id: o.location_id ?? null,
       rounds: o.rounds ?? 3,
       matches_per_round: o.matches_per_round ?? 1,

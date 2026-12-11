@@ -48,6 +48,7 @@ import {
 } from "../../helpers/b";
 
 const MANAGE: Row["guard"] = {can: "tournament.manage.own"};
+const CANCEL: Row["guard"] = {can: "tournament.cancel"};
 
 // a Treseta hand as a phone sends it (the 11 points split, no zvanja), for the rows where canPlayRound has to refuse a
 // valid one
@@ -209,8 +210,7 @@ const ROWS: Row[] = [
   // Tko igra: the players of the table and the admin
   {method: "GET", route: "/api/rounds/[id]/lineup", note: "the player's table", params: (i) => ({id: i.playerTable.round}), guard: "user", allowed: status(200), as: {organizer: NOT_MY_ROUND}},
   {method: "GET", route: "/api/rounds/[id]/lineup", note: "someone else's table", params: (i) => ({id: i.otherTable.round}), guard: "user", allowed: status(200), as: {player: NOT_MY_ROUND, organizer: NOT_MY_ROUND}},
-  // BUG (Bela #83, f0a8b44): the organizer's scorepad on their own tournament opens on Tko igra (needsLineup), and Tko igra
-  // is refused them; Bela's fix (managesRound) isn't on bela-sync yet and comes with the sync.
+  // The organizer runs their own tournament's tables as the admin does (Bela #83, f0a8b44, managesRound).
   // A finished table (the world's only one of the organizer's) also passes lineupVisible and saveLineup's admin flag,
   // which let an admin past a finished round: the organizer runs their own tournament's tables as the admin does (#86).
   {
@@ -221,15 +221,10 @@ const ROWS: Row[] = [
     guard: "user",
     allowed: status(200),
     as: {player: NOT_MY_ROUND},
-    bug: {
-      role: "organizer",
-      text: "Bela #83 (f0a8b44, comes with the sync): Tko igra treats the organizer as a stranger at their own tournament's table: canPlayRound (403 Ne igraš u ovoj rundi.), then lineupVisible (403 Ova runda je već završena. on a finished table) let only the ADMIN role through",
-    },
   },
   {method: "PUT", route: "/api/rounds/[id]/lineup", note: "the player's table", params: (i) => ({id: i.playerTable.round}), body: INVALID, guard: "user", allowed: status(400), as: {organizer: NOT_MY_ROUND}},
   {method: "PUT", route: "/api/rounds/[id]/lineup", note: "someone else's table", params: (i) => ({id: i.otherTable.round}), body: INVALID, guard: "user", allowed: status(400), as: {player: NOT_MY_ROUND, organizer: NOT_MY_ROUND}},
-  // BUG (Bela #83, f0a8b44): as above, Potvrdi i počni. INVALID fails before saveLineup, so this row sees canPlayRound
-  // alone; saveLineup's own admin flag (Ova runda je već završena. on a finished table) is the same bug's third check
+  // as above, Potvrdi i počni (Bela #83)
   {
     method: "PUT",
     route: "/api/rounds/[id]/lineup",
@@ -239,10 +234,6 @@ const ROWS: Row[] = [
     guard: "user",
     allowed: status(400),
     as: {player: NOT_MY_ROUND},
-    bug: {
-      role: "organizer",
-      text: "Bela #83 (f0a8b44, comes with the sync): Potvrdi i počni treats the organizer as a stranger at their own tournament's table: canPlayRound (403 Ne igraš u ovoj rundi.), then saveLineup's admin flag on a finished table let only the ADMIN role through",
-    },
   },
   {method: "POST", route: "/api/rounds/[id]/attendance", params: (i) => ({id: i.playerTable.round}), body: INVALID, guard: "user", allowed: status(400)},
   // Jesu li … za stolom? is the question of the table's players alone, the admin's neither (they have Uredi ishod):
@@ -271,11 +262,12 @@ const ROWS: Row[] = [
   // Obriši turnir is the admin's alone, the organizer's own tournament too (they have Otkaži); a started one can't go
   {method: "DELETE", route: "/api/admin/tournaments/[id]", note: "the admin's tournament, started", params: (i) => ({id: i.adminTournament.id}), guard: "admin", allowed: status(400)},
   {method: "DELETE", route: "/api/admin/tournaments/[id]", note: "the organizer's own tournament, started", params: (i) => ({id: i.ownTournament.id}), guard: "admin", allowed: status(400)},
-  // Otkaži a started tournament: refused; Vrati turnir one that isn't cancelled: nothing to do. Treseta's map as it is
-  // (tournament.manage.own): Bela's 8db335f (DECISIONS #99) makes both the admin's alone, and these rows change with it
-  // when it comes over
-  ...ownership({method: "POST", route: "/api/admin/tournaments/[id]/cancel", guard: MANAGE, allowed: refused(400, "Turnir je već počeo i ne može se otkazati.")}, (t) => ({id: t.id})),
-  ...ownership({method: "DELETE", route: "/api/admin/tournaments/[id]/cancel", guard: MANAGE, allowed: status(200)}, (t) => ({id: t.id})),
+  // Otkaži a started tournament: refused; Vrati turnir one that isn't cancelled: nothing to do. Both the admin's alone,
+  // the organizer's own tournament too (Bela's DECISIONS #99, 8db335f)
+  {method: "POST", route: "/api/admin/tournaments/[id]/cancel", note: "the admin's tournament", params: (i) => ({id: i.adminTournament.id}), guard: CANCEL, allowed: refused(400, "Turnir je već počeo i ne može se otkazati.")},
+  {method: "POST", route: "/api/admin/tournaments/[id]/cancel", note: "the organizer's own tournament", params: (i) => ({id: i.ownTournament.id}), guard: CANCEL, allowed: refused(400, "Turnir je već počeo i ne može se otkazati.")},
+  {method: "DELETE", route: "/api/admin/tournaments/[id]/cancel", note: "the admin's tournament", params: (i) => ({id: i.adminTournament.id}), guard: CANCEL, allowed: status(200)},
+  {method: "DELETE", route: "/api/admin/tournaments/[id]/cancel", note: "the organizer's own tournament", params: (i) => ({id: i.ownTournament.id}), guard: CANCEL, allowed: status(200)},
   ...ownership({method: "GET", route: "/api/admin/tournaments/[id]/candidates", guard: MANAGE, allowed: status(200)}, (t) => ({id: t.id})),
   ...ownership({method: "POST", route: "/api/admin/tournaments/[id]/kola", body: INVALID, guard: MANAGE, allowed: status(400)}, (t) => ({id: t.id})),
   // Kolo 99: Dodaj kolo refuses it (not the next one), Obriši kolo finds nothing, Objavi kolo has no Skica of it

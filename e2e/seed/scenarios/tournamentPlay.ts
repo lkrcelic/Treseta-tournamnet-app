@@ -366,7 +366,7 @@ export async function seedTodayTournaments(ctx: Ctx, people: People, pool: TeamP
 
   // --- ready: everyone here, sign-ups closed, nothing drafted; the admin's test makes and publishes Kolo 1
   const ready = await createTournament(
-    tournamentRequest({name: "Turnir spreman za start", date: today, gathering_time: null, start_time: null, max_teams: 8, rounds: 3}),
+    tournamentRequest({name: "Turnir spreman za start", date: today, gathering_time: "00:00", start_time: "00:01", max_teams: 8, rounds: 3}),
     admin,
   );
   const readyTeams = pick(6, "ready");

@@ -60,11 +60,7 @@ test("a player's overview sends the organizer the phone number and nothing else 
 });
 
 test("a player's page shows the organizer the player's phone number", async ({as, db}) => {
-  // BUG (Bela 8db335f, DECISIONS #99): the server sends the organizer the phone (privacy.ts, player.contact: "they call
-  // the teams of their tournament"), but Osobni podaci (personalRows in _lib/ui/profiles.ts) shows Mobitel only with full
-  // access, so the organizer sees Ime, Prezime and Korisničko ime and the note that the phone is for the player and
-  // admins alone. Bela's personalRows adds the row when the server sent the phone; it comes with the sync.
-  test.fail();
+  // Bela's DECISIONS #99 (8db335f): personalRows shows Mobitel when the server sent the phone (player.contact)
   const player = await fullPlayer(db);
   const page = await as("organizer");
   await page.goto(`/players/${player.id}`);

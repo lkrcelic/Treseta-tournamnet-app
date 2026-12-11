@@ -126,8 +126,10 @@ export async function makeOwnTournament(organizer: APIRequestContext, db: Db, {a
     data: {
       name,
       date: todayInZagreb(),
-      gathering_time: arrival ? "00:00" : null,
-      start_time: arrival ? "23:59" : null,
+      // arrival: Potvrda dolaska open all day; else it opens at 23:58, so the start doesn't come while the test runs
+      // (every tournament has Okupljanje and Početak, Bela's DECISIONS #99)
+      gathering_time: arrival ? "00:00" : "23:58",
+      start_time: "23:59",
       location_id: null,
       rounds,
       matches_per_round: 1,

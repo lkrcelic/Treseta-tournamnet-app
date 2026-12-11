@@ -225,11 +225,7 @@ test("the organizer's Kolo shows Vrijeme kola: running from its publishing, then
 });
 
 test("the organizer opens a table of their Kolo 1, confirms Tko igra and enters a hand on the scorepad", async ({as, own, db, healthy}) => {
-  // BUG (Bela #83, f0a8b44): Tko igra (GET /api/rounds/<id>/lineup) answers the organizer "Ne igraš u ovoj rundi." on
-  // their own tournament's table (canPlayRound lets only the table's players and an admin in), and the scorepad sends
-  // everyone to Tko igra first, so the organizer can't reach the scorepad of a table of their own tournament. Bela's
-  // managesRound lets the tournament's organizer in; it comes with the sync.
-  test.fail();
+  // Bela #83 (f0a8b44): managesRound lets the tournament's organizer through Tko igra to the scorepad
   const t = await own({teams: 4, kolo1: true});
   const [table] = await koloTables(db, t.id, 1);
   const page = await as("organizer");

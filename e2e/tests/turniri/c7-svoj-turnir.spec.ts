@@ -1,12 +1,12 @@
 // C7 · the organizer (accounts.organizer) on the phone, on the tournaments they made: their Turniri under a bar of Turniri,
 // Ekipe and Igrači, and Početna opening on it (Bela 52ef6b3); Novi turnir; on tournaments.organizer (upcoming) Podaci ·
 // Spremi promjene (with Treseta's Lokacija, Igra se do and Kraj partije), Prijave otvorene / zatvorene, Dodaj ekipu,
-// Makni, Otkaži and Vrati turnir, and no Obriši turnir (an admin's only, DECISIONS #86: the button is hidden and the route
-// refuses it); on tournaments.finishedNoDeclarations (Treseta's "na prolaz" tournament) Dodaj kolo and Obriši kolo.
-// What an organizer may do is DECISIONS #86 and CHANGELOG 07.11. ("Organizator: nova rola"), as Treseta has it: make a
-// tournament, and edit, run and cancel the ones they made (kola, Skica, Objavi, stolovi, rezultati, prijave, dolasci,
-// Isključi), but never delete one. (Bela's DECISIONS #99, 8db335f, takes Otkaži and Vrati turnir from the organizer;
-// Treseta hasn't got it yet.) Every test puts back what it changed on the seeded tournaments.
+// Makni, and no Otkaži, Vrati or Obriši turnir (the admin's only, DECISIONS #99: the buttons are hidden and the routes
+// refuse them); the admin's Otkaži and Vrati turnir on the same tournament; on tournaments.finishedNoDeclarations
+// (Treseta's "na prolaz" tournament) Dodaj kolo and Obriši kolo.
+// What an organizer may do is DECISIONS #86 and #99: make a tournament, and edit and run the ones they made (kola,
+// Skica, Objavi, stolovi, rezultati, prijave, dolasci, Isključi), but never cancel or delete one (Bela's DECISIONS #99, 8db335f: Otkaži and Vrati turnir are the admin's).
+// Every test puts back what it changed on the seeded tournaments.
 import {expect, freeTeams, OWN_PREFIX, removeOwnTournaments, test, todayInZagreb, tournamentState} from "../../helpers/c7";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -228,17 +228,52 @@ test("Makni takes a team off the organizer's own tournament", async ({as, organi
   }
 });
 
-test("the organizer cancels their tournament with Otkaži turnir and brings it back with Vrati turnir", async ({as, organizer, db, world, healthy}) => {
-  // Treseta's rule today (DECISIONS #86: the organizer cancels their own tournament). Bela's 8db335f (DECISIONS #99)
-  // makes Otkaži and Vrati turnir the admin's alone: when the sync brings it, this test becomes Bela's (the organizer
-  // can't cancel, the admin cancels and brings back).
+test("the organizer can neither cancel their tournament nor bring it back: the server refuses both, and a cancelled one has no Vrati turnir", async ({as, admin, organizer, db, world, healthy}) => {
+  const id = world.tournaments.organizer.id;
+  const before = await tournamentState(db, id);
+  const denied = {error: "Nemaš ovlasti za ovu radnju."};
+  try {
+    const cancel = await organizer.post(`/api/admin/tournaments/${id}/cancel`);
+    expect(cancel.status()).toBe(403);
+    expect(await cancel.json()).toEqual(denied);
+    expect(await tournamentState(db, id)).toEqual(before);
+
+    // the admin cancels it: the organizer sees it cancelled, with nothing to bring it back
+    const cancelled = await admin.post(`/api/admin/tournaments/${id}/cancel`);
+    expect(cancelled.ok(), `Otkaži turnir: ${await cancelled.text()}`).toBeTruthy();
+    const page = await as("organizer");
+    await page.goto(`/turniri/${id}/upravljanje?view=podaci`);
+    await expect(page.getByText("Turnir je otkazan")).toBeVisible();
+    await expect(page.getByRole("tablist", {name: "Upravljanje turnirom"}).getByRole("tab")).toHaveText(["Prijave", "Podaci"]);
+    await expect(page.getByRole("button", {name: "Kopiraj turnir"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Vrati turnir"})).toHaveCount(0);
+    const restore = await organizer.delete(`/api/admin/tournaments/${id}/cancel`);
+    expect(restore.status()).toBe(403);
+    expect(await restore.json()).toEqual(denied);
+    expect((await db.tournament.findUniqueOrThrow({where: {tournament_id: id}})).cancelled_at).not.toBeNull();
+    await healthy(page);
+  } finally {
+    if ((await db.tournament.findUniqueOrThrow({where: {tournament_id: id}})).cancelled_at) {
+      const back = await admin.delete(`/api/admin/tournaments/${id}/cancel`);
+      expect(back.ok(), `put back: Vrati turnir: ${await back.text()}`).toBeTruthy();
+    }
+  }
+  // back as it was: its teams, and its sign-ups as open as before
+  const after = await tournamentState(db, id);
+  expect([after.entries, after.tournament?.registrations_open]).toEqual([before.entries, before.tournament?.registrations_open]);
+});
+
+// what the organizer can't do, the admin does on the same tournament: Otkaži turnir, then Vrati turnir with its sign-ups
+// open again and its teams as they were
+test("the admin cancels the organizer's tournament with Otkaži turnir and brings it back with Vrati turnir", async ({as, admin, db, world, healthy}) => {
   const id = world.tournaments.organizer.id;
   const {name} = world.tournaments.organizer;
   const entries = () => db.tournamentTeam.findMany({where: {tournament_id: id}, orderBy: {team_id: "asc"}});
   const teams = await entries();
   try {
-    const page = await as("organizer");
+    const page = await as("admin");
     await page.goto(`/turniri/${id}/upravljanje?view=podaci`);
+    await expect(page.getByRole("button", {name: "Obriši turnir"})).toBeVisible();
     await page.getByRole("button", {name: "Otkaži turnir"}).click();
     const sheet = page.getByRole("dialog", {name: `Otkazati ${name}?`});
     await sheet.getByRole("button", {name: "Otkaži turnir"}).click();
@@ -246,10 +281,10 @@ test("the organizer cancels their tournament with Otkaži turnir and brings it b
 
     // Otkazan: who cancelled it, sign-ups closed, only Prijave and Podaci left
     await expect(page.getByText("Turnir je otkazan")).toBeVisible();
-    await expect(page.getByText(/^Otkazao Oliver Organizator, .* · prijave zatvorene$/)).toBeVisible();
+    await expect(page.getByText(/^Otkazao Ana Adminić, .* · prijave zatvorene$/)).toBeVisible();
     await expect(page.getByRole("tablist", {name: "Upravljanje turnirom"}).getByRole("tab")).toHaveText(["Prijave", "Podaci"]);
     let t = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
-    expect([t.cancelled_at != null, t.cancelled_by, t.registrations_open]).toEqual([true, world.accounts.organizer.id, false]);
+    expect([t.cancelled_at != null, t.cancelled_by, t.registrations_open]).toEqual([true, world.accounts.admin.id, false]);
 
     // Vrati turnir: back with its sign-ups open and its teams as they were
     await page.getByRole("button", {name: "Vrati turnir"}).click();
@@ -260,12 +295,11 @@ test("the organizer cancels their tournament with Otkaži turnir and brings it b
     await healthy(page);
   } finally {
     if ((await db.tournament.findUniqueOrThrow({where: {tournament_id: id}})).cancelled_at) {
-      const back = await organizer.delete(`/api/admin/tournaments/${id}/cancel`);
+      const back = await admin.delete(`/api/admin/tournaments/${id}/cancel`);
       expect(back.ok(), `put back: Vrati turnir: ${await back.text()}`).toBeTruthy();
     }
   }
 });
-
 test("the server refuses the organizer's Obriši turnir on their own tournament: only an admin deletes one", async ({organizer, db, world}) => {
   const id = world.tournaments.organizer.id;
   const before = await tournamentState(db, id);
@@ -275,17 +309,13 @@ test("the server refuses the organizer's Obriši turnir on their own tournament:
   expect(await tournamentState(db, id)).toEqual(before);
 });
 
-test("Podaci doesn't give the organizer Obriši turnir, which only an admin may do", async ({as, world}) => {
-  // BUG (Bela 8db335f, DECISIONS #99): Podaci shows Obriši turnir to the organizer (phone and computer) though the route
-  // is the admin's only (requireAdmin): tapping it and confirming answers "Nemaš ovlasti za ovu radnju." Bela's 8db335f
-  // hides it from the organizer (and Otkaži turnir with it, see the cancel test above); it comes with the sync.
-  test.fail();
+test("Podaci gives the organizer neither Otkaži turnir nor Obriši turnir, which only an admin may do", async ({as, world}) => {
   const page = await as("organizer");
   await page.goto(`/turniri/${world.tournaments.organizer.id}/upravljanje?view=podaci`);
-  await expect(page.getByRole("button", {name: "Spremi promjene"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Kopiraj turnir"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Otkaži turnir"})).toHaveCount(0);
   await expect(page.getByRole("button", {name: "Obriši turnir"})).toHaveCount(0);
 });
-
 test("on their finished tournament the organizer adds a Kolo with Dodaj kolo and deletes it again", async ({as, organizer, db, world, healthy}) => {
   const id = world.tournaments.finishedNoDeclarations.id;
   const before = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
