@@ -9,7 +9,7 @@ own; everything else is kept identical to Bela.
 | | |
 |---|---|
 | Bela branch | `development`, read through the remote `bela` (the local Bela repo). Only commits come over, never Bela's uncommitted work |
-| Last synced Bela commit | `0d48380` (14 Nov 2026) |
+| Last synced Bela commit | `d3aec1ff` (28 Nov 2026) |
 | Target branch | `master` |
 | Sync branch | `bela-sync` in the repo itself (no worktree): created from `master`, or rebased onto it, by every run |
 
@@ -43,10 +43,14 @@ app's Scheduled screen. A run that finds uncommitted changes in the repo stops w
    Postgres at `localhost:5433`) it applies every migration, checks for drift against the schema, runs the seed,
    starts the built app on port 3100 (`bela-sync-check` in `.claude/launch.json`) and clicks through it as `admin` and
    `player`, then drops the database. A failure there, or a local Postgres that isn't running, heads the report.
-7. Switches back to the branch the repo was on, leaving `bela-sync` for you to merge.
+7. A small sync goes to production by itself (the user's rule, 11 Dec 2026): when every commit on `bela-sync` is a
+   straight copy of Bela (a cherry-pick without a conflict, only the mechanical Treseta edits, no migration, schema,
+   package or Own version file) and every check above passed, the click-through included, it pushes `bela-sync` to
+   `origin/master` and `origin/development`, fast-forward only. Anything bigger waits for you.
+8. Switches back to the branch the repo was on, leaving `bela-sync` for you to merge.
 
-It never commits to `master`, never pushes, never changes the Bela repo, and connects to no database but its own
-throwaway `bela_sync_check`.
+Apart from step 7's fast-forward push it never commits to `master` and never pushes; it never changes the Bela repo, and
+connects to no database but its own throwaway `bela_sync_check`.
 
 **In the morning,** read the run's report in the app, then on `master`:
 
@@ -77,33 +81,17 @@ Treseta directly only for what has to differ, and add it below.
 
 ## Bela's work waiting to come over
 
-Every Bela commit up to `0d48380` (14 Nov 2026) came over or was skipped by 17 Nov 2026, including the range
-`88425c3..d2a0b98` whose tournament files had been copied by hand on 10 Nov: a commit whose files were already here
-was skipped, and one that was partly here came with only the part the copy missed. Decisions for Bela work that touches
-Treseta's differences before it comes over go here.
+Every Bela commit up to `d3aec1ff` (28 Nov 2026) came over or was skipped by 11 Dec 2026, including Bela's test and
+routine flow (brought here by hand on 15 Nov 2026, so its commits came up empty or carried only what Bela changed
+after `1ac528b`) and DECISIONS 102 (Otključaj partiju, brought by hand on 23 Nov 2026, so `05c6df9` came up empty).
+Decisions for Bela work that touches Treseta's differences before it comes over go here.
 
-**Bela's test and routine flow was brought over by hand on 15 Nov 2026**, from Bela's `development` at `1ac528b`,
-before Bela deployed it (see [ORKESTRACIJA_AGENATA.md](ORKESTRACIJA_AGENATA.md)). What the sync does with those
-commits when Bela's `master` reaches them:
-- `16198f5` (tests with every commit): `.githooks/pre-commit` and `scripts/test-db-local.sh` are here word for word,
-  so they apply to the same end state or come up empty; the hook is already enabled in this checkout. The skill
-  `testovi`, the agent `e2e-reviewer` and `CLAUDE.md` conflict or differ: keep Treseta's (Repository files, Small
-  edit) and carry in only what Bela changed in them after `1ac528b`. `package.json`'s `test:db:local` is here.
-  `ORKESTRACIJA_AGENATA.md`, `E2E_PLAN.md` and `UNIT_PLAN.md` are Treseta's own versions.
-- `2f3d6e6`, `02a2b26`, `5dfd2bc`, `fb3b3d2`, `1ac528b` (Bela's routines and plans): not copied; Treseta's
-  `rutine/` and plans are its own.
-- `9642282` (the E2E data generator) and Bela's suite base (`6971500`, on Bela's local `e2e-suite`): Treseta has its
-  own versions since 15 Nov 2026 (Repository files); `package.json`'s scripts and `.gitignore` lines are here.
-- `c9b8d6b` (Bela's old documents to `docs/arhiva/`): not copied, Treseta archived its own the same day; its comment
-  change in `_lib/googleAuth.ts` comes over.
-
-**Bela's DECISIONS 102 (Otključaj partiju always gives the tournament's Vrijeme partije) was brought over by hand on
-23 Nov 2026**, from Bela's `05c6df9` (branch `otkljucaj-zadano-vrijeme`, made from Treseta's request, not yet on Bela's
-`development`). Its shared files are here as in Bela: `timeLimit.ts` (`gameMinutesOf`), `unlock.ts`, the unlock route,
-`daily.ts`, `tableLock.ts`, `UnlockTable.tsx`, `adminHand.ts`, `views.ts`, and the tests `tableLock`, `db/unlock`,
-`c5-otkljucaj`, `c7-tudi-turnir`, `b-dozvole`. When the sync reaches that commit it comes up empty, except where
-Treseta's versions differ already: `unlock.ts` (Turniri, below), `db/unlock.test.ts`, `db/timeLimit.test.ts` and the
-Playwright specs, where Treseta's stay.
+**The player redesign (Bela's REDESIGN_PLAN.md, from `8a6a8ce2`, 28 Nov 2026) waits for a decision.** Its package 1
+puts a bottom bar Početna · Natjecanja · Blok · Zajednica on the player's phone, for guests too, with `/natjecanja`,
+`/blok` and `/zajednica` open without an account, and the later packages build Početna, Natjecanja, Zajednica, Karta
+and Bela blok (package 5, Bela's own scorepad for any game of bela, with migration `bela_blok`) on it. Not settled here:
+whether Treseta takes the redesign, what its Blok tab is (Bela blok scores Bela's game), and the guest's bar and
+pages (Gost i poziv isn't copied). The sync stops at `8a6a8ce2` until this section says.
 
 **Playwright tests waiting for a Bela fix.** Some of the suite's tests (`e2e/`) are `test.fail()` with `// BUG: …`
 because a Bela fix hasn't reached Treseta's `master`. Once the fix is in the branch under test, the test passes and
@@ -112,15 +100,9 @@ same commit; on `bela-sync` that is as soon as it's rebased onto a `master` that
 
 | Bela fix | Test to unmark |
 | --- | --- |
-| `e721909` (Završi meč tapped twice, #74) | `tests/liga/c1-kraj.spec.ts` › Završi meč tapped twice … |
-| not fixed yet (Bela #79: a guest's login from Objavi stays on Prijava for 30 s) | `tests/burza/c8-gost.spec.ts` › a guest sent to Prijava from Objavi comes back to the form once logged in |
-| not fixed yet (Bela #80: Moje ekipe keeps the old photo) | `tests/profil/c9-slika.spec.ts` › a new photo shows in Moje ekipe at once, as on the avatar above it |
-| `f0a8b44` (#83: the organizer runs their tournament's tables; not on `bela-sync` yet) | `tests/dozvole/b-dozvole.spec.ts` › GET and PUT /api/rounds/[id]/lineup · … · organizer; `tests/turniri/c7-dan-turnira.spec.ts` › the organizer opens a table of their Kolo 1, confirms Tko igra and enters a hand … |
-| `8db335f` (DECISIONS #99: a tournament always has Okupljanje and Početak, the organizer doesn't cancel and sees a player's Mobitel; not on `bela-sync` yet) | unmark `tests/turniri/c7-svoj-turnir.spec.ts` › Podaci doesn't give the organizer Obriši turnir … and `c7-admin-stranice.spec.ts` › a player's page shows the organizer the player's phone number. Change with it, to Bela's: `c7-svoj-turnir` › the organizer cancels … (the admin cancels and brings back), `c7.ts`' `makeOwnTournament` and the Novi turnir test (Okupljanje and Početak), `c7-tudi-turnir`'s Otkaži and Vrati rows (FORBIDDEN), and B's four cancel rows; take Bela's `c7-svoj-turnir.racunalo.spec.ts` |
 | not fixed yet (Bela #84: the organizer's Makni ekipu) | `tests/dozvole/b-dozvole.spec.ts` › DELETE /api/admin/tournaments/[id]/teams/[teamId] · … · organizer; `tests/turniri/c7-svoj-turnir.spec.ts` › Makni takes a team off the organizer's own tournament |
 | not fixed yet (Bela #86: someone else's table says "Provjeri vezu") | `tests/turniri/c7-tudi-turnir.spec.ts` › a table of the admin's live tournament tells the organizer it isn't theirs …; `tests/smoke/a-stranice.spec.ts` › organizer · /turniri/[id]/stol/[roundId] says "Ovo nije tvoj turnir." |
 | not fixed yet (Bela #87: Upravljanje ligom and Nova liga open in full on the computer) | `tests/turniri/c7-admin-stranice.racunalo.spec.ts` › Upravljanje ligom by its address …; › Nova liga by its address …; `tests/smoke/a-stranice.racunalo.spec.ts` › player and organizer · /league/new is refused, player and organizer · /league/[leagueId]/manage · Podaci (konferencije) is refused, player · /turniri/novi is refused |
-| not fixed yet (Bela issue #88: a player or organizer not at the table gets its board and every Upiši igru step) | `tests/smoke/a-stranice.spec.ts`, `a-stranice.racunalo.spec.ts` › organizer · /ongoing-match/[matchId] and its four hand steps (zvanja and score, `[resultId]` and `new`) … is refused |
 
 ## Differences from Bela
 
@@ -162,7 +144,8 @@ custom hand at such a table). The admin's screens keep Ručni unos (Custom) for 
 | `_interfaces/match.ts`, `_interfaces/adminHand.ts` | same paths | Bela's export names (`AdminHandValidation`, `PadHand`, …) on Treseta's hands, so shared code reads them unchanged |
 | `_lib/helpers/databaseHelpers.ts` | same path | Copies a finished match and its hands from `OngoingMatch`/`OngoingResult` to `Match`/`Result` |
 | `_lib/service/admin/hands.ts`' `noWinnerWarning` | same path | Meč ostaje bez pobjednika? (a warning the admin confirms, `NoWinnerWarning`): compares the match's `winner_side` with the hands replayed (`matchState`), where Bela compares the stored points with the threshold or Vrijeme partije (`finishedMatchWinner`, not here) |
-| `_lib/service/ongoingResult/*` (Treseta only) | `_lib/service/ongoingBelaResult/*` | Saves and edits a hand with Bela's row locks; holds a phone's hand back when another phone saved one meanwhile (`expected_hands`, `HandsChangedWarning`, a 409 the Igra step asks about: "Je li ovo nova igra?"); refuses a hand once the match is over, a "s ovim dosta" call that can't stand, and a player's custom hand at a table "na prolaz" (`matchState.ts`: `ongoingMatchState` reads the table's `match_end`, `assertPlayersHand`; `update.ts` takes `admin`) |
+| `_lib/service/ongoingResult/*` (Treseta only) | `_lib/service/ongoingBelaResult/*` | Saves and edits a hand with Bela's row locks; holds a phone's hand back when another phone saved one meanwhile (`expected_hands`, `HandsChangedWarning`, a 409 the Igra step asks about: "Je li ovo nova igra?"); refuses a hand once the match is over, a player's correction once Vrijeme partije is up (Bela #45; the admin's
+`updateHand` passes `admin`), a "s ovim dosta" call that can't stand, and a player's custom hand at a table "na prolaz" (`matchState.ts`: `ongoingMatchState` reads the table's `match_end`, `assertPlayersHand`; `update.ts` takes `admin`) |
 | `_lib/service/ongoingMatch/getOneWithResults.ts`, `_lib/service/ongoingMatch/getRoundId.ts`, `_lib/service/match/finishOngoingMatch.ts`, `_lib/service/admin/hands.ts` | same paths | Bela's logic on Treseta's hand tables |
 | `_store/game/resultStore.ts` (Treseta only) | `_store/bela/resultStore.ts`, `_store/bela/announcementStore.ts` | The keypad: the 11-split and Custom (Kaput at a table "na prolaz": `setKaput`), and each team's zvanja (3 and 4, `addZvanje`, `clearZvanja`) where Bela has its announcement store; persisted with `version: 1` |
 | `_fetchers/ongoingResult/*`, `api/ongoing-result/*` (Treseta only) | `_fetchers/ongoingBelaResult/*`, `api/ongoing-bela-result/*` | Fetchers and routes for a hand |
@@ -252,7 +235,7 @@ The database part (the `Conference` table and `LeagueTeam.conference_id`) is und
 | Path (root) | Kind | Treseta's |
 |---|---|---|
 | `prisma/schema.prisma` | Own version | Bela's schema with Treseta's hand tables (`Result`, `OngoingResult`: `team1_game_points`, `team2_game_points`, `custom`, `dosta_side`, and each team's zvanja `team1_zvanja3`, `team1_zvanja4`, `team2_zvanja3`, `team2_zvanja4`) and `Match.winner_side`, without Bela's announcement tables and without `TeamScore.tournament_id` (see Turniri). `Tournament.declarations` and `Round.declarations` are Bela's; `Tournament.match_end`, `Round.match_end` and the `MatchEnd` enum (migration `20261111160000_match_end`) are Treseta's, with `score_threshold`. Bela's changes to the other models are merged in. The datasource also has `directUrl = env("DATABASE_URL_UNPOOLED")`, so migrations use Neon's direct connection (Bela has only `url`). Treseta also has the `Conference` table and `LeagueTeam.conference_id` (see Conferences), and Lokacije (see Lokacije): the `Location` table, `location_id` on `League`, `LeagueNight` and `Tournament` where Bela has `location_name`, `location_address` and `location_url`, `LeagueNight.second_location_id`, `LeagueNightTeam`, `Round.location_slot`, and `slot` in `CreateRoundDraft`'s key |
-| `prisma/migrations/**` | Treseta only | This database's history. Bela's migrations are never copied: a Bela schema change gets a Treseta migration with Bela's SQL adapted to this schema, named with a timestamp after the newest migration here. Bela's names can collide with Treseta's: Bela's `20261011120000_league_nights_burza` has the timestamp of Treseta's `20261011120000_match_like_bela`, so it came as `20261011233000_league_nights_burza`, and Bela's `20261014120000_round_status` has the timestamp of Treseta's `20261014120000_s_ovim_dosta`, so it came as `20261014130000_round_status`, and Bela's `20261111120000_hide_entries` has the timestamp of Treseta's `20261111120000_zvanja`, so it came as `20261117120000_hide_entries` and Bela's `20261112120000_night_rounds` as `20261117120100_night_rounds`, after Lokacije's `20261115120000_locations_drop_text` |
+| `prisma/migrations/**` | Treseta only | This database's history. Bela's migrations are never copied: a Bela schema change gets a Treseta migration with Bela's SQL adapted to this schema, named with a timestamp after the newest migration here. Bela's names can collide with Treseta's: Bela's `20261011120000_league_nights_burza` has the timestamp of Treseta's `20261011120000_match_like_bela`, so it came as `20261011233000_league_nights_burza`, and Bela's `20261014120000_round_status` has the timestamp of Treseta's `20261014120000_s_ovim_dosta`, so it came as `20261014130000_round_status`, and Bela's `20261111120000_hide_entries` has the timestamp of Treseta's `20261111120000_zvanja`, so it came as `20261117120000_hide_entries` and Bela's `20261112120000_night_rounds` as `20261117120100_night_rounds`, after Lokacije's `20261115120000_locations_drop_text`. Bela's `20261123120000_join_indexes` is here under its own name, with the indexes on `Result` and `OngoingResult` (Bela: `BelaResult`, `OngoingBelaResult` and the announcement tables), and Bela's `20261120120000_tournament_smoking_tables` came as `20261123120100_tournament_smoking_tables`. Bela's `20261114130000_night_second_rounds` (a second place's own Broj kola) isn't copied: see Lokacije |
 | `prisma/seed.ts` | Own version | The Treseta seed (users `admin` and `player`, a league of 8 teams in two conferences, playing 16 Thursday nights from five weeks before the last Thursday at Caffe bar Kartaš; Lanterna in Lokacije, and the next night at both places with Sjever at Kartaš, three of Jug at Lanterna and Lavovi not placed). Seed data for new Bela tables is added here, with a place as `location_id` |
 | `prisma/usefulQueries/**` | Own version | Treseta's queries, with `transition_checks.sql`. Bela's aren't copied |
 
@@ -286,10 +269,16 @@ The database part (the `Conference` table and `LeagueTeam.conference_id`) is und
   `RATING_INTEGRATION.md`, `docs/arhiva/**`, `rutine/**` (Bela's routine prompts), any other Markdown file Bela
   adds at its root, and its `reports/` folder. `CLAUDE.md`, `ORKESTRACIJA_AGENATA.md`, `E2E_PLAN.md` and `UNIT_PLAN.md` have Treseta's own
   versions (Repository files).
+- Bela's Playwright tests on Bela's hands, which Treseta's own specs cover: `e2e/tests/liga/c5-dopisi-igru.racunalo.spec.ts`
+  and `c5-upozorenje.spec.ts` (Treseta's `c5-bez-pobjednika` and `c5-ispravak`), and `c6-prijava`'s test of a guest's
+  login through the "Sjedni za stol." sheet (Gost i poziv). Bela's newer tests of shared flows that Treseta's own C3,
+  C4 and C7 don't have yet (Pušački stolovi on a tournament, Kolo 1 before Početak, Javi organizatoru, the open
+  tournament page's polling, a player's correction after Vrijeme partije) are to be ported.
 - Bela's E2E files have Treseta's versions since 15 Nov 2026 (branch `e2e-suite`, [E2E_SUITE_PLAN.md](E2E_SUITE_PLAN.md)):
   see Repository files. A Bela change to them is carried in by their kind there.
 - Bela's database files: `prisma/migrations/**` (see Database), `prisma/seedHelpers.ts`, `prisma/usefulQueries/**`.
 - Bela's game: `_lib/bela/`, `_interfaces/belaResult.ts`, `_interfaces/belaPlayerAnnouncement.ts`, `_store/bela/`,
+  `_lib/__tests__/handPreview.test.ts` (the Σ with pad and štiglja, `e5b82b7`, which Treseta's Σ doesn't need),
   `_fetchers/ongoingBelaResult/`, `_lib/service/ongoingBelaResult/`, `api/ongoing-bela-result/`, and the hand entry's
   trump-caller and announcement steps (`ongoing-match/[matchId]/ongoing-result/new/` and `…/[resultId]/`:
   `trump-caller/`, `announcement/`; `…/ui/pages/TrumpCallerPage.tsx`, `…/ui/pages/AnnouncementPage.tsx`). Their
@@ -419,6 +408,13 @@ A Bela change to places or to a night's rounds comes over like this:
   place that plays fewer ends the night at 06:00). The night form (`GatheringForm.tsx`) has Broj kola beside Lokacija
   and Druga lokacija, and no Vrati na zadano (Treseta's form dropped it): a Broj kola equal to the league's is the
   league's again.
+- **Bela's own Broj kola for the second place** (`LeagueNight.second_rounds_per_night`, migration
+  `20261114130000_night_second_rounds`, `placeRounds` and `ownSecondRounds` in `_lib/nights.ts`, `_lib/service/round/nightKolo.ts`)
+  came with Bela's copy of Lokacije (`c80fbb5`) and isn't copied: Treseta's Broj kola stays the whole night's. Where
+  Bela reads it, Treseta reads the night's: `tonightOver` (`_lib/leagueArrival.ts`) and `nightMedalsUp`
+  (`_lib/ui/standings.ts`) take the night's `planned_rounds` for each place, `nightsPlayedOut` and Treseta's
+  `nightRounds` (`_lib/service/league/arrival.ts`) count each place with `placeKolos`, and their tests in
+  `leagueArrival.test.ts` are Treseta's (each place plays the night's Broj kola, Sve once both have).
 - **The shared files below** are merged around the place code, as for a small edit. Every query of a night's tables
   stays per place: a (date, round_number) group keys on `location_slot`, and a route that reads or writes a night's
   rounds takes `?slot=`. When a Bela change can't be merged that way (Bela reworks Novo kolo, Skica, publishing or a
@@ -494,3 +490,4 @@ The nightly sync adds a row when it brings something over or stops.
 | 12 Nov 2026 | `88425c3..e7f0047` (42) | 25 came over (13 adapted by hand), 17 skipped. Of `88425c3..d2a0b98` (copied by hand on 10 Nov) only what the copy missed: the team routes' `requireCan`, the public username (#88), Otključaj partiju on Treseta's hands, the 16 px phone fields, the install sheet's week, Burza's number for logged-in players (Prijava instead of the guest sheet), the same hand from two phones (on Treseta's hand entry); 13 skipped as already here (or empty, `6040549`), and `d2a0b98` (`CHANGELOG.md`). After it: Google not linking a password account, the night after midnight, the Kalkulator ("do 41"), the tournament card for non-players, Sakrij broj prijava (migration `20261111180000_hide_entries`), Broj kola po večeri (migration `20261112120000_night_rounds`, without bans), Novo kolo after published rounds; the scorepad card tap only as `ScorePanel`'s prop (Bela's caller). Skipped: `reports/` (2), `CHANGELOG.md` (`fc74fd9`). Migrations tested on a fresh local database only |
 | 13 Nov 2026 | `e7f0047..b3443b9` (1) | Came over adapted: the double-tap guard on Upiši igru only (the team cards stay without `onPick`, no Tko je zvao); `CHANGELOG.md` not copied; no migration |
 | 17 Nov 2026 | `b3443b9..0d48380` (6) | Bela's history was rewritten: `b3443b9` is now `d246ff91` (same subject and date). 4 came over, 2 skipped (`CHANGELOG.md`). Adapted: the page gate (`_lib/pageGate.ts`) with Treseta's open paths and `?next=` only for Burza; `db/standings.test.ts` on Treseta's matches to 41; `10f5167` only two open paths in `pageGate.test.ts` (here since `8eb3b56`); `0d48380` moves `mainTournament` to `_lib/tournaments.ts`. `BoardParts.tsx` is Bela's again. No migration |
+| 11 Dec 2026 | `0d48380..d3aec1ff` (90 of 183 deployed) | Stopped at `8a6a8ce2` (the player redesign, not decided). 52 came over (most adapted: Treseta's hands, places, conferences, no bans, Treseta's Broj kola), 38 skipped (Bela's documents and routines, the hand-made ports from Treseta and Bela's test flow that came up empty, Bela's wordmark fix, the Σ with pad); 2 migrations (`20261123120000_join_indexes`, `20261123120100_tournament_smoking_tables`), and the Playwright tests of the Bela fixes that came (#79, #80, #83, #88, DECISIONS #99) |
