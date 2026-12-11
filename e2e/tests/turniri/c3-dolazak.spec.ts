@@ -51,7 +51,7 @@ test("Tu smo confirms a team, the admin marks the others with Potvrdi dolazak, a
     await expect(rowOf(team.name).getByRole("button", {name: `Otišli: ${team.name}`})).toBeVisible();
   }
   await expect(rowOf(late.name)).toContainText("Nije potvrdila");
-  await admin.getByRole("tab", {name: "Čekanje"}).click();
+  // Lista čekanja is under the teams in, on the same tab (no Čekanje tab, Bela's DECISIONS 150)
   const waitList = admin.getByRole("list", {name: "Lista čekanja"}).getByRole("listitem");
   await expect(waitList).toHaveCount(2);
   await expect(waitList.nth(0)).toContainText(waitingHere.name);
@@ -65,7 +65,6 @@ test("Tu smo confirms a team, the admin marks the others with Potvrdi dolazak, a
     marks.push({team: team.name, here: e.arrived_at != null, admin: e.arrived_by_admin, by: e.arrived_by});
   }
   expect(marks).toEqual([marked1, marked2, waitingHere].map((t) => ({team: t.name, here: true, admin: true, by: null})));
-  await admin.getByRole("tab", {name: "Prijave"}).click();
   await expect(admin.getByRole("button", {name: new RegExp(`^Potvrda dolaska do ${start} 3 tu · 1 nije potvrdilo`)})).toBeVisible();
   const atStart = admin.getByRole("region", {name: `U ${start}`});
   await expect(atStart).toContainText("1 ekipa koja nije tu ne igra (ostaje prijavljena).");

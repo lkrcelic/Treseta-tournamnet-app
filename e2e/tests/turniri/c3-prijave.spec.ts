@@ -13,7 +13,7 @@
 // screen nor from the server (teams, waiting, players 0, no avatars, no entries); a limit says "Broj mjesta je
 // ograničen" where the count was, Prijavljene ekipe is left out and /ekipe says the list shows from Kolo 1. The admin
 // and the organizer of that tournament see both; an organizer of another tournament is a player there.
-import {addTeams, createTournament, dayAfter, expect, freeTeams, test} from "../../helpers/c3";
+import {addTeams, createTournament, day, dayAfter, expect, freeTeams, pickTeams, test} from "../../helpers/c3";
 import {ONBOARDED} from "../../helpers/db";
 import {escape} from "../../helpers/scorepad";
 
@@ -73,10 +73,12 @@ test("a full tournament takes new teams on the waiting list in sign-up order, an
   const waiting = rows.filter((r) => r.status === "WAITING");
   expect([t.max_teams, inside.length, waiting.length]).toEqual([8, 8, 3]);
 
-  // the admin's Čekanje: the waiting teams in the order they signed up
+  // the admin's Prijave: the waiting teams in the order they signed up, in Lista čekanja under the teams in, on the same
+  // tab (no Čekanje tab, Bela's DECISIONS 150)
   const admin = await as("admin");
   await admin.goto(`/turniri/${id}/upravljanje`);
-  await admin.getByRole("tab", {name: "Čekanje"}).click();
+  await expect(admin.getByRole("tablist", {name: "Upravljanje turnirom"}).getByRole("tab")).toHaveText(["Prijave", "Kola", "Poredak", "Podaci"]);
+  await expect(admin.getByRole("heading", {name: "Lista čekanja · 3"})).toBeAttached();
   const list = admin.getByRole("list", {name: "Lista čekanja"}).getByRole("listitem");
   await expect(list).toHaveCount(3);
   for (const [i, w] of waiting.entries()) await expect(list.nth(i)).toContainText(w.team.team_name);
@@ -270,4 +272,71 @@ test("Sakrij broj prijava on the organizer's own tournament: he sees its teams, 
   const answer = (await (await api(outsider.phone)).get(`/api/tournaments/${id}`).then((r) => r.json())) as {teams: number; entries: unknown[]};
   expect([answer.teams, answer.entries]).toEqual([0, []]);
   await healthy(player);
+});
+
+// Bela's DECISIONS 150: on the phone Lista čekanja is in Prijave, under the teams in (no Čekanje tab); ?view=cekanje, the old
+// Čekanje tab's address, opens Prijave scrolled to it; Ubaci only on the waiting list; the bin on a waiting team lets
+// nobody in
+test("on the phone Lista čekanja is in Prijave under the teams in, ?view=cekanje opens Prijave on it, Ubaci takes a team in, and the bin on a waiting team lets nobody in", async ({
+  as,
+  db,
+  admin,
+  tournaments,
+  healthy,
+}) => {
+  // ten teams in and two waiting: longer than the phone's screen
+  const teams = await pickTeams(db, 12);
+  const [first, second] = teams.slice(10);
+  const t = await tournaments.make({name: "Kup liste čekanja", date: day(7), gathering_time: "17:30", start_time: "18:00", max_teams: 10});
+  await addTeams(admin, t.id, teams);
+
+  const page = await as("admin");
+  await page.goto(`/turniri/${t.id}/upravljanje`);
+  const waitingHeading = page.getByRole("heading", {name: "Lista čekanja · 2"});
+  await expect(page.getByRole("list", {name: "Prijavljene ekipe"}).getByRole("listitem")).toHaveCount(10);
+  await expect(waitingHeading).toBeAttached();
+  await expect(waitingHeading).not.toBeInViewport();
+
+  await page.goto(`/turniri/${t.id}/upravljanje?view=cekanje`);
+  await expect(page.getByRole("tab", {name: "Prijave"})).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel", {name: "Prijave"})).toBeVisible();
+  await expect(waitingHeading).toBeInViewport();
+  const waitList = page.getByRole("list", {name: "Lista čekanja"});
+  const inList = page.getByRole("list", {name: "Prijavljene ekipe"});
+  await expect(waitList.getByRole("listitem")).toHaveText([new RegExp(`^1\\s*${escape(first.name)}`), new RegExp(`^2\\s*${escape(second.name)}`)]);
+  // Ubaci is on the waiting list only
+  await expect(waitList.getByRole("button", {name: `Ubaci ${first.name} u turnir`})).toBeVisible();
+  await expect(inList.getByRole("button", {name: /^Ubaci /})).toHaveCount(0);
+  await healthy(page);
+
+  // the bin on a team in says the first waiting team takes its place; Odustani leaves it
+  await page.getByRole("button", {name: `Obriši prijavu: ${teams[0].name}`, exact: true}).click();
+  const askIn = page.getByRole("dialog", {name: `Obrisati prijavu ekipe ${teams[0].name}?`});
+  await expect(askIn).toContainText(`Prva ekipa s liste čekanja (${first.name}) ulazi u turnir.`);
+  await askIn.getByRole("button", {name: "Odustani"}).click();
+  await expect(askIn).toBeHidden();
+
+  // the bin on a waiting team: nobody comes in, the team goes to Obrisane prijave
+  await waitList.getByRole("button", {name: `Obriši prijavu: ${second.name}`, exact: true}).click();
+  const ask = page.getByRole("dialog", {name: `Obrisati prijavu ekipe ${second.name}?`});
+  await expect(ask).toContainText("Ekipa ide u Obrisane prijave, odakle je možeš vratiti. Neće dobiti obavijest.");
+  await expect(ask).not.toContainText("ulazi u turnir");
+  await ask.getByRole("button", {name: "Obriši prijavu"}).click();
+  await expect(ask).toBeHidden();
+  await expect(waitList.getByRole("listitem")).toHaveText([new RegExp(`^1\\s*${escape(first.name)}`)]);
+  await expect(page.getByRole("list", {name: "Obrisane prijave"}).getByRole("listitem")).toHaveText([new RegExp(`^${escape(second.name)}\\s*Obrisana`)]);
+  await expect(inList.getByRole("listitem")).toHaveCount(10);
+  const rows = await db.tournamentTeam.findMany({where: {tournament_id: t.id}, select: {team_id: true, status: true}});
+  expect(rows.filter((r) => r.status === "WAITING").map((r) => r.team_id)).toEqual([first.id]);
+  expect(await db.tournamentRemovedEntry.count({where: {tournament_id: t.id, team_id: second.id}})).toBe(1);
+
+  // Ubaci: the waiting team is in, last of the teams in, the limit one more, and Lista čekanja is gone
+  await waitList.getByRole("button", {name: `Ubaci ${first.name} u turnir`}).click();
+  await expect(inList.getByRole("listitem")).toHaveCount(11);
+  await expect(inList.getByRole("listitem").last()).toHaveText(new RegExp(`^${escape(first.name)}`));
+  await expect(page.getByRole("heading", {name: /^Lista čekanja/})).toHaveCount(0);
+  const admitted = await db.tournamentTeam.findUniqueOrThrow({where: {tournament_id_team_id: {tournament_id: t.id, team_id: first.id}}});
+  expect(admitted.status).toBe("REGISTERED");
+  expect((await db.tournament.findUniqueOrThrow({where: {tournament_id: t.id}})).max_teams).toBe(11);
+  await healthy(page);
 });

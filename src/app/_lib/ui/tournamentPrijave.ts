@@ -74,6 +74,12 @@ export function prijaveRows(t: Pick<AdminTournament, "entries" | "waiting_list" 
   ];
 }
 
+// The phone's Prijave tab (DECISIONS 150): its three lists, shown in the computer's order (the teams in, Lista čekanja,
+// Obrisane prijave). A cancelled tournament keeps only who was signed up and the removed ones, as before: no waiting list.
+export function phonePrijave(t: Pick<AdminTournament, "phase" | "entries" | "waiting_list" | "removed">) {
+  return {entries: t.entries, waiting: t.phase === "cancelled" ? [] : t.waiting_list, removed: t.removed};
+}
+
 // Prijava: "Prijavljena", "Lista čekanja 2.", "Obrisana · 10. 12." (the admin's bin) or "Odjavila se · 9. 12."
 export function prijavaLabel(row: PrijaveRow): {label: string; title: string} {
   if (row.kind === "removed") {

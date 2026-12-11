@@ -13,6 +13,7 @@ import {
   inPrijaveFilter,
   organizerExclusion,
   matchesRow,
+  phonePrijave,
   prijavaLabel,
   PrijaveFilter,
   prijaveCounts,
@@ -124,6 +125,14 @@ test("one list: the teams in, the waiting list in its order, then Obrisane prija
   assert.equal(prijavaLabel(rows[0]).title, "Prijavljena 3. 12. u 10:15");
   assert.equal(prijavaLabel(rows[5]).title, "Prijavu je obrisao organizator 10. 12. u 14:32");
   assert.equal(prijavaLabel(rows[6]).title, "Ekipa se odjavila 9. 12. u 9:05");
+});
+
+test("the phone's Prijave: the teams in, Lista čekanja and Obrisane prijave; a cancelled tournament has no Lista čekanja", () => {
+  const t = {entries: [entry(1), entry(2)], waiting_list: [entry(3, {status: "WAITING", position: 1})], removed: [removed(4)]};
+  const ids = (p: ReturnType<typeof phonePrijave>) => [p.entries, p.waiting, p.removed].map((l) => l.map((e) => e.team_id));
+  assert.deepEqual(ids(phonePrijave({...t, phase: "upcoming"})), [[1, 2], [3], [4]]);
+  assert.deepEqual(ids(phonePrijave({...t, phase: "active"})), [[1, 2], [3], [4]]);
+  assert.deepEqual(ids(phonePrijave({...t, phase: "cancelled"})), [[1, 2], [], [4]]);
 });
 
 test("the filters, their counts and the tiles: Sve keeps Obrisane prijave below but doesn't count them", () => {
