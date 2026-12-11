@@ -36,7 +36,9 @@ export type LoadedEntry = {
   // out of the rest of the tournament after Kolo excluded_kolo
   excluded_at: Date | null;
   excluded_kolo: number | null;
-  excluded_reason: "NO_SHOW" | "SKIPPED" | "ADMIN" | null;
+  excluded_reason: "NO_SHOW" | "SKIPPED" | "ADMIN" | "LEFT" | null;
+  // Otišla before Kolo 1, or Odlazimo (null once it is back)
+  left_at: Date | null;
 };
 
 export type LoadedTable = {
@@ -200,6 +202,7 @@ export async function loadSnapshots(ids: number[], viewer: Viewer | null, db: Db
         excluded_at: e.excluded_at,
         excluded_kolo: e.excluded_kolo,
         excluded_reason: e.excluded_reason,
+        left_at: e.left_at,
       }));
 
       // Upravljanje turnirom: an admin on any tournament, an organizer on the one they made (ownership.ts)

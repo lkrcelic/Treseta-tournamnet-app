@@ -1,6 +1,6 @@
 // C1 · Zabrana and Neaktivna beside a team's name on the admin's lists (Bela's DECISIONS 145), on the computer: Ekipe
 // lige and Novo kolo on a night with Potvrda dolaska (Neaktivna, then whether the team came), and a tournament's
-// Prijavljene ekipe and Lista čekanja (Zabrana). Treseta's league has no bans (BELA_SYNC.md · Tu smo without the bans),
+// Prijave (the teams in, and its Lista čekanja filter; Zabrana). Treseta's league has no bans (BELA_SYNC.md · Tu smo without the bans),
 // so a team's sign-up ban shows only on the tournament's lists, never on the league's. The
 // league, its night, the tournament, the teams and the bans are the test's own, made in the database and removed after.
 import {expect, test} from "../../helpers/fixtures";
@@ -76,16 +76,19 @@ test("Neaktivna stands beside a team's name in Ekipe lige and Novo kolo, and Zab
     await expect(page.getByRole("region", {name: "Večeras", exact: true})).toContainText(/^2\s*Tu\s*2\s*Nije potvrdilo\s*4\s*Ekipe u ligi\s*2\s*Neaktivne ekipe/);
     await expect(page.getByRole("button", {name: /^Kreiraj kolo · 2 ekipe/})).toBeVisible();
 
-    // the tournament: the ban beside the name in Prijavljene ekipe and on Lista čekanja
+    // the tournament: the ban beside the name in Prijave, the teams in and on Lista čekanja (DECISIONS 148)
     await page.goto(`/turniri/${tournament.tournament_id}/upravljanje?view=prijave`);
-    const entries = page.getByRole("region", {name: "Prijavljene ekipe"});
+    const entries = page.getByRole("list", {name: "Ekipe turnira"});
     const entry = (name: string) => entries.getByRole("listitem").filter({hasText: new RegExp(`^${escape(name)}`)});
     await expect(entry(names.banned)).toContainText(chip(until));
     await expect(entry(names.plain)).toBeVisible();
     await expect(entry(names.plain)).not.toContainText("Zabrana");
+    // the old address of Lista čekanja opens Prijave on its filter
     await page.goto(`/turniri/${tournament.tournament_id}/upravljanje?view=cekanje`);
-    const waiting = page.getByRole("region", {name: "Lista čekanja"});
-    await expect(waiting.getByRole("listitem").filter({hasText: names.both})).toContainText(chip(until));
+    await expect(page.getByRole("radio", {name: /^Lista čekanja/})).toBeChecked();
+    await expect(entry(names.both)).toContainText(chip(until));
+    await expect(entry(names.both)).toContainText("Lista čekanja 1.");
+    await expect(entry(names.plain)).toHaveCount(0);
     await healthy(page);
   } finally {
     await db.signupBan.deleteMany({where: {team_id: {in: ids}}});

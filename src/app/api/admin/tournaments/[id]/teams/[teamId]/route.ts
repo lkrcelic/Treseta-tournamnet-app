@@ -9,11 +9,11 @@ import {getAdminTournament} from "@/app/_lib/service/tournament/tournaments";
 import {refuseIfFinished, tournamentIdOf, tournamentNotFound} from "@/app/_lib/service/tournament/routes";
 
 const TeamDayValidation = z.object({
-  // Označi dolazak / Makni potvrdu
+  // Potvrdi dolazak / Otišli (after Kolo 1 an exclusion as Otišla), DECISIONS 148
   arrived: z.boolean().optional(),
-  // the Aktivna switch (on a waiting team: Ubaci u turnir)
+  // the Aktivna switch (on a waiting team: Ubaci u turnir); no screen has it since 11.12.2026
   active: z.boolean().optional(),
-  // Isključi ekipu / Vrati
+  // Isključi ekipu / Vrati ekipu
   excluded: z.boolean().optional(),
 });
 
@@ -36,7 +36,7 @@ export async function PATCH(request: NextRequest, {params}: {params: {id: string
   }
 }
 
-// Makni ekipu (admin), without a notice; the first team waiting comes in
+// Obriši prijavu (admin), without a notice; the team goes to Obrisane prijave and the first team waiting comes in
 export async function DELETE(request: NextRequest, {params}: {params: {id: string; teamId: string}}) {
   const auth = await requireCan(request, "tournament.manage.own");
   if (auth.response) return auth.response;
@@ -44,7 +44,7 @@ export async function DELETE(request: NextRequest, {params}: {params: {id: strin
   if (id == null) return tournamentNotFound();
   try {
     await refuseIfFinished(id, auth.user);
-    await signOff(id, Number(params.teamId), auth.user);
+    await signOff(id, Number(params.teamId), auth.user, true);
     return NextResponse.json(await getAdminTournament(id, auth.user), {status: STATUS.OK});
   } catch (error) {
     return errorResponse(error, "Ekipa nije maknuta.");

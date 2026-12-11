@@ -8,8 +8,9 @@ import {lockTournament} from "./lock";
 import {TOURNAMENT_NOT_FOUND} from "./tournaments";
 
 // A tournament's day (Potvrda dolaska): Tu smo from Okupljanje to Početak, the switch at the start time, joining from
-// the next Kolo (Tu smo · Želimo uskočiti) and leaving (Odlazimo), and the admin's Označi dolazak, Makni potvrdu,
-// Aktivna, Isključi ekipu and Vrati. Every change holds the tournament's lock.
+// the next Kolo (Tu smo · Želimo uskočiti) and leaving (Odlazimo), and the admin's one button beside a team's Dolazak
+// (Potvrdi dolazak → Otišli → Vrati ekipu, DECISIONS 148), Ubaci (Aktivna) and Isključi ekipu. Every change holds the
+// tournament's lock.
 
 type Tx = Prisma.TransactionClient;
 
@@ -114,7 +115,7 @@ export async function arrivalAction(tournamentId: number, viewer: Viewer, action
     if (action === "confirm" && !closed) {
       if (phase !== "open") throw new InvalidResultError(DAY_NOT_STARTED);
       if (entry.arrived_at) return;
-      await tx.tournamentTeam.update({where: entryKey(tournamentId, entry.team_id), data: {arrived_at: now, arrived_by: viewer.id, arrived_by_admin: false}});
+      await tx.tournamentTeam.update({where: entryKey(tournamentId, entry.team_id), data: {arrived_at: now, arrived_by: viewer.id, arrived_by_admin: false, left_at: null}});
       return;
     }
     if (action === "cancel") {
@@ -127,14 +128,14 @@ export async function arrivalAction(tournamentId: number, viewer: Viewer, action
       await joinFromNextKolo(tx, fresh, entry.team_id, {arrived_by: viewer.id, arrived_by_admin: false}, now);
       return;
     }
-    // leave
+    // leave: the admin sees Otišla with the time (left_at)
     if (!closed) throw new InvalidResultError("Prije početka turnira ekipu odjavljuješ s turnira.");
     if (entry.status === "WAITING") {
-      await tx.tournamentTeam.update({where: entryKey(tournamentId, entry.team_id), data: {arrived_at: null, arrived_by: null, arrived_by_admin: false}});
+      await tx.tournamentTeam.update({where: entryKey(tournamentId, entry.team_id), data: {arrived_at: null, arrived_by: null, arrived_by_admin: false, left_at: now}});
       return;
     }
     if (!entry.active) return;
-    await tx.tournamentTeam.update({where: entryKey(tournamentId, entry.team_id), data: {active: false}});
+    await tx.tournamentTeam.update({where: entryKey(tournamentId, entry.team_id), data: {active: false, left_at: now}});
     await fillPlaces(tx, tournamentId, fresh.max_teams);
   });
 }
@@ -145,10 +146,11 @@ export async function arrivalAction(tournamentId: number, viewer: Viewer, action
 async function joinFromNextKolo(tx: Tx, t: {tournament_id: number; max_teams: number | null; rounds: number}, teamId: number, by: {arrived_by: number | null; arrived_by_admin: boolean}, now: Date) {
   const entry = await tx.tournamentTeam.findUniqueOrThrow({where: entryKey(t.tournament_id, teamId)});
   if (!(entry.status === "REGISTERED" && entry.active) && (await lastKoloIsMade(tx, t))) throw new InvalidResultError(LAST_KOLO_MADE);
-  const arrival = entry.arrived_at ? {} : {arrived_at: now, ...by};
+  // back after leaving: no longer Otišla
+  const arrival = entry.arrived_at ? {left_at: null} : {arrived_at: now, ...by, left_at: null};
   if (entry.status === "REGISTERED") {
     if (entry.active) {
-      if (!entry.arrived_at) await tx.tournamentTeam.update({where: entryKey(t.tournament_id, teamId), data: arrival});
+      if (!entry.arrived_at || entry.left_at) await tx.tournamentTeam.update({where: entryKey(t.tournament_id, teamId), data: arrival});
       return;
     }
     const room = hasRoom(await dayEntries(tx, t.tournament_id), t.max_teams);
@@ -171,8 +173,12 @@ async function adminEntry(tx: Tx, tournamentId: number, teamId: number) {
   return entry;
 }
 
-// Označi dolazak (a team without a phone) and Makni potvrdu. After the start Označi dolazak works as the team's own
-// Želimo uskočiti.
+// The admin's one button beside a team's Dolazak (DECISIONS 146, 148). Potvrdi dolazak (arrived; Vrati ekipu after
+// Otišli is the same): before the start time the team is here, after it the team comes in from the next Kolo as by its
+// own Tu smo · Želimo uskočiti. Otišli (not arrived): before Kolo 1 the team is no longer here and shows Otišla with
+// the time, so the start time's switch leaves it out, or, once the switch has run, it stops playing and a confirmed
+// waiting team takes its place; once Kolo 1 is out it is excluded as Otišla (LEFT), its Kolos played staying in the
+// standings, and Vrati ekipu is restoreTeam. A waiting team that leaves is only no longer here.
 export async function adminSetArrival(tournamentId: number, teamId: number, arrived: boolean): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const t = await lockedTournament(tx, tournamentId);
@@ -181,12 +187,25 @@ export async function adminSetArrival(tournamentId: number, teamId: number, arri
     const entry = await adminEntry(tx, tournamentId, teamId);
     const fresh = (await tx.tournament.findUnique({where: {tournament_id: tournamentId}}))!;
     if (!arrived) {
-      await tx.tournamentTeam.update({where: entryKey(tournamentId, teamId), data: {arrived_at: null, arrived_by: null, arrived_by_admin: false}});
+      if (entry.excluded_at) return;
+      if (fresh.started_at && entry.status === "REGISTERED") {
+        await exclude(tx, fresh, teamId, "LEFT");
+        return;
+      }
+      const stops = dayClosed(fresh) && entry.status === "REGISTERED" && entry.active;
+      await tx.tournamentTeam.update({
+        where: entryKey(tournamentId, teamId),
+        data: {arrived_at: null, arrived_by: null, arrived_by_admin: false, left_at: now, ...(stops ? {active: false} : {})},
+      });
+      if (stops) await fillPlaces(tx, tournamentId, fresh.max_teams);
       return;
     }
     if (entry.excluded_at) throw new InvalidResultError("Ekipa je isključena: prvo je vrati u turnir.");
     if (!dayClosed(fresh)) {
-      if (!entry.arrived_at) await tx.tournamentTeam.update({where: entryKey(tournamentId, teamId), data: {arrived_at: now, arrived_by: null, arrived_by_admin: true}});
+      await tx.tournamentTeam.update({
+        where: entryKey(tournamentId, teamId),
+        data: entry.arrived_at ? {left_at: null} : {arrived_at: now, arrived_by: null, arrived_by_admin: true, left_at: null},
+      });
       return;
     }
     await joinFromNextKolo(tx, t, teamId, {arrived_by: null, arrived_by_admin: true}, now);
@@ -199,7 +218,8 @@ export async function adminSetArrival(tournamentId: number, teamId: number, arri
 export const adminArrival = (t: {arrival_closed_at: Date | null; started_at: Date | null}, entry: {arrived_at: Date | null}, now: Date) =>
   dayClosed(t) && !entry.arrived_at ? {arrived_at: now, arrived_by: null, arrived_by_admin: true} : {};
 
-// The Aktivna switch: a team in plays the next Kolo or not. Switching on a waiting team lets it in (Ubaci u turnir:
+// The Aktivna switch (the request stays; no screen has it since 11.12.2026, DECISIONS 148): a team in plays the next
+// Kolo or not. Switching on a waiting team lets it in (Ubaci u turnir:
 // the limit grows by one when it is full). After the start switching a team on also marks its arrival (adminArrival).
 export async function adminSetActive(tournamentId: number, teamId: number, active: boolean): Promise<void> {
   await prisma.$transaction(async (tx) => {
@@ -226,19 +246,25 @@ async function lastKolo(tx: Tx, tournamentId: number): Promise<number> {
   return r._max.round_number ?? 0;
 }
 
-// Isključi ekipu (once the tournament has started; before it the team is removed instead): out of the rest of the
-// tournament, its Kolos played stay in the standings. A confirmed waiting team takes its place.
+// Out of the rest of the tournament after the last Kolo out, its Kolos played staying in the standings; a confirmed
+// waiting team takes its place
+async function exclude(tx: Tx, t: {tournament_id: number; max_teams: number | null}, teamId: number, reason: "ADMIN" | "LEFT") {
+  await tx.tournamentTeam.update({
+    where: entryKey(t.tournament_id, teamId),
+    data: {excluded_at: new Date(), excluded_kolo: await lastKolo(tx, t.tournament_id), excluded_reason: reason},
+  });
+  await fillPlaces(tx, t.tournament_id, t.max_teams);
+}
+
+// Isključi ekipu (once the tournament has started; before it the team is removed instead). The screens have Otišli
+// in its place since 11.12.2026 (DECISIONS 148); the request stays.
 export async function excludeTeam(tournamentId: number, teamId: number): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const t = await lockedTournament(tx, tournamentId);
     if (!t.started_at) throw new InvalidResultError("Turnir još nije počeo: ekipu makni s turnira.");
     const entry = await adminEntry(tx, tournamentId, teamId);
     if (entry.excluded_at) return;
-    await tx.tournamentTeam.update({
-      where: entryKey(tournamentId, teamId),
-      data: {excluded_at: new Date(), excluded_kolo: await lastKolo(tx, tournamentId), excluded_reason: "ADMIN"},
-    });
-    await fillPlaces(tx, tournamentId, t.max_teams);
+    await exclude(tx, t, teamId, "ADMIN");
   });
 }
 
@@ -250,7 +276,7 @@ export async function restoreTeam(tournamentId: number, teamId: number): Promise
     if (!entry.excluded_at) return;
     await tx.tournamentTeam.update({
       where: entryKey(tournamentId, teamId),
-      data: {excluded_at: null, excluded_kolo: null, excluded_reason: null, active: true, status: "REGISTERED"},
+      data: {excluded_at: null, excluded_kolo: null, excluded_reason: null, active: true, status: "REGISTERED", left_at: null},
     });
   });
 }

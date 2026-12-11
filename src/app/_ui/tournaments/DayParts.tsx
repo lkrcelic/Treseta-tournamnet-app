@@ -1,6 +1,7 @@
 "use client";
 
 import {MyEntry, MyLastTable, TournamentCard, TournamentDetail} from "@/app/_interfaces/tournament";
+import {organizerExclusion} from "@/app/_lib/ui/tournamentPrijave";
 import {banDay} from "@/app/_lib/bans";
 import {nightLabel} from "@/app/_lib/nights";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
@@ -424,9 +425,11 @@ function exclusionLines(t: TournamentDetail): {title: string; lines: {icon: Reac
       ],
     };
   }
+  // Isključi ekipu, or the admin's Otišli once Kolo 1 is out (DECISIONS 148)
+  const notice = organizerExclusion(x, me.team_name);
   return {
-    title: `Organizator je isključio ekipu ${me.team_name} nakon Kola ${x.kolo ?? 1}.`,
-    lines: [{icon: <BlockRoundedIcon />, text: "Ne igrate ostala kola ovog turnira."}, ...(stays ? [stays] : []), {icon: <GppMaybeRoundedIcon />, text: "Ako je greška, organizator vas može vratiti u turnir."}],
+    title: notice.title,
+    lines: [{icon: <BlockRoundedIcon />, text: "Ne igrate ostala kola ovog turnira."}, ...(stays ? [stays] : []), {icon: <GppMaybeRoundedIcon />, text: notice.back}],
   };
 }
 

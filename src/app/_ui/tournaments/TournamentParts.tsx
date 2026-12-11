@@ -96,7 +96,7 @@ export function tournamentMeta(t: Pick<TournamentCard, "start_time" | "rounds" |
     .join(" · ");
 }
 
-export type ViewTab<K extends string> = {key: K; label: string; icon: React.ReactNode; count?: number | null};
+export type ViewTab<K extends string> = {key: K; label: string; icon: React.ReactNode; count?: number | string | null};
 
 // The tabs on top of Upravljanje turnirom (the same white pill as Upravljanje ligom's)
 export function ViewTabs<K extends string>({items, value, onChange, label}: {items: ViewTab<K>[]; value: K; onChange: (k: K) => void; label: string}) {

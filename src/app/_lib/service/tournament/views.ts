@@ -89,6 +89,7 @@ export function entryView(s: Snapshot, e: LoadedEntry, viewer: Viewer | null): T
     position: e.status === "WAITING" ? positionOf(s, e.team_id) : null,
     mine: viewer != null && e.players.some((p) => p.id === viewer.id),
     arrival: arrivalOf(e),
+    left_at: e.left_at?.toISOString() ?? null,
     active: e.active,
     excluded: exclusionOf(e),
   };
@@ -370,6 +371,8 @@ export function adminView(s: Snapshot, viewer: Viewer): AdminTournament {
     organizer_phone: t.organizer_phone,
     cancelled_by: t.canceller ? displayName(t.canceller) : null,
     arrival_summary: arrivalSummary(s),
+    // Obrisane prijave are read beside the snapshot (getAdminTournament)
+    removed: [],
   };
 }
 
@@ -383,9 +386,11 @@ function arrivalSummary(s: Snapshot): ArrivalSummary | null {
   const upcoming = day != null && day.phase !== "closed" && !s.tournament.started_at;
   const plan = upcoming ? startSwitch(dayEntries(s), s.tournament.max_teams) : {inactive: [], admitted: []};
   return {
-    here: inTeams.filter((e) => e.arrived_at && !e.excluded_at).length,
-    not_confirmed: inTeams.filter((e) => !e.arrived_at && !e.excluded_at).length,
-    waiting_here: waiting.filter((e) => e.arrived_at).length,
+    // a team that pressed Odlazimo keeps its arrival but reads Otišla, not Tu (DECISIONS 148)
+    here: inTeams.filter((e) => e.arrived_at && !e.left_at && !e.excluded_at).length,
+    // Otišla is not Nije potvrdila (DECISIONS 148)
+    not_confirmed: inTeams.filter((e) => !e.arrived_at && !e.left_at && !e.excluded_at).length,
+    waiting_here: waiting.filter((e) => e.arrived_at && !e.left_at).length,
     waiting: waiting.length,
     will_be_inactive: plan.inactive.map(nameOf),
     will_come_in: plan.admitted.map(nameOf),

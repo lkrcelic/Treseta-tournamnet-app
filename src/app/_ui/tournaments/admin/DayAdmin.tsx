@@ -1,18 +1,17 @@
 "use client";
 
 import {restoreTableAPI, setTableOutcomeAPI, setTeamDayAPI} from "@/app/_fetchers/tournament";
-import {AdminTournament, EntryExclusion, KoloView, TournamentEntryView} from "@/app/_interfaces/tournament";
+import {AdminTournament, KoloView} from "@/app/_interfaces/tournament";
 import {clockLabel} from "@/app/_lib/gameTime";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
+import {count, NounForms} from "@/app/_lib/ui/text";
+import {exclusionAfter} from "@/app/_lib/ui/tournamentPrijave";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {buttonBase, ConfirmSheet, ellipsis, Spinner, SwitchTrack} from "@/app/_ui/sp";
+import {buttonBase, ConfirmSheet, ellipsis} from "@/app/_ui/sp";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
-import HourglassTopRoundedIcon from "@mui/icons-material/HourglassTopRounded";
-import HowToRegRoundedIcon from "@mui/icons-material/HowToRegRounded";
 import PersonOffRoundedIcon from "@mui/icons-material/PersonOffRounded";
-import PersonRemoveRoundedIcon from "@mui/icons-material/PersonRemoveRounded";
 import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
 import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
 import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
@@ -23,64 +22,16 @@ import {Box} from "@mui/material";
 import React, {useEffect, useState} from "react";
 
 // The admin's tournament day, on the phone and the computer (Claude Design "Turniri admin" M2d, M2x, M2xc, M7b, M8b;
-// "Potvrda dolaska" AD1, AD2; "Nedolazak za stol" NA1): who has come (Tu / Nije potvrdila, Označi dolazak, Makni
-// potvrdu), the Aktivna switch, Isključi ekipu and Vrati once it has started, and the tables' statuses.
+// "Potvrda dolaska" AD1, AD2; "Nedolazak za stol" NA1): the requests behind the one button beside a team's Dolazak
+// (useTeamDay; the tables are in EntriesDesktop and the phone's Prijave, DECISIONS 148), what the start time will do,
+// and the tables' statuses.
 
 export const clockOf = (iso: string) => new Intl.DateTimeFormat("hr-HR", {timeZone: "Europe/Zagreb", hour: "numeric", minute: "2-digit", hourCycle: "h23"}).format(new Date(iso));
 
 // The day has come: Tu smo is open, or the start time has passed before Kolo 1
 export const dayOn = (t: AdminTournament) => t.phase === "upcoming" && t.day != null && t.day.phase !== "before";
 
-// "Isključena · nedolazak K3", "Isključena · preskočen K2", "Isključena · K3"
-export function exclusionLabel(x: EntryExclusion): string {
-  const k = x.kolo ? ` K${x.kolo}` : "";
-  return x.reason === "NO_SHOW" ? `Isključena · nedolazak${k}` : x.reason === "SKIPPED" ? `Isključena · preskočen${k}` : `Isključena${k ? ` ·${k}` : ""}`;
-}
-
-// "Isključena nakon Kola 3 · nedolazak" (Poredak)
-export function exclusionAfter(x: EntryExclusion): string {
-  const why = x.reason === "NO_SHOW" ? " · nedolazak" : x.reason === "SKIPPED" ? " · preskočen meč" : "";
-  return `Isključena nakon Kola ${x.kolo ?? 1}${why}`;
-}
-
-// Tu (who and when) or Nije potvrdila
-export function ArrivalChip({e, waiting = false}: {e: TournamentEntryView; waiting?: boolean}) {
-  const here = e.arrival != null;
-  const label = waiting ? `Lista čekanja ${e.position}. · ${here ? "Tu" : "nije potvrdila"}` : here ? "Tu" : "Nije potvrdila";
-  return (
-    <Box
-      component="span"
-      title={e.arrival ? `${e.arrival.admin ? "Označio organizator" : `Potvrdio ${e.arrival.by ?? "igrač"}`} u ${clockOf(e.arrival.at)}` : undefined}
-      sx={{
-        flex: "none",
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "4px",
-        height: 28,
-        px: "9px",
-        borderRadius: "9px",
-        background: waiting ? (here ? tint.gold[16] : color.lineFill) : here ? tint.green[12] : color.lineFill,
-        color: here ? (waiting ? color.ink : color.green) : color.muted,
-        fontSize: 13,
-        fontWeight: 700,
-        whiteSpace: "nowrap",
-        "& svg": {fontSize: 16},
-      }}
-    >
-      {waiting ? <HourglassTopRoundedIcon aria-hidden /> : here ? <HowToRegRoundedIcon aria-hidden /> : <RadioButtonUncheckedRoundedIcon aria-hidden />}
-      {label}
-    </Box>
-  );
-}
-
-export function ExclusionTag({x}: {x: EntryExclusion}) {
-  return (
-    <Box component="span" sx={{display: "inline-flex", alignItems: "center", gap: "4px", fontSize: 13, fontWeight: 700, color: color.red, "& svg": {fontSize: 16}}}>
-      {x.reason === "SKIPPED" ? <TimerOffRoundedIcon aria-hidden /> : <PersonOffRoundedIcon aria-hidden />}
-      {exclusionLabel(x)}
-    </Box>
-  );
-}
+const NOT_HERE: NounForms = ["ekipa koja nije tu ne igra", "ekipe koje nisu tu ne igraju", "ekipa koje nisu tu ne igra"];
 
 const textButton = {...buttonBase, flex: "none", height: 36, px: "10px", borderRadius: "10px", fontSize: 13.5, fontWeight: 700, color: color.navy, whiteSpace: "nowrap", "&:hover": {background: color.paper}} as const;
 
@@ -88,7 +39,7 @@ const textButton = {...buttonBase, flex: "none", height: 36, px: "10px", borderR
 export function useTeamDay(t: AdminTournament, onChanged: (t: AdminTournament) => void) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const run = async (key: string, teamId: number, body: {arrived?: boolean; active?: boolean; excluded?: boolean}) => {
+  const run = async (key: string, teamId: number, body: {arrived?: boolean; excluded?: boolean}) => {
     setBusy(key);
     setError(null);
     try {
@@ -102,79 +53,6 @@ export function useTeamDay(t: AdminTournament, onChanged: (t: AdminTournament) =
     }
   };
   return {busy, error, run, setError};
-}
-
-// Označi dolazak (a team without a phone) / Makni potvrdu
-export function ArrivalButton({e, day}: {e: TournamentEntryView; day: ReturnType<typeof useTeamDay>}) {
-  const key = `arrival-${e.team_id}`;
-  return (
-    <Box component="button" type="button" disabled={day.busy != null} onClick={() => day.run(key, e.team_id, {arrived: e.arrival == null})} sx={{...textButton, color: e.arrival ? color.muted : color.navy}}>
-      {day.busy === key ? <Spinner size={16} /> : e.arrival ? "Makni potvrdu" : "Označi dolazak"}
-    </Box>
-  );
-}
-
-// Aktivna: the team plays the next Kolo (a waiting team switched on comes in)
-export function ActiveSwitch({e, day}: {e: TournamentEntryView; day: ReturnType<typeof useTeamDay>}) {
-  const key = `active-${e.team_id}`;
-  const on = e.status === "REGISTERED" && e.active;
-  return (
-    <Box
-      component="button"
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={`${e.team_name} igra sljedeće kolo`}
-      disabled={day.busy != null}
-      onClick={() => day.run(key, e.team_id, {active: !on})}
-      sx={{...buttonBase, flex: "none", width: 56, height: 40, display: "flex", alignItems: "center", justifyContent: "center"}}
-    >
-      {day.busy === key ? <Spinner size={18} /> : <SwitchTrack on={on} onColor={color.green} />}
-    </Box>
-  );
-}
-
-// Isključi ekipu (once the tournament has started), asked first; Vrati brings an excluded team back
-export function ExcludeControls({e, day, t}: {e: TournamentEntryView; day: ReturnType<typeof useTeamDay>; t: AdminTournament}) {
-  const [asking, setAsking] = useState(false);
-  const key = `exclude-${e.team_id}`;
-  if (e.excluded) {
-    return (
-      <Box component="button" type="button" disabled={day.busy != null} onClick={() => day.run(key, e.team_id, {excluded: false})} sx={{...textButton, display: "flex", alignItems: "center", gap: "4px", "& svg": {fontSize: 18}}}>
-        {day.busy === key ? <Spinner size={16} /> : <UndoRoundedIcon aria-hidden />}
-        Vrati
-      </Box>
-    );
-  }
-  return (
-    <>
-      <Box
-        component="button"
-        type="button"
-        aria-label={`Isključi ${e.team_name} iz turnira`}
-        onClick={() => {
-          day.setError(null);
-          setAsking(true);
-        }}
-        sx={{...buttonBase, width: 44, height: 44, flex: "none", borderRadius: "12px", color: color.red, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 22}, "&:hover": {background: tint.red[10]}}}
-      >
-        <PersonRemoveRoundedIcon />
-      </Box>
-      <ConfirmSheet
-        open={asking}
-        onClose={() => setAsking(false)}
-        onConfirm={async () => {
-          if (await day.run(key, e.team_id, {excluded: true})) setAsking(false);
-        }}
-        title={`Isključiti ${e.team_name} iz turnira?`}
-        text={`Ne igraju ostala kola. Odigrana kola ostaju u poretku. Ekipa neće dobiti obavijest. Možeš ih vratiti dok turnir traje.${t.waiting_list.some((w) => w.arrival) ? " Prva potvrđena ekipa s liste čekanja ulazi umjesto njih." : ""}`}
-        action="Isključi ekipu"
-        icon={<PersonRemoveRoundedIcon />}
-        busy={day.busy === key}
-        error={asking ? day.error : null}
-      />
-    </>
-  );
 }
 
 // The navy card's numbers on the day (M2d, AD2): "Potvrda dolaska do 10:00 · još 8 min", "14 tu · 8 nije potvrdilo"
@@ -214,11 +92,12 @@ export function AtStartCard({t, sx}: {t: AdminTournament; sx?: object}) {
   if (s.will_be_inactive.length > 0) {
     lines.push({
       icon: <PersonOffRoundedIcon />,
-      text: `${s.will_be_inactive.length} ${s.will_be_inactive.length === 1 ? "nepotvrđena ekipa postaje Neaktivna" : "nepotvrđenih ekipa postaje Neaktivno"} (ostaju prijavljene).`,
+      // not confirmed, or Otišla: "1 ekipa koja nije tu ne igra", "2 ekipe koje nisu tu ne igraju"
+      text: `${count(s.will_be_inactive.length, NOT_HERE)} (${s.will_be_inactive.length === 1 ? "ostaje prijavljena" : "ostaju prijavljene"}).`,
     });
   }
   if (s.will_come_in.length > 0) {
-    lines.push({icon: <PlayArrowRoundedIcon />, text: `${s.will_come_in.join(", ")} (lista čekanja, tu) ${s.will_come_in.length === 1 ? "postaje Aktivna" : "postaju Aktivne"} umjesto neaktivnih.`});
+    lines.push({icon: <PlayArrowRoundedIcon />, text: `${s.will_come_in.join(", ")} (lista čekanja, tu) ${s.will_come_in.length === 1 ? "ulazi" : "ulaze"} umjesto njih.`});
   }
   if (lines.length === 0) lines.push({icon: <CheckCircleRoundedIcon />, text: "Sve prijavljene ekipe su potvrdile dolazak."});
   return (
@@ -232,7 +111,7 @@ export function AtStartCard({t, sx}: {t: AdminTournament; sx?: object}) {
           <span>{l.text}</span>
         </Box>
       ))}
-      <Box sx={{fontSize: 13, color: color.muted}}>„Označi dolazak” je za ekipe bez mobitela.</Box>
+      <Box sx={{fontSize: 13, color: color.muted}}>„Potvrdi dolazak” je za ekipe bez mobitela.</Box>
     </Box>
   );
 }

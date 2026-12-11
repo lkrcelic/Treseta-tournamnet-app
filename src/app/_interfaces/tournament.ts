@@ -136,7 +136,8 @@ export type EntryPlayer = {id: number; name: string; photo_url: string | null; u
 export type EntryArrival = {at: string; by: string | null; admin: boolean};
 
 // Out of the rest of the tournament after a Kolo (Isključena · nedolazak K3)
-export type EntryExclusion = {at: string; kolo: number | null; reason: "NO_SHOW" | "SKIPPED" | "ADMIN"};
+// LEFT: the admin's Otišli once Kolo 1 is out (DECISIONS 148)
+export type EntryExclusion = {at: string; kolo: number | null; reason: "NO_SHOW" | "SKIPPED" | "ADMIN" | "LEFT"};
 
 // A team's entry (Prijavljene ekipe, Prijave, Lista čekanja)
 export type TournamentEntryView = {
@@ -154,6 +155,8 @@ export type TournamentEntryView = {
   // the viewer plays in it
   mine: boolean;
   arrival: EntryArrival | null;
+  // Otišla (ISO): it left before Kolo 1 or pressed Odlazimo; null once it is back
+  left_at: string | null;
   // Aktivna: plays the next Kolo
   active: boolean;
   excluded: EntryExclusion | null;
@@ -381,6 +384,18 @@ export type AdminTournament = TournamentCard & {
   cancelled_by: string | null;
   // the day's numbers (Prijave on the tournament's day) and what the start time will do (U 10:00)
   arrival_summary: ArrivalSummary | null;
+  // Obrisane prijave, the latest first (DECISIONS 148)
+  removed: RemovedEntryView[];
+};
+
+// A team taken off the tournament before it started: by the admin's bin (by_admin) or its own Odjavi se
+export type RemovedEntryView = {
+  team_id: number;
+  team_name: string;
+  players: EntryPlayer[];
+  removed_at: string;
+  by_admin: boolean;
+  ban?: PlayBan | null;
 };
 
 export type ArrivalSummary = {

@@ -234,6 +234,7 @@ model Tournament {
 
   // Relationships
   tournamentTeams  TournamentTeam[]
+  removedEntries   TournamentRemovedEntry[]
   tournamentRounds TournamentRound[]
   prizes           TournamentPrize[]
   canceller        Player?          @relation("TournamentCanceller", fields: [cancelled_by], references: [id], onDelete: SetNull)
@@ -573,6 +574,7 @@ model Team {
   creator         Player?          @relation("PlayerCreator", fields: [creator_id], references: [id], onDelete: SetNull)
   teamPlayers     TeamPlayer[]
   tournamentTeams TournamentTeam[]
+  removedEntries  TournamentRemovedEntry[]
   leagueTeams     LeagueTeam[]
   roundsAsTeam1   Round[]          @relation("RoundTeam1")
   roundsAsTeam2   Round[]          @relation("RoundTeam2")
@@ -639,11 +641,14 @@ model TournamentTeam {
   arrived_by_admin Boolean   @default(false)
   // Aktivna: it is paired in the next Kolo. Off for a team that didn't confirm by the start time or left (Odlazimo)
   active           Boolean   @default(true)
-  // out of the rest of the tournament after Kolo excluded_kolo (a no-show, a skipped match, or the admin's Isključi
-  // ekipu); its Kolos played stay in the standings. Vrati clears it. CHECK: excluded_at and excluded_reason together
+  // out of the rest of the tournament after Kolo excluded_kolo (a no-show, a skipped match, the admin's Otišli after
+  // Kolo 1, or Isključi ekipu of before 11.12.2026); its Kolos played stay in the standings. Vrati clears it. CHECK:
+  // excluded_at and excluded_reason together
   excluded_at      DateTime?
   excluded_kolo    Int?
   excluded_reason  TournamentExclusion?
+  // Otišla: when the team left before Kolo 1 (the admin's Otišli) or pressed Odlazimo; any way back clears it
+  left_at          DateTime?
 
   tournament Tournament @relation(fields: [tournament_id], references: [tournament_id], onDelete: Cascade)
   team       Team       @relation(fields: [team_id], references: [team_id], onDelete: Cascade)
@@ -663,6 +668,24 @@ enum TournamentExclusion {
   NO_SHOW
   SKIPPED
   ADMIN
+  // the admin's Otišli once Kolo 1 is out (Otišla)
+  LEFT
+}
+
+// Obrisane prijave: a team taken off a tournament before it started (the admin's bin, by_admin, or the team's own
+// Odjavi se s turnira). The entry itself is gone, so every query over TournamentTeam stays as it was; this row only lets
+// the admin see it and put it back (Dodaj ekipu again, which deletes the row). One a team, the latest.
+model TournamentRemovedEntry {
+  tournament_id Int
+  team_id       Int
+  removed_at    DateTime @default(now())
+  by_admin      Boolean  @default(false)
+
+  tournament Tournament @relation(fields: [tournament_id], references: [tournament_id], onDelete: Cascade)
+  team       Team       @relation(fields: [team_id], references: [team_id], onDelete: Cascade)
+
+  @@id([tournament_id, team_id])
+  @@index([team_id])
 }
 
 // Nedolazak za stol: PRESENT (Da, tu su), NO_SHOW (Ne, nisu došli: the answering team wins 1001:700 per match), SKIPPED

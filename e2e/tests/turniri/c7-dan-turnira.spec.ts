@@ -1,5 +1,6 @@
-// C7 · the organizer runs the day of their own tournament on the phone: Označi dolazak and the Aktivna switch in
-// Potvrda dolaska, Prijave zatvorene → Složi Kolo 1 → Skica kola → Objavi kolo, Isključi ekipu and Vrati, a skipped
+// C7 · the organizer runs the day of their own tournament on the phone: Potvrdi dolazak, Otišli and Vrati ekipu in
+// Potvrda dolaska (Bela's DECISIONS 148), Prijave zatvorene → Složi Kolo 1 → Skica kola → Objavi kolo, Otišli once
+// Kolo 1 is out and Vrati ekipu, a skipped
 // table's Uredi ishod and Vrati stol, and a hand on the table's scorepad (on the screen, and through its routes).
 // DECISIONS #86: the organizer runs their own tournament as the admin does (kola, Skica, Objavi, stolovi, rezultati,
 // prijave, dolasci). Treseta's rules of the day (BELA_SYNC.md · Turniri; _lib/tournamentDay.ts): at 10 minutes without
@@ -16,7 +17,7 @@ import {enterHand, handRow} from "../../helpers/scorepad";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-test("on the day the organizer marks the teams that came with Označi dolazak and switches off one that didn't", async ({as, own, db, healthy}) => {
+test("on the day the organizer marks the teams that came with Potvrdi dolazak, and Otišli and Vrati ekipu put a mistake right", async ({as, own, db, healthy}) => {
   // Okupljanje 00:00, Početak 23:59: Potvrda dolaska is open, unless the start is about to pass while the test runs
   const [hour, minute] = zagrebClock(new Date()).split(":").map(Number);
   test.skip(hour * 60 + minute >= 23 * 60 + 50, "after 23:50 the tournament's start (23:59) would pass during the test");
@@ -31,30 +32,34 @@ test("on the day the organizer marks the teams that came with Označi dolazak an
   const row = (name: string) => list.getByRole("listitem").filter({has: page.getByText(name, {exact: true})});
   for (const team of [here1, here2, here3]) {
     await expect(row(team.name)).toContainText("Nije potvrdila");
-    await row(team.name).getByRole("button", {name: "Označi dolazak"}).click();
-    // Tu, marked by the organizer (the chip's title says who)
-    await expect(row(team.name).getByTitle(/^Označio organizator u \d{1,2}:\d{2}$/)).toBeVisible();
-    await expect(row(team.name).getByRole("button", {name: "Označi dolazak"})).toHaveCount(0);
+    await row(team.name).getByRole("button", {name: `Potvrdi dolazak: ${team.name}`}).click();
+    // Tu with the time, marked by the organizer (the status's title says who)
+    await expect(row(team.name).getByTitle("Označio organizator")).toHaveText(/^Tu · \d{1,2}:\d{2}$/);
+    await expect(row(team.name).getByRole("button", {name: `Otišli: ${team.name}`})).toBeVisible();
   }
   await expect(card).toContainText("3 tu · 1 nije potvrdilo");
   const atStart = page.getByRole("region", {name: "U 23:59"});
-  await expect(atStart).toContainText("1 nepotvrđena ekipa postaje Neaktivna (ostaju prijavljene).");
+  await expect(atStart).toContainText("1 ekipa koja nije tu ne igra (ostaje prijavljena).");
+  // no Aktivna switch any more: who plays Kolo 1 is who is here (Bela's DECISIONS 148)
+  await expect(page.getByRole("switch")).toHaveCount(0);
 
-  // the team that isn't here is switched off: it won't play Kolo 1
-  const active = page.getByRole("switch", {name: `${away.name} igra sljedeće kolo`});
-  await expect(active).toBeChecked();
-  await active.click();
-  await expect(active).not.toBeChecked();
-  // so the start time makes nobody inactive any more
-  await expect(atStart).not.toContainText("postaje Neaktivna");
+  // a team marked by mistake: Otišli, and it is no longer here (Otišla, not Nije potvrdila), so the start time leaves it out
+  await row(here3.name).getByRole("button", {name: `Otišli: ${here3.name}`}).click();
+  await expect(row(here3.name)).toContainText(/Otišla · \d{1,2}:\d{2}/);
+  await expect(card).toContainText("2 tu · 1 nije potvrdilo");
+  await expect(atStart).toContainText("2 ekipe koje nisu tu ne igraju (ostaju prijavljene).");
+  // Vrati ekipu: here again
+  await row(here3.name).getByRole("button", {name: `Vrati ekipu: ${here3.name}`}).click();
+  await expect(row(here3.name).getByTitle("Označio organizator")).toHaveText(/^Tu · /);
+  await expect(card).toContainText("3 tu · 1 nije potvrdilo");
 
   const entries = await db.tournamentTeam.findMany({where: {tournament_id: t.id}});
   const entry = (id: number) => entries.find((e) => e.team_id === id)!;
-  expect([here1, here2, here3, away].map((x) => [entry(x.id).arrived_at != null, entry(x.id).arrived_by_admin, entry(x.id).active])).toEqual([
-    [true, true, true],
-    [true, true, true],
-    [true, true, true],
-    [false, false, false],
+  expect([here1, here2, here3, away].map((x) => [entry(x.id).arrived_at != null, entry(x.id).arrived_by_admin, entry(x.id).left_at, entry(x.id).active])).toEqual([
+    [true, true, null, true],
+    [true, true, null, true],
+    [true, true, null, true],
+    [false, false, null, true],
   ]);
   await healthy(page);
 });
@@ -69,7 +74,7 @@ test("the organizer closes sign-ups, makes Kolo 1 with Složi Kolo 1 and publish
   await open.click();
   await expect(page.getByRole("switch", {name: /^Prijave zatvorene 4 od 4 ekipe/})).not.toBeChecked();
 
-  // only a team that confirmed arrival is drawn (Bela's DECISIONS 103): Označi dolazak for the four
+  // only a team that confirmed arrival is drawn (Bela's DECISIONS 103): Potvrdi dolazak for the four
   await markArrived(organizer, t.id, t.teams);
   await page.reload();
   await page.getByRole("tab", {name: "Kola"}).click();
@@ -110,7 +115,7 @@ test("on Skica kola the organizer switches Pušački stolovi on and keeps only S
   try {
     await db.player.updateMany({where: {id: {in: players.map((p) => p.id)}}, data: {smoker: false}});
     await db.player.updateMany({where: {id: {in: smokerIds}}, data: {smoker: true}});
-    // Označi dolazak for every team, then Prijave zatvorene
+    // Potvrdi dolazak for every team, then Prijave zatvorene
     await markArrived(organizer, t.id, t.teams);
     const closed = await organizer.patch(`/api/admin/tournaments/${t.id}/registrations`, {data: {open: false}});
     expect(closed.ok(), `Prijave zatvorene: ${await closed.text()}`).toBeTruthy();
@@ -158,26 +163,25 @@ test("on Skica kola the organizer switches Pušački stolovi on and keeps only S
   }
 });
 
-test("once their tournament has started the organizer takes a team out with Isključi ekipu and brings it back with Vrati", async ({as, own, db, healthy}) => {
+test("once their tournament has started the organizer takes a team out of the next Kolos with Otišli and brings it back with Vrati ekipu", async ({as, own, db, healthy}) => {
   const t = await own({teams: 4, kolo1: true});
   const [team] = t.teams;
   const page = await as("organizer");
   await page.goto(`/turniri/${t.id}/upravljanje?view=prijave`);
   const row = page.getByRole("list", {name: "Prijavljene ekipe"}).getByRole("listitem").filter({has: page.getByText(team.name, {exact: true})});
-  await row.getByRole("button", {name: `Isključi ${team.name} iz turnira`, exact: true}).click();
-  const sheet = page.getByRole("dialog", {name: `Isključiti ${team.name} iz turnira?`});
-  await expect(sheet).toContainText("Odigrana kola ostaju u poretku.");
-  await sheet.getByRole("button", {name: "Isključi ekipu"}).click();
-  await expect(sheet).toBeHidden();
+  // after Kolo 1 a registration isn't deleted any more: no bin
+  await expect(row.getByRole("button", {name: `Obriši prijavu: ${team.name}`})).toHaveCount(0);
+  await row.getByRole("button", {name: `Otišli: ${team.name}`}).click();
 
-  // out after Kolo 1, by the organizer's hand; Vrati is there while the tournament runs
-  await expect(row).toContainText("Isključena · K1");
+  // out after Kolo 1 as Otišla (Bela's DECISIONS 148); Vrati ekipu is there while the tournament runs
+  await expect(row).toContainText(/Otišla · \d{1,2}:\d{2}/);
+  await expect(row.getByTitle("Označio organizator · Otišla nakon Kola 1")).toBeVisible();
   let entry = await db.tournamentTeam.findUniqueOrThrow({where: {tournament_id_team_id: {tournament_id: t.id, team_id: team.id}}});
-  expect([entry.excluded_at != null, entry.excluded_kolo, entry.excluded_reason]).toEqual([true, 1, "ADMIN"]);
+  expect([entry.excluded_at != null, entry.excluded_kolo, entry.excluded_reason]).toEqual([true, 1, "LEFT"]);
 
-  await row.getByRole("button", {name: "Vrati"}).click();
-  await expect(row.getByRole("button", {name: `Isključi ${team.name} iz turnira`, exact: true})).toBeVisible();
-  await expect(row).not.toContainText("Isključena");
+  await row.getByRole("button", {name: `Vrati ekipu: ${team.name}`}).click();
+  await expect(row.getByRole("button", {name: `Otišli: ${team.name}`})).toBeVisible();
+  await expect(row).not.toContainText("Otišla");
   entry = await db.tournamentTeam.findUniqueOrThrow({where: {tournament_id_team_id: {tournament_id: t.id, team_id: team.id}}});
   expect([entry.excluded_at, entry.excluded_kolo, entry.excluded_reason, entry.active]).toEqual([null, null, null, true]);
   await healthy(page);

@@ -11,7 +11,6 @@ import RestoreRoundedIcon from "@mui/icons-material/RestoreRounded";
 import EventNoteRoundedIcon from "@mui/icons-material/EventNoteRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import GroupsRoundedIcon from "@mui/icons-material/GroupsRounded";
-import HourglassTopRoundedIcon from "@mui/icons-material/HourglassTopRounded";
 import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
 import {Box} from "@mui/material";
 import {useSearchParams} from "next/navigation";
@@ -19,7 +18,6 @@ import React, {useEffect, useRef, useState} from "react";
 import {koloOnPublish, screenKolo} from "@/app/_lib/tournaments";
 import {StatusChip, statusOf, ViewTabs} from "../TournamentParts";
 import EntriesDesktop from "./EntriesDesktop";
-import DayEntriesDesktop from "./DayEntriesDesktop";
 import {ArrivalSummaryLine, clockOf, dayOn} from "./DayAdmin";
 import EventBusyRoundedIcon from "@mui/icons-material/EventBusyRounded";
 import {leagueDateString} from "@/app/_lib/dates";
@@ -28,8 +26,9 @@ import {tint} from "@/app/_styles/tokens";
 import KolaDesktop, {defaultKolo} from "./KolaDesktop";
 import {DetailsDesktop, StandingsDesktop} from "./StandingsDetailsDesktop";
 
-// Upravljanje turnirom on the computer (Claude Design "Turniri admin" A3–A5, C1–C5): the tabs Prijave · Lista čekanja
-// · Kola · Poredak · Podaci over the views, Prijave otvorene in the header until the tournament starts. ?view= and
+// Upravljanje turnirom on the computer (Claude Design "Turniri admin" A3–A5, C1–C5): the tabs Prijave · Kola · Poredak
+// · Podaci over the views, Prijave otvorene in the header until the tournament starts. Prijave holds the waiting list
+// too since 11.12.2026 ("Ekipe večeri" K3, DECISIONS 148): ?view=cekanje opens it on the waiting list. ?view= and
 // ?kolo= keep the tab and the Kolo in the address, ?ekran=1 the Kolo over the whole screen; while a Kolo is played the
 // page refreshes every 15 s.
 
@@ -161,11 +160,11 @@ export default function ManageTournamentDesktop({id}: {id: number}) {
           )}
           <ViewTabs<ManageView>
             label="Upravljanje turnirom"
-            value={shown}
+            value={shown === "cekanje" ? "prijave" : shown}
             onChange={(v) => go(v)}
             items={[
-              {key: "prijave" as const, label: "Prijave", icon: <GroupsRoundedIcon />, count: t.teams},
-              {key: "cekanje" as const, label: "Lista čekanja", icon: <HourglassTopRoundedIcon />, count: t.waiting},
+              // the teams in and, after a plus, the waiting ones ("16 + 2")
+              {key: "prijave" as const, label: "Prijave", icon: <GroupsRoundedIcon />, count: t.waiting ? `${t.teams} + ${t.waiting}` : t.teams},
               {key: "kola" as const, label: "Kola", icon: <EventNoteRoundedIcon />, count: t.rounds},
               {key: "poredak" as const, label: "Poredak", icon: <EmojiEventsRoundedIcon />},
               {key: "podaci" as const, label: "Podaci", icon: <TuneRoundedIcon />},
@@ -173,11 +172,7 @@ export default function ManageTournamentDesktop({id}: {id: number}) {
           />
           {switchError && <ErrorNote>{switchError}</ErrorNote>}
           {shown === "prijave" || shown === "cekanje" ? (
-            (dayOn(t) || t.started_at) && t.phase !== "cancelled" ? (
-              <DayEntriesDesktop t={t} onChanged={setTournament} />
-            ) : (
-              <EntriesDesktop key={shown} t={t} waiting={shown === "cekanje"} onChanged={setTournament} />
-            )
+            <EntriesDesktop key={shown} t={t} onChanged={setTournament} initialFilter={shown === "cekanje" ? "waiting" : "all"} />
           ) : shown === "kola" ? (
             <KolaDesktop
               t={t}

@@ -295,12 +295,13 @@ const ROWS: Row[] = [
     allowed: status(200),
     // the admin's would take the team out too
     as: {admin: SKIP},
-    // the team is out: back in, as it was
+    // the team is out: back in, as it was, and no longer among Obrisane prijave (DECISIONS 148)
     keep: async (db, i) => {
       const key = {tournament_id_team_id: {tournament_id: i.upcomingOwnTournament.id, team_id: i.upcomingOwnTournament.team}};
       const entry = await db.tournamentTeam.findUniqueOrThrow({where: key});
       return async () => {
         if (!(await db.tournamentTeam.findUnique({where: key}))) await db.tournamentTeam.create({data: entry});
+        await db.tournamentRemovedEntry.deleteMany({where: {tournament_id: i.upcomingOwnTournament.id, team_id: i.upcomingOwnTournament.team}});
       };
     },
   },

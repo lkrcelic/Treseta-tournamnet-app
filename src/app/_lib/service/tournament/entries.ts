@@ -91,6 +91,8 @@ async function assertCanEnter(tx: Tx, tournamentId: number, team: Awaited<Return
 }
 
 async function enter(tx: Tx, tournamentId: number, teamId: number, maxTeams: number | null, by: number | null, during = false, byAdmin = false) {
+  // a team signed up again is no longer among Obrisane prijave (the admin's Vrati prijavu is this too)
+  await tx.tournamentRemovedEntry.deleteMany({where: {tournament_id: tournamentId, team_id: teamId}});
   if (during) {
     // the tournament is running: whoever signs up now is here (so, arrived), and plays from the next Kolo while
     // there is room — else they wait, confirmed, and come in as soon as a place opens (fillPlaces)
@@ -158,10 +160,11 @@ async function assertNotEntered(tx: Tx, tournamentId: number, playerIds: number[
   throw new InvalidResultError(`${displayName(who)} je već prijavljen s ekipom ${entry.team.team_name}.`);
 }
 
-// Odjavi ekipu (a player of the team) or Makni ekipu (whoever manages the tournament: an admin, or the organizer on
+// Odjavi ekipu (a player of the team) or Obriši prijavu (whoever manages the tournament: an admin, or the organizer on
 // their own, DECISIONS #86, #84), before the tournament starts. A team that was in frees its place for the first team
-// waiting, which comes in without a notice.
-export async function signOff(tournamentId: number, teamId: number, viewer: Viewer): Promise<void> {
+// waiting, which comes in without a notice. The entry goes, and the team is kept among Obrisane prijave (byAdmin: the
+// manager's bin, else the team's own Odjavi), from where Dodaj ekipu puts it back (DECISIONS 148).
+export async function signOff(tournamentId: number, teamId: number, viewer: Viewer, byAdmin = false): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const t = await lockOpenTournament(tx, tournamentId);
     const entry = await tx.tournamentTeam.findUnique({where: {tournament_id_team_id: {tournament_id: tournamentId, team_id: teamId}}});
@@ -171,6 +174,12 @@ export async function signOff(tournamentId: number, teamId: number, viewer: View
       if (!member) throw new InvalidResultError("Možeš odjaviti samo ekipu u kojoj igraš.");
     }
     await tx.tournamentTeam.delete({where: {tournament_id_team_id: {tournament_id: tournamentId, team_id: teamId}}});
+    const removed = {removed_at: new Date(), by_admin: byAdmin};
+    await tx.tournamentRemovedEntry.upsert({
+      where: {tournament_id_team_id: {tournament_id: tournamentId, team_id: teamId}},
+      create: {tournament_id: tournamentId, team_id: teamId, ...removed},
+      update: removed,
+    });
     if (entry.status === "REGISTERED") await applyLimit(tx, tournamentId, t.max_teams);
   });
 }

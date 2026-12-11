@@ -8,7 +8,7 @@ import {NotFoundError} from "@/app/_lib/service/admin/tables";
 import {ForbiddenError} from "@/app/_lib/auth/forbidden";
 import {canManageTournament, NOT_YOUR_TOURNAMENT, ownTournamentFilter} from "@/app/_lib/auth/ownership";
 import {playerPhotoUrls, teamPhotoUrls} from "@/app/_lib/service/players/photos";
-import {AdminTournament, MyLastTable, MyResult, MyTeamOption, TournamentCard, TournamentDetail, TournamentRequest, TournamentResults} from "@/app/_interfaces/tournament";
+import {AdminTournament, MyLastTable, MyResult, MyTeamOption, RemovedEntryView, TournamentCard, TournamentDetail, TournamentRequest, TournamentResults} from "@/app/_interfaces/tournament";
 import {activeBans, teamPlayBans} from "@/app/_lib/service/bans/bans";
 import {banDay} from "@/app/_lib/bans";
 import {teamLabel} from "@/app/_lib/bye";
@@ -354,7 +354,33 @@ export async function getAdminTournament(id: number, viewer: Viewer): Promise<Ad
   if (!canManageTournament(viewer, s.tournament)) throw new ForbiddenError(NOT_YOUR_TOURNAMENT);
   const view = adminView(s, viewer);
   // the Zabrana tag beside each team in Prijave and on the waiting list (DECISIONS 145)
-  const bans = await teamPlayBans(s.entries.map((e) => e.team_id));
-  const withBan = (e: AdminTournament["entries"][number]) => ({...e, ban: bans.get(e.team_id) ?? null});
-  return {...view, entries: view.entries.map(withBan), waiting_list: view.waiting_list.map(withBan)};
+  const removed = await removedEntries(id);
+  const bans = await teamPlayBans([...s.entries.map((e) => e.team_id), ...removed.map((r) => r.team_id)]);
+  const withBan = <T extends {team_id: number}>(e: T) => ({...e, ban: bans.get(e.team_id) ?? null});
+  return {...view, entries: view.entries.map(withBan), waiting_list: view.waiting_list.map(withBan), removed: removed.map(withBan)};
+}
+
+// Obrisane prijave (DECISIONS 148): the teams taken off before the start, the latest first, with their players
+async function removedEntries(tournamentId: number): Promise<RemovedEntryView[]> {
+  const rows = await prisma.tournamentRemovedEntry.findMany({
+    where: {tournament_id: tournamentId},
+    orderBy: [{removed_at: "desc"}, {team_id: "asc"}],
+    select: {
+      team_id: true,
+      removed_at: true,
+      by_admin: true,
+      team: {select: {team_name: true, teamPlayers: {select: {player: {select: {id: true, first_name: true, last_name: true, username: true, deleted_at: true}}}}}},
+    },
+  });
+  return rows.map((r) => ({
+    team_id: r.team_id,
+    team_name: r.team.team_name,
+    players: r.team.teamPlayers
+      .map((tp) => tp.player)
+      .filter((p) => p.deleted_at == null)
+      .map((p) => ({id: p.id, name: displayName(p), photo_url: null, username: p.username}))
+      .sort((a, b) => a.name.localeCompare(b.name, "hr")),
+    removed_at: r.removed_at.toISOString(),
+    by_admin: r.by_admin,
+  }));
 }

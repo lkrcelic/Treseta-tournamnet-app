@@ -4,52 +4,83 @@ import {teamTag} from "@/app/_lib/ui/teamTag";
 import TeamChipBadge from "@/app/_ui/teams/TeamChipBadge";
 import useCan from "@/app/_hooks/useCan";
 import {addTournamentTeamAPI, admitTournamentTeamAPI, candidateTeamsAPI, removeTournamentTeamAPI} from "@/app/_fetchers/tournament";
-import {AdminTournament, CandidateTeam, TournamentEntryView} from "@/app/_interfaces/tournament";
-import {publishedTimeLabel} from "@/app/_lib/roundStatus";
-import {dayMonth} from "@/app/_lib/ui/burza";
-import {matchesQuery} from "@/app/_lib/ui/text";
+import {AdminTournament, CandidateTeam, EntryPlayer} from "@/app/_interfaces/tournament";
+import {
+  arrivalPlaceholder,
+  arrivalRequest,
+  arrivalsOn,
+  beforeStart,
+  canAdd,
+  entryArrival,
+  inPrijaveFilter,
+  matchesRow,
+  prijavaLabel,
+  PrijaveFilter,
+  prijaveCounts,
+  PrijaveRow,
+  prijaveRows,
+} from "@/app/_lib/ui/tournamentPrijave";
 import {Added, addedLabel, CandidateHit, markAdded} from "@/app/_lib/ui/tournamentAdd";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, tint} from "@/app/_styles/tokens";
-import {buttonBase, Card, ellipsis, EmptyState, ErrorNote, IconCircleButton, InfoNote, NARROW_DESKTOP, OutlineButton, PlayerChip, SearchInput, Spinner} from "@/app/_ui/sp";
+import ArrivalAction from "@/app/_ui/arrival/ArrivalAction";
+import ArrivalStatus from "@/app/_ui/arrival/ArrivalStatus";
+import ArrivalTile from "@/app/_ui/arrival/ArrivalTile";
+import {buttonBase, Card, ellipsis, EmptyState, ErrorNote, IconCircleButton, InfoNote, NARROW_DESKTOP, OutlineButton, SearchInput, Segmented, Spinner} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import CheckRoundedIcon from "@mui/icons-material/CheckRounded";
 import DeleteRoundedIcon from "@mui/icons-material/DeleteRounded";
 import GroupAddRoundedIcon from "@mui/icons-material/GroupAddRounded";
 import HourglassTopRoundedIcon from "@mui/icons-material/HourglassTopRounded";
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
-import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
+import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
+import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
+import UndoRoundedIcon from "@mui/icons-material/UndoRounded";
 import WarningRoundedIcon from "@mui/icons-material/WarningRounded";
 import {Box} from "@mui/material";
 import React, {useEffect, useState} from "react";
 import {FillBar} from "../TournamentParts";
+import {AtStartCard, clockOf, dayOn, useMinutesLeft, useTeamDay} from "./DayAdmin";
 
-// Upravljanje turnirom · Prijave and Lista čekanja (Claude Design "Turniri admin" A3, A4): the teams in (or waiting) in
-// a table on the left, Dodaj ekipu on the right. Makni ekipu asks first and sends no notice; the first team waiting
-// comes in by itself. Ubaci u turnir lets a waiting team in and grows the limit by one. Once the tournament has
-// started the lists don't change any more.
+// Upravljanje turnirom · Prijave on the computer (Claude Design "Ekipe večeri" K3, DECISIONS 148): one table of the
+// teams in, the waiting list and Obrisane prijave, as Novo kolo's table in a league (DECISIONS 146). Ekipa · Igrači ·
+// Prijava · Dolazak · Akcija, and far right the bin (Obriši prijavu, asked first: the team goes to Obrisane prijave
+// without a notice and the first team waiting comes in), + on the waiting list (Uvrsti: in now, the limit growing by
+// one) and Vrati prijavu on a removed team (Dodaj ekipu again). Dolazak and its one button (Potvrdi dolazak → Otišli
+// → Vrati ekipu) from the tournament's day on; Kolo 1 is played by the teams in that are here, and once it is out
+// Otišli takes a team out of the rest of the tournament. Filters Sve / Tu / Nisu tu / Lista čekanja / Obrisane prijave
+// and a search over the table; Dodaj ekipu stays on the right.
 
-type Props = {t: AdminTournament; waiting: boolean; onChanged: (t: AdminTournament) => void};
+type Props = {t: AdminTournament; onChanged: (t: AdminTournament) => void; initialFilter?: PrijaveFilter};
 
-const signedUp = (iso: string, withTime: boolean) => (withTime ? `${dayMonth(iso)} ${publishedTimeLabel(iso)}` : dayMonth(iso));
+const GRID = "minmax(0,1fr) minmax(0,1.3fr) 160px 150px 170px 84px";
 
-export default function EntriesDesktop({t, waiting, onChanged}: Props) {
+export default function EntriesDesktop({t, onChanged, initialFilter = "all"}: Props) {
   // Vrati turnir is the admin's (16.11.2026), so an organizer isn't told to use it
   const mayRestore = useCan("tournament.cancel");
+  const day = useTeamDay(t, onChanged);
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<PrijaveFilter>(initialFilter);
   const [confirm, setConfirm] = useState<number | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Dodaj ekipu: before the start, and all through a tournament with Otvorene prijave, where the team comes straight
-  // in (or onto the waiting list) and plays from the next Kolo (DECISIONS #88)
-  const editable = t.phase === "upcoming" || (t.phase === "active" && t.signups_open_now);
-  const list = (waiting ? t.waiting_list : t.entries).filter((e) => matchesQuery(`${e.team_name} ${e.players.map((p) => `${p.name} ${p.username ?? ""}`).join(" ")}`, query));
+  const left = useMinutesLeft(t.day?.closes ?? null);
+
+  const rows = prijaveRows(t);
+  const counts = prijaveCounts(rows);
+  const visible = rows.filter((r) => inPrijaveFilter(r, filter) && matchesRow(r, query));
+  const firstRemoved = visible.findIndex((r) => r.kind === "removed");
+  const started = t.started_at != null;
+  const done = t.phase === "finished" || t.phase === "cancelled";
+  const arrivals = arrivalsOn(t);
+  const placeholder = arrivalPlaceholder(t);
   const next = t.waiting_list[0];
-  const cols = waiting ? "36px minmax(0,1fr) minmax(0,1.3fr) 120px 150px 44px" : "minmax(0,1fr) minmax(0,1.4fr) 110px 44px";
 
   const act = async (teamId: number, call: () => Promise<AdminTournament>) => {
     setBusy(teamId);
     setError(null);
+    day.setError(null);
     try {
       onChanged(await call());
       setConfirm(null);
@@ -59,168 +90,266 @@ export default function EntriesDesktop({t, waiting, onChanged}: Props) {
     setBusy(null);
   };
 
+  const filters = [
+    {key: "all" as PrijaveFilter, label: "Sve", count: counts.all},
+    {key: "here" as PrijaveFilter, label: "Tu", count: counts.here},
+    {key: "away" as PrijaveFilter, label: "Nisu tu", count: counts.away},
+    {key: "waiting" as PrijaveFilter, label: "Lista čekanja", count: counts.waiting},
+    {key: "removed" as PrijaveFilter, label: "Obrisane prijave", count: counts.removed},
+  ];
+
   return (
-    <Box sx={{flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0,1fr) 380px", [NARROW_DESKTOP]: {gridTemplateColumns: "minmax(0,1fr) 330px"}, gap: "20px"}}>
-      <Card component="section" aria-label={waiting ? "Lista čekanja" : "Prijavljene ekipe"} sx={{minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px"}}>
-        <Box sx={{flex: "none", display: "flex", alignItems: "center", gap: "16px", p: "14px", borderBottom: `1px solid ${tint.navy[10]}`}}>
-          <SearchInput soft height={46} placeholder="Traži ekipe ili igrače" aria-label="Traži ekipe ili igrače" value={query} onChange={(e) => setQuery(e.target.value)} sx={{flex: 1, minWidth: 200}} />
-          <Box sx={{flex: "none", width: 190, display: "flex", flexDirection: "column", gap: "6px"}}>
-            <Box component="span" sx={{fontSize: 14, fontWeight: 700, textAlign: "right", fontVariantNumeric: "tabular-nums"}}>
-              {t.max_teams != null ? `${t.teams} / ${t.max_teams} ekipa${t.teams >= t.max_teams ? " · pun" : ""}` : `${t.teams} ekipa`}
+    <Box sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "16px"}}>
+      {/* the day before Kolo 1 (AD1, K3): who is here, who isn't, the waiting list, the start time */}
+      {arrivals && !started && t.day && (
+        <Box component="section" aria-label="Dolasci" sx={{flex: "none", display: "flex", gap: "12px"}}>
+          <ArrivalTile icon={<CheckCircleRoundedIcon />} value={counts.inHere} label="Tu" tone={tint.green[12]} ink={color.green} />
+          <ArrivalTile icon={<RadioButtonUncheckedRoundedIcon />} value={counts.notConfirmed} label="Nije potvrdilo" ink={color.muted} />
+          <ArrivalTile icon={<HourglassTopRoundedIcon />} value={`${counts.waitingHere} od ${counts.waiting}`} label="Lista čekanja · tu" tone={tint.gold[16]} />
+          <ArrivalTile
+            icon={<ScheduleRoundedIcon />}
+            value={clockOf(t.day.closes)}
+            label={t.day.phase === "closed" ? "Potvrda dolaska je zatvorena" : `Potvrda dolaska do ${clockOf(t.day.closes)}${left != null ? ` · još ${left} min` : ""}`}
+          />
+        </Box>
+      )}
+      <Box sx={{flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0,1fr) 360px", [NARROW_DESKTOP]: {gridTemplateColumns: "minmax(0,1fr) 310px"}, gap: "20px"}}>
+        <Card component="section" aria-label="Prijave" sx={{minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px"}}>
+          <Box sx={{flex: "none", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px", p: "14px", borderBottom: `1px solid ${tint.navy[10]}`}}>
+            <Segmented<PrijaveFilter> items={filters} value={filter} onChange={setFilter} label="Prikaz ekipa" variant="soft" asTabs={false} />
+            <SearchInput
+              soft
+              height={46}
+              placeholder="Traži ekipe ili igrače"
+              aria-label="Traži ekipe ili igrače"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onClear={() => setQuery("")}
+              sx={{flex: 1, minWidth: 200}}
+            />
+            <Box sx={{flex: "none", width: 150, display: "flex", flexDirection: "column", gap: "6px"}}>
+              <Box component="span" sx={{fontSize: 14, fontWeight: 700, textAlign: "right", fontVariantNumeric: "tabular-nums"}}>
+                {t.max_teams != null ? `${t.teams} / ${t.max_teams} ekipa${t.teams >= t.max_teams ? " · pun" : ""}` : `${t.teams} ekipa`}
+              </Box>
+              <FillBar registered={t.teams} max={t.max_teams} />
             </Box>
-            <FillBar registered={t.teams} max={t.max_teams} />
           </Box>
-        </Box>
-        {error && <ErrorNote sx={{m: "12px 14px 0"}}>{error}</ErrorNote>}
-        <Box
-          aria-hidden
-          sx={{flex: "none", height: 40, display: "grid", gridTemplateColumns: cols, gap: "12px", alignItems: "center", px: "20px", background: color.paper2, borderBottom: `1px solid ${tint.navy[10]}`, fontSize: 12, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}
-        >
-          {waiting && <span>#</span>}
-          <span>Ekipa</span>
-          <span>Igrači</span>
-          <Box component="span" sx={{textAlign: "right"}}>
-            Prijavljeno
+          {(error || day.error) && <ErrorNote sx={{m: "12px 14px 0"}}>{error ?? day.error}</ErrorNote>}
+          <Box
+            aria-hidden
+            sx={{flex: "none", height: 40, display: "grid", gridTemplateColumns: GRID, gap: "12px", alignItems: "center", px: "20px", background: color.paper2, borderBottom: `1px solid ${tint.navy[10]}`, fontSize: 12, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}
+          >
+            <span>Ekipa</span>
+            <span>Igrači</span>
+            <span>Prijava</span>
+            <span>Dolazak</span>
+            <span>Akcija</span>
+            <span />
           </Box>
-          {waiting && <span />}
-          <span />
-        </Box>
-        {list.length === 0 ? (
-          <EmptyState>{query ? "Nijedna ekipa ne odgovara pretrazi." : waiting ? "Nitko ne čeka." : "Još nema prijavljenih ekipa."}</EmptyState>
-        ) : (
-          <Box component="ul" sx={{listStyle: "none", m: 0, p: 0, flex: 1, minHeight: 0, overflowY: "auto"}}>
-            {list.map((e) => (
-              <EntryRow
-                key={e.team_id}
-                e={e}
-                cols={cols}
-                waiting={waiting}
-                editable={editable}
-                confirming={confirm === e.team_id}
-                busy={busy === e.team_id}
-                comesIn={!waiting && next ? next.team_name : null}
-                onAsk={() => setConfirm(confirm === e.team_id ? null : e.team_id)}
-                onCancel={() => setConfirm(null)}
-                onRemove={() => act(e.team_id, () => removeTournamentTeamAPI(t.id, e.team_id))}
-                onAdmit={() => act(e.team_id, () => admitTournamentTeamAPI(t.id, e.team_id))}
-              />
-            ))}
-          </Box>
-        )}
-      </Card>
-      <Box sx={{minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px"}}>
-        {editable ? (
-          <AddTeamCard t={t} onAdded={onChanged} />
-        ) : (
+          {visible.length === 0 ? (
+            <EmptyState>{rows.length === 0 ? "Još nema prijavljenih ekipa." : query ? "Nijedna ekipa ne odgovara pretrazi." : "Nema ekipa u ovom prikazu."}</EmptyState>
+          ) : (
+            <Box component="ul" aria-label="Ekipe turnira" sx={{listStyle: "none", m: 0, p: 0, flex: 1, minHeight: 0, overflowY: "auto"}}>
+              {visible.map((row, i) => {
+                const id = row.kind === "entry" ? row.e.team_id : row.r.team_id;
+                return (
+                  <React.Fragment key={`${row.kind}-${id}`}>
+                    {i === firstRemoved && filter === "all" && (
+                      <Box
+                        component="li"
+                        aria-hidden
+                        sx={{height: 40, display: "flex", alignItems: "center", px: "20px", background: color.paper2, borderBottom: `1px solid ${tint.navy[10]}`, fontSize: 12, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}
+                      >
+                        Obrisane prijave · {counts.removed}
+                      </Box>
+                    )}
+                    <EntryRow
+                      row={row}
+                      t={t}
+                      arrivals={arrivals && !done}
+                      showArrival={arrivals}
+                      placeholder={placeholder}
+                      confirming={confirm === id}
+                      busy={busy === id || day.busy === `arrival-${id}`}
+                      comesIn={row.kind === "entry" && !row.waiting && next ? next.team_name : null}
+                      onArrival={(here) => row.kind === "entry" && day.run(`arrival-${id}`, id, arrivalRequest(row.e, here))}
+                      onAsk={() => {
+                        setError(null);
+                        setConfirm(confirm === id ? null : id);
+                      }}
+                      onCancel={() => setConfirm(null)}
+                      onRemove={() => act(id, () => removeTournamentTeamAPI(t.id, id))}
+                      onAdmit={() => act(id, () => admitTournamentTeamAPI(t.id, id))}
+                      onRestore={() => act(id, () => addTournamentTeamAPI(t.id, id))}
+                    />
+                  </React.Fragment>
+                );
+              })}
+            </Box>
+          )}
+        </Card>
+        <Box sx={{minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px"}}>
+          {canAdd(t) && <AddTeamCard t={t} onAdded={onChanged} />}
+          {dayOn(t) && <AtStartCard t={t} />}
           <InfoNote icon={<InfoRoundedIcon />}>
-            {t.phase === "cancelled"
-              ? mayRestore
-                ? "Turnir je otkazan: prijave se ne mijenjaju. Vrati turnir pa se prijave ponovo otvaraju."
-                : "Turnir je otkazan: prijave se ne mijenjaju."
-              : "Turnir je počeo: prijave se više ne mijenjaju. Ekipe za stolovima mijenjaš u tabu Kola."}
+            {t.phase === "cancelled" ? (
+              mayRestore ? (
+                "Turnir je otkazan: prijave se ne mijenjaju. Vrati turnir pa se prijave ponovo otvaraju."
+              ) : (
+                "Turnir je otkazan: prijave se ne mijenjaju."
+              )
+            ) : t.phase === "finished" ? (
+              "Turnir je završen: prijave i lista čekanja se više ne mijenjaju. Rezultati se ispravljaju u tabu Kola, a podaci u tabu Podaci."
+            ) : started ? (
+              <>
+                Turnir je krenuo: prijava se više ne briše. <b>Otišli</b> vadi ekipu iz ostalih kola (odigrana ostaju u poretku), a <b>Vrati ekipu</b> je vraća dok turnir traje. Prva
+                potvrđena ekipa s liste čekanja ulazi kad se mjesto oslobodi.{t.signups_open_now && " Prijave su otvorene cijeli turnir: dodana ekipa igra od idućeg kola."}
+              </>
+            ) : (
+              <>
+                <b>Dolazak</b> pokazuje stanje, a gumb do njega jedini ga mijenja: <b>Potvrdi dolazak</b> → <b>Otišli</b> (→ <b>Vrati ekipu</b> ako je greška). Kolo 1 igraju
+                prijavljene ekipe koje su tu. Kanta briše prijavu u Obrisane prijave bez obavijesti, a odande je vraćaš. <b>+</b> uvrštava ekipu s liste čekanja i povećava broj
+                ekipa za jedan.
+              </>
+            )}
           </InfoNote>
-        )}
-        {editable && (
-          <InfoNote icon={<InfoRoundedIcon />}>
-            {t.phase === "active"
-              ? "Prijave su otvorene cijeli turnir: dodana ekipa odmah je u turniru (ili na listi čekanja) i igra od idućeg kola."
-              : waiting
-                ? "Kad se ekipa odjavi, prva s liste ulazi automatski, bez obavijesti. „Ubaci u turnir” je ručno i povećava broj ekipa za jedan."
-                : "Ekipa se može dodati samo ako bar dva igrača imaju račun. Micanje ekipe je bez obavijesti; prva s liste čekanja ulazi automatski."}
-          </InfoNote>
-        )}
+        </Box>
       </Box>
     </Box>
   );
 }
 
+const iconButton = {...buttonBase, width: 40, height: 40, flex: "none", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 21}} as const;
+
+// the players' usernames on one line, so every row keeps its height (the full names on a hover)
+function Players({players, dim}: {players: EntryPlayer[]; dim: boolean}) {
+  return (
+    <Box component="span" title={players.map((p) => p.name).join(" · ")} sx={{fontSize: 13.5, color: dim ? color.faint : color.ink2, ...ellipsis}}>
+      {players.map((p) => p.username ?? p.name).join(" · ") || "—"}
+    </Box>
+  );
+}
+
 function EntryRow({
-  e,
-  cols,
-  waiting,
-  editable,
+  row,
+  t,
+  arrivals,
+  showArrival,
+  placeholder,
   confirming,
   busy,
   comesIn,
+  onArrival,
   onAsk,
   onCancel,
   onRemove,
   onAdmit,
+  onRestore,
 }: {
-  e: TournamentEntryView;
-  cols: string;
-  waiting: boolean;
-  editable: boolean;
+  row: PrijaveRow;
+  t: AdminTournament;
+  // Akcija works (from the day on, until the tournament is over); showArrival: Dolazak has a state
+  arrivals: boolean;
+  showArrival: boolean;
+  placeholder: {label: string; title?: string};
   confirming: boolean;
   busy: boolean;
   comesIn: string | null;
+  onArrival: (here: boolean) => void;
   onAsk: () => void;
   onCancel: () => void;
   onRemove: () => void;
   onAdmit: () => void;
+  onRestore: () => void;
 }) {
+  const removed = row.kind === "removed";
+  const name = row.kind === "entry" ? row.e.team_name : row.r.team_name;
+  const ban = row.kind === "entry" ? row.e.ban : row.r.ban;
+  const prijava = prijavaLabel(row);
+  const status = row.kind === "entry" && showArrival ? entryArrival(row.e) : null;
   const small = {...buttonBase, flex: "none", height: 42, px: "16px", borderRadius: "12px", fontSize: 14, fontWeight: 600} as const;
   return (
-    <Box component="li" sx={{minHeight: 60, display: "grid", gridTemplateColumns: cols, gap: "0 12px", alignItems: "center", px: "20px", borderBottom: `1px solid ${color.divider}`, background: confirming ? tint.red[6] : "transparent"}}>
-      {waiting && (
-        <Box component="span" sx={{fontFamily: font.display, fontSize: 18, fontWeight: 800, color: color.navy}}>
-          {e.position}
-        </Box>
-      )}
+    <Box
+      component="li"
+      aria-label={name}
+      sx={{
+        display: "grid",
+        gridTemplateColumns: GRID,
+        gap: "0 12px",
+        alignItems: "center",
+        minHeight: 58,
+        px: "20px",
+        borderBottom: `1px solid ${color.divider}`,
+        background: confirming ? tint.red[6] : removed || (row.kind === "entry" && row.waiting) ? color.paper2 : undefined,
+      }}
+    >
       <Box component="span" sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0}}>
-        <Box component="span" sx={{fontSize: 16, fontWeight: 600, ...ellipsis}}>
-          {e.team_name}
+        <Box component="span" sx={{fontSize: 15, fontWeight: 700, color: removed ? color.faint : undefined, ...ellipsis}}>
+          {name}
         </Box>
         {/* Zabrana beside the name, as on every admin list of teams (DECISIONS 145) */}
-        {e.ban && <TeamChipBadge chip={teamTag({ban: e.ban})!} />}
+        {ban && <TeamChipBadge chip={teamTag({ban})!} />}
       </Box>
-      <Box component="span" sx={{display: "flex", flexWrap: "wrap", gap: "6px", py: "8px", minWidth: 0}}>
-        {e.players.map((p) => (
-          <PlayerChip key={p.id} name={p.username ?? p.name} fullName={p.name} src={p.photo_url} size="sm" />
-        ))}
+      <Players players={row.kind === "entry" ? row.e.players : row.r.players} dim={removed} />
+      <Box component="span" title={prijava.title} sx={{fontSize: 13.5, fontWeight: 700, color: removed ? color.faint : row.waiting ? color.ink2 : color.ink, ...ellipsis}}>
+        {prijava.label}
       </Box>
-      <Box component="span" sx={{textAlign: "right", fontSize: 14, color: color.ink2, fontVariantNumeric: "tabular-nums"}}>
-        {signedUp(e.registered_at, waiting)}
+      <Box component="span" sx={{minWidth: 0}}>
+        {status ? (
+          <ArrivalStatus status={status} />
+        ) : (
+          <Box component="span" title={removed ? undefined : placeholder.title} sx={{fontSize: 13, fontWeight: 600, color: color.faint, whiteSpace: "nowrap"}}>
+            {removed ? "—" : placeholder.label}
+          </Box>
+        )}
       </Box>
-      {waiting && (
-        <Box sx={{display: "flex", justifyContent: "flex-end"}}>
-          {editable && (
-            <Box
-              component="button"
-              type="button"
-              onClick={onAdmit}
-              disabled={busy}
-              sx={{...buttonBase, height: 40, display: "flex", alignItems: "center", gap: "6px", px: "12px", borderRadius: "12px", background: color.navy, color: color.white, fontSize: 14, fontWeight: 600, "& svg": {fontSize: 18}}}
-            >
-              {busy ? <Spinner size={16} tone="white" /> : <LoginRoundedIcon aria-hidden />}
-              Ubaci u turnir
-            </Box>
-          )}
-        </Box>
-      )}
-      {editable ? (
-        <Box
-          component="button"
-          type="button"
-          onClick={onAsk}
-          aria-label={`Makni ${e.team_name} s turnira`}
-          aria-expanded={confirming}
-          sx={{...buttonBase, width: 44, height: 44, borderRadius: "12px", color: confirming ? color.red : color.faint, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 22}, "&:hover": {background: tint.red[10], color: color.red}}}
-        >
-          <DeleteRoundedIcon />
-        </Box>
-      ) : (
-        <span />
-      )}
+      <Box component="span">
+        {status && arrivals && row.kind === "entry" && (
+          <ArrivalAction state={status.state} team={name} onSet={onArrival} disabledTitle={busy ? "Spremam…" : undefined} />
+        )}
+      </Box>
+      <Box component="span" sx={{display: "flex", justifyContent: "flex-end"}}>
+        {row.kind === "entry" && row.waiting && beforeStart(t) && (
+          <Box component="button" type="button" onClick={onAdmit} disabled={busy} aria-label={`Uvrsti ${name} s liste čekanja`} title="Uvrsti s liste čekanja među prijavljene" sx={{...iconButton, color: color.navy, "&:hover": {background: color.paper}}}>
+            {busy && !confirming ? <Spinner size={18} /> : <AddRoundedIcon />}
+          </Box>
+        )}
+        {row.kind === "entry" && beforeStart(t) && (
+          <Box
+            component="button"
+            type="button"
+            onClick={onAsk}
+            aria-label={`Obriši prijavu: ${name}`}
+            aria-expanded={confirming}
+            title="Obriši prijavu: ekipa ide u Obrisane prijave"
+            sx={{...iconButton, color: confirming ? color.red : color.faint, "&:hover": {background: tint.red[10], color: color.red}}}
+          >
+            <DeleteRoundedIcon />
+          </Box>
+        )}
+        {removed && canAdd(t) && (
+          <Box
+            component="button"
+            type="button"
+            onClick={onRestore}
+            disabled={busy}
+            aria-label={`Vrati prijavu: ${name}`}
+            title="Vrati prijavu: ekipa ulazi ako ima mjesta, inače na listu čekanja"
+            sx={{...iconButton, color: color.navy, "&:hover": {background: color.paper}}}
+          >
+            {busy ? <Spinner size={18} /> : <UndoRoundedIcon />}
+          </Box>
+        )}
+      </Box>
       {confirming && (
         <Box role="alert" sx={{gridColumn: "1 / -1", mx: "-20px", p: "14px 20px", background: tint.red[8], borderTop: `1px solid ${tint.red[20]}`, display: "flex", alignItems: "center", gap: "14px", "& > svg": {fontSize: 24, color: color.red, flex: "none"}}}>
           <WarningRoundedIcon />
           <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
             <Box component="span" sx={{fontSize: 15, fontWeight: 700}}>
-              {waiting ? `Maknuti ${e.team_name} s liste čekanja?` : `Maknuti ${e.team_name} s turnira?`}
+              Obrisati prijavu ekipe {name}?
             </Box>
             <Box component="span" sx={{fontSize: 13, color: color.ink2}}>
-              Ekipa neće dobiti obavijest.{comesIn ? ` Prva ekipa s liste čekanja (${comesIn}) ulazi u turnir.` : ""}
+              Ekipa ide u Obrisane prijave, odakle je možeš vratiti. Neće dobiti obavijest.{comesIn ? ` Prva ekipa s liste čekanja (${comesIn}) ulazi u turnir.` : ""}
             </Box>
           </Box>
           <Box component="button" type="button" onClick={onCancel} sx={{...small, border: `1.5px solid ${color.borderControl}`, background: color.white, color: color.navy}}>
@@ -234,7 +363,7 @@ function EntryRow({
             sx={{...small, background: color.red, color: color.white, display: "flex", alignItems: "center", gap: "6px", "& svg": {fontSize: 18}}}
           >
             {busy ? <Spinner size={16} tone="white" /> : <DeleteRoundedIcon />}
-            Makni ekipu
+            Obriši prijavu
           </Box>
         </Box>
       )}

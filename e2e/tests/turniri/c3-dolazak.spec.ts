@@ -1,4 +1,4 @@
-// C3 · Potvrda dolaska on the tournament's day: Tu smo on a player's phone, the admin's arrival screen (Označi dolazak,
+// C3 · Potvrda dolaska on the tournament's day: Tu smo on a player's phone, the admin's arrival screen (Potvrdi dolazak,
 // U <start>: what the start time will do) and the start time's switch. On a tournament of the test's own (four places,
 // six teams: two wait; removed afterwards) whose window is open now; the start time is then moved into the past.
 // Expected values (src/app/_lib/tournamentDay.ts, Bela's DECISIONS on Potvrda dolaska): Tu smo works from Okupljanje
@@ -6,7 +6,7 @@
 // teams of the waiting list come in, in waiting-list order, while there is room; an unconfirmed waiting team stays out.
 import {clock, expect, freeTeams, shownTime, syncClock, test, todayAt} from "../../helpers/c3";
 
-test("Tu smo confirms a team, the admin marks the others, and at the start time the unconfirmed team goes inactive while a confirmed waiting team comes in", async ({
+test("Tu smo confirms a team, the admin marks the others with Potvrdi dolazak, and at the start time the team that isn't here doesn't play while a confirmed waiting team comes in", async ({
   as,
   db,
   own,
@@ -37,7 +37,7 @@ test("Tu smo confirms a team, the admin marks the others, and at the start time 
   await expect(confirmed).toContainText(`Potvrdio ${by.name.split(" ")[0]} u ${clock(arrival.arrived_at!)}. Prvo kolo počinje u ${start}.`);
   await healthy(page);
 
-  // the admin's day: one here, three not; Označi dolazak for two teams in and the first waiting team
+  // the admin's day: one here, three not; Potvrdi dolazak for two teams in and the first waiting team (Bela's DECISIONS 148)
   const admin = await as("admin");
   await admin.goto(`/turniri/${id}/upravljanje`);
   await expect(admin.getByRole("button", {name: new RegExp(`^Potvrda dolaska do ${start} 1 tu · 3 nije potvrdilo`)})).toBeVisible();
@@ -46,18 +46,18 @@ test("Tu smo confirms a team, the admin marks the others, and at the start time 
   await expect(rowOf(here.name)).toContainText("Tu");
   for (const team of [marked1, marked2]) {
     await expect(rowOf(team.name)).toContainText("Nije potvrdila");
-    await rowOf(team.name).getByRole("button", {name: "Označi dolazak"}).click();
+    await rowOf(team.name).getByRole("button", {name: `Potvrdi dolazak: ${team.name}`}).click();
     await expect(rowOf(team.name)).not.toContainText("Nije potvrdila");
-    await expect(rowOf(team.name).getByRole("button", {name: "Označi dolazak"})).toHaveCount(0);
+    await expect(rowOf(team.name).getByRole("button", {name: `Otišli: ${team.name}`})).toBeVisible();
   }
   await expect(rowOf(late.name)).toContainText("Nije potvrdila");
   await admin.getByRole("tab", {name: "Čekanje"}).click();
   const waitList = admin.getByRole("list", {name: "Lista čekanja"}).getByRole("listitem");
   await expect(waitList).toHaveCount(2);
   await expect(waitList.nth(0)).toContainText(waitingHere.name);
-  await waitList.nth(0).getByRole("button", {name: "Označi dolazak"}).click();
+  await waitList.nth(0).getByRole("button", {name: `Potvrdi dolazak: ${waitingHere.name}`}).click();
   await expect(waitList.nth(0)).not.toContainText("Nije potvrdila");
-  await expect(waitList.nth(0).getByRole("button", {name: "Označi dolazak"})).toHaveCount(0);
+  await expect(waitList.nth(0).getByRole("button", {name: `Potvrdi dolazak: ${waitingHere.name}`})).toHaveCount(0);
   await expect(waitList.nth(1)).toContainText(waitingAway.name);
   const marks = [];
   for (const team of [marked1, marked2, waitingHere]) {
@@ -68,8 +68,10 @@ test("Tu smo confirms a team, the admin marks the others, and at the start time 
   await admin.getByRole("tab", {name: "Prijave"}).click();
   await expect(admin.getByRole("button", {name: new RegExp(`^Potvrda dolaska do ${start} 3 tu · 1 nije potvrdilo`)})).toBeVisible();
   const atStart = admin.getByRole("region", {name: `U ${start}`});
-  await expect(atStart).toContainText("1 nepotvrđena ekipa postaje Neaktivna (ostaju prijavljene).");
-  await expect(atStart).toContainText(`${waitingHere.name} (lista čekanja, tu) postaje Aktivna umjesto neaktivnih.`);
+  await expect(atStart).toContainText("1 ekipa koja nije tu ne igra (ostaje prijavljena).");
+  await expect(atStart).toContainText(`${waitingHere.name} (lista čekanja, tu) ulazi umjesto njih.`);
+  // no Aktivna switch any more: who plays is who is here
+  await expect(admin.getByRole("switch")).toHaveCount(0);
   await healthy(admin);
 
   // the start time comes (moved into the past): the switch runs on the next read
@@ -88,8 +90,9 @@ test("Tu smo confirms a team, the admin marks the others, and at the start time 
 
   await admin.reload();
   await expect(admin.getByRole("button", {name: new RegExp(`^Potvrda dolaska zatvorena u ${started} `)})).toBeVisible();
-  await expect(admin.getByRole("switch", {name: `${late.name} igra sljedeće kolo`})).not.toBeChecked();
-  await expect(admin.getByRole("switch", {name: `${waitingHere.name} igra sljedeće kolo`})).toBeChecked();
+  // the team that didn't confirm can still be let in (from the next Kolo); the waiting team that came is in, here
+  await expect(rowOf(late.name)).toContainText(/Nije potvrdila\s*Potvrdi dolazak/);
+  await expect(rowOf(waitingHere.name)).toContainText(/Tu · \d+:\d\d\s*Otišli/);
 
   // the late team's phone: the tournament starts without them, Tu smo · Želimo uskočiti still lets them in later
   const lateTeam = await as(late.phone);
