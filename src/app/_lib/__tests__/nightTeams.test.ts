@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {arrivalCounts, byeNote, inArrivalFilter, listedFirst, matchesTeam, nightArrival, offListArrival, playingCount, playsTonight, sitsOutLabel, tonightList} from "@/app/_lib/ui/nightTeams";
+import {arrivalCounts, bannedLast, byeNote, inArrivalFilter, listedFirst, matchesTeam, nightArrival, offListArrival, playingCount, playsTonight, tonightList} from "@/app/_lib/ui/nightTeams";
 
 // Novo kolo pairs the teams that are here and not banned, also inactive ones, on every night (DECISIONS 146); a banned
 // team's arrival doesn't count. The tiles, the filters Sve / Tu / Nisu tu / Neaktivne, the search by team or player,
@@ -93,13 +93,12 @@ test("the table puts the list's teams first, those off it after them, each in th
   assert.deepEqual(listedFirst(teams, null).map((t) => t.id), [1, 2, 3, 4, 5]);
 });
 
-// Novo kolo on the phone (M3, DECISIONS 149): Ne igra says why each team of the list sits out, and an odd number
-// playing gets a note about the bye
+// Novo kolo on the phone (M3, DECISIONS 149, 152): a team off the list shows its Dolazak only when it matters, and an
+// odd number playing gets a note about the bye
 
-test("Ne igra: a banned team shows its Zabrana in red, whatever its arrival; the others their Dolazak", () => {
-  assert.deepEqual(sitsOutLabel(teams[3], came), {label: "Zabrana · trajno", banned: true});
-  assert.deepEqual(sitsOutLabel(teams[1], left), {label: "Otišla · 22:10", banned: false});
-  assert.deepEqual(sitsOutLabel(teams[4], undefined), {label: "Nije potvrdila", banned: false});
+test("Ne igra puts the teams with a button to press first and a banned team last, each part in its order", () => {
+  assert.deepEqual(bannedLast([teams[3], teams[1], teams[4]]).map((t) => t.name), ["Bura", "Pagat", "Mivi"]);
+  assert.deepEqual(bannedLast([teams[4], teams[1]]).map((t) => t.name), ["Pagat", "Bura"]);
 });
 
 test("a team off the list shows its Dolazak only when it came or left; one that never came, or a banned one, none", () => {

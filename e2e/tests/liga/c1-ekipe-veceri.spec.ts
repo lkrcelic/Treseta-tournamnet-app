@@ -57,7 +57,7 @@ test("Samo odabrane: ekipa izvan popisa večer vidi zatvorenu, a kad je admin do
     await expect(tonight).toContainText("Nisu na popisu večeri: 1 ekipa.");
     // Tko igra večeras?: Kvarta last with Dodaj only, no Dolazak since it never came; on the list it has Makni, its
     // Dolazak and Potvrdi dolazak
-    await tonight.getByRole("button", {name: "Promijeni"}).click();
+    await tonight.getByRole("button", {name: "Sve ekipe"}).click();
     const teams = admin.getByRole("dialog", {name: "Tko igra večeras?"});
     const list = teams.getByRole("list", {name: "Ekipe lige"});
     const kvartaRow = teams.getByRole("listitem", {name: league.kvarta.name, exact: true});

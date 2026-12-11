@@ -12,7 +12,7 @@ import {CreateRoundDraft, MAX_ROUNDS, MAX_WINDOW} from "@/app/_lib/createRoundDr
 import {onBeforeLogout} from "@/app/_utils/beforeLogout";
 import {FIRST_SMOKING_TABLES, smokingSummary} from "@/app/_lib/ui/smoking";
 import {ArrivalStatusView, teamTag} from "@/app/_lib/ui/teamTag";
-import {arrivalCounts, ArrivalFilter, inArrivalFilter, listedFirst, matchesTeam, nightArrival, offListArrival, onList, playsTonight, sitsOutLabel, tonightList} from "@/app/_lib/ui/nightTeams";
+import {arrivalCounts, ArrivalFilter, inArrivalFilter, listedFirst, matchesTeam, nightArrival, offListArrival, onList, playsTonight, tonightList} from "@/app/_lib/ui/nightTeams";
 import {withShortTeam} from "@/app/_lib/ui/shortTeam";
 import TeamChipBadge from "@/app/_ui/teams/TeamChipBadge";
 import ArrivalAction from "@/app/_ui/arrival/ArrivalAction";
@@ -316,8 +316,6 @@ export function useCreateRound(
   };
   // Dodaj (on) and Makni on tonight's list
   const setOnList = (t: LeagueTeam, on: boolean) => switchList(t.id, on);
-  // the phone's Ne igra: why a team of the list sits out, its Dolazak (no league bans)
-  const sitsOut = (t: LeagueTeam) => sitsOutLabel(t, arrivals?.teams[t.id]);
   // when the phones can say Tu smo themselves, and the place's teams on a two-place night
   const placeNote = place ? ` Popis su samo ekipe raspoređene na lokaciju ${place.name}.` : "";
   const opens = arrivals?.window ? leagueClock(new Date(arrivals.window.opens)) : null;
@@ -507,7 +505,6 @@ export function useCreateRound(
     startTile,
     // why one sits out and the line over the list (the phone), the line in the desktop's note
     windowNote,
-    sitsOut,
     arrivalNote,
     query,
     setQuery,

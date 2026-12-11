@@ -2,7 +2,7 @@
 
 import useLeagueNights from "@/app/_hooks/useLeagueNights";
 import useLeagueRounds from "@/app/_hooks/useLeagueRounds";
-import useLeagueTeams from "@/app/_hooks/useLeagueTeams";
+import useLeagueTeams, {LeagueTeam} from "@/app/_hooks/useLeagueTeams";
 import useLeagues from "@/app/_hooks/useLeagues";
 import useNavStack from "@/app/_hooks/useNavStack";
 import {MAX_ROUNDS, MAX_WINDOW} from "@/app/_lib/createRoundDraft";
@@ -13,11 +13,11 @@ import {Slot} from "@/app/_lib/locations";
 import {PlaceSegment} from "@/app/_ui/league/PlacePicker";
 import {nightLabel} from "@/app/_lib/nights";
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
-import {byeNote} from "@/app/_lib/ui/nightTeams";
+import {bannedLast, byeNote} from "@/app/_lib/ui/nightTeams";
 import {teamTag} from "@/app/_lib/ui/teamTag";
 import {withShortTeam} from "@/app/_lib/ui/shortTeam";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
-import {color, font} from "@/app/_styles/tokens";
+import {color, font, tint} from "@/app/_styles/tokens";
 import {CreatePlace, DraftWaitingNote, PublishedNote, useCreateRound} from "@/app/_ui/round/CreateRound";
 import ArrivalAction from "@/app/_ui/arrival/ArrivalAction";
 import ArrivalStatus from "@/app/_ui/arrival/ArrivalStatus";
@@ -30,8 +30,7 @@ import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
-import RemoveCircleOutlineRoundedIcon from "@mui/icons-material/RemoveCircleOutlineRounded";
-import EditRoundedIcon from "@mui/icons-material/EditRounded";
+import FormatListBulletedRoundedIcon from "@mui/icons-material/FormatListBulletedRounded";
 import {Box} from "@mui/material";
 import React, {useMemo, useState} from "react";
 
@@ -44,11 +43,11 @@ const labelSx = adminLabelSx;
 // rounds still wait in Skica, Kreiraj waits too: a note with Otvori skicu is in its place.
 // On a night played at two places a switch under the title picks the place (Claude Design 06 A): its teams, its own
 // choices and its Skica; each place has its own screen state (keyed by the place).
-// Who plays is who is here (Claude Design "Ekipe večeri" M3, M4, DECISIONS 146, 149): Ne igra names the teams that
-// don't, each with its Dolazak (no league bans), and Tko igra večeras? has the desktop table's Dolazak and its one button
-// (Potvrdi dolazak → Otišli → Vrati ekipu) under each name. On a night for selected teams (DECISIONS 147) a note says
-// how many are on its list, the teams off it are one line under Ne igra, and the sheet lists them last with Dodaj,
-// while a team on it has Makni.
+// Who plays is who is here (Claude Design "Ekipe večeri" M3, M4, DECISIONS 146, 149, 152): who plays comes first, and
+// the teams that don't are the night's to-do list, each row with its tags, its Dolazak and the desktop table's one
+// button (Potvrdi dolazak → Otišli → Vrati ekipu). Sve ekipe opens Tko igra večeras?, every team with the same row. On
+// a night for selected teams (DECISIONS 147) a note says how many are on its list, the teams off it are one line under
+// the to-do list, and the sheet lists them last with Dodaj, while a team on it has Makni.
 export default function CreateRoundPhone({leagueId, initialSlot = null}: {leagueId: number; initialSlot?: Slot | null}) {
   const tonight = useMemo(() => leagueNightString(), []);
   const leagueRounds = useLeagueRounds(leagueId);
@@ -114,8 +113,9 @@ function CreateRoundAt({
   );
 
   const all = cr.teams ?? [];
-  // Ne igra: the list's teams that don't play; the teams off tonight's list are one line under them (M3)
-  const out = all.filter((t) => cr.inList(t) && !cr.isOn(t));
+  // Ne igra: the list's teams that don't play (bannedLast keeps Bela's order; Treseta's league has no bans); the teams off tonight's list are one line under them
+  // (M3, DECISIONS 152)
+  const out = bannedLast(all.filter((t) => cr.inList(t) && !cr.isOn(t)));
   const offList = cr.list ? cr.counts.offList : 0;
   const bye = byeNote(cr.playing, cr.list != null);
   const listedVisible = cr.visible.filter((t) => cr.inList(t));
@@ -132,6 +132,66 @@ function CreateRoundAt({
           <ScrollArea bleed sx={{gap: "12px"}}>
             {published && <PublishedNote published={published} />}
             {cr.list && <ListNightNote listed={cr.counts.listed} all={cr.counts.all} />}
+            <Box component="section" aria-label="Tko igra večeras" sx={cardSx}>
+              <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px"}}>
+                <Box role="status" sx={{display: "flex", flexDirection: "column", gap: "4px", minWidth: 0}}>
+                  <Box component="span" sx={{fontFamily: font.display, fontSize: 34, fontWeight: 800, lineHeight: 1, whiteSpace: "nowrap", ...tabular}}>
+                    {cr.playing} / {cr.list ? cr.counts.listed : all.length}
+                  </Box>
+                  <Box component="span" sx={{fontSize: 15, color: color.ink2, lineHeight: 1.2, whiteSpace: "nowrap"}}>
+                    {plural(cr.playing, "ekipa igra", "ekipe igraju", "ekipa igra")} večeras{place && ` · ${place.name}`}
+                  </Box>
+                </Box>
+                <Box
+                  component="button"
+                  type="button"
+                  onClick={() => setSheet(true)}
+                  aria-haspopup="dialog"
+                  sx={{
+                    ...buttonBase,
+                    flex: "none",
+                    height: 44,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    px: "14px",
+                    borderRadius: "14px",
+                    border: `1.5px solid ${color.borderControl}`,
+                    color: color.navy,
+                    fontSize: 15,
+                    fontWeight: 600,
+                    "& svg": {fontSize: 18},
+                  }}
+                >
+                  <FormatListBulletedRoundedIcon aria-hidden />
+                  Sve ekipe
+                </Box>
+              </Box>
+              {out.length > 0 && (
+                <>
+                  <Box component="span" sx={{fontSize: 13, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted}}>
+                    {count(out.length, NOUN.ekipa)} {plural(out.length, "ne igra", "ne igraju", "ne igra")}
+                  </Box>
+                  {/* the night's to-do list: Potvrdi dolazak or Vrati ekipu right here (Bela's DECISIONS 152; no league bans) */}
+                  <Box component="ul" aria-label="Ekipe koje ne igraju" sx={{listStyle: "none", m: 0, p: 0, borderRadius: "16px", background: color.paper2, overflow: "hidden"}}>
+                    {out.map((t) => (
+                      <TeamRow key={t.id} t={t} cr={cr} />
+                    ))}
+                  </Box>
+                </>
+              )}
+              {offList > 0 && (
+                <Box component="span" sx={{fontSize: 13, color: color.muted}}>
+                  Nisu na popisu večeri: {count(offList, NOUN.ekipa)}.
+                </Box>
+              )}
+            </Box>
+            {bye && (
+              <InfoNote icon={<InfoRoundedIcon />} sx={{flex: "none"}}>
+                {bye}
+              </InfoNote>
+            )}
+
             <Box component="section" aria-label="Kola i prozor" sx={cardSx}>
               <Box component="span" id="cr-rounds" sx={labelSx}>
                 {published ? "Još kola večeras" : "Broj kola večeras"}
@@ -165,94 +225,6 @@ function CreateRoundAt({
                 </SwitchRow>
               )}
             </Box>
-
-            <Box component="section" aria-label="Tko igra večeras" sx={cardSx}>
-              <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px"}}>
-                <Box role="status" sx={{display: "flex", flexDirection: "column", gap: "4px", minWidth: 0}}>
-                  <Box component="span" sx={{fontFamily: font.display, fontSize: 34, fontWeight: 800, lineHeight: 1, whiteSpace: "nowrap", ...tabular}}>
-                    {cr.playing} / {cr.list ? cr.counts.listed : all.length}
-                  </Box>
-                  <Box component="span" sx={{fontSize: 15, color: color.ink2, lineHeight: 1.2, whiteSpace: "nowrap"}}>
-                    {plural(cr.playing, "ekipa igra", "ekipe igraju", "ekipa igra")} večeras{place && ` · ${place.name}`}
-                  </Box>
-                </Box>
-                <Box
-                  component="button"
-                  type="button"
-                  onClick={() => setSheet(true)}
-                  aria-haspopup="dialog"
-                  sx={{
-                    ...buttonBase,
-                    flex: "none",
-                    height: 44,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    px: "14px",
-                    borderRadius: "14px",
-                    border: `1.5px solid ${color.borderControl}`,
-                    color: color.navy,
-                    fontSize: 15,
-                    fontWeight: 600,
-                    "& svg": {fontSize: 18},
-                  }}
-                >
-                  <EditRoundedIcon aria-hidden />
-                  Promijeni
-                </Box>
-              </Box>
-              {out.length > 0 && (
-                <>
-                  <Box component="span" sx={{fontSize: 13, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted}}>
-                    Ne igra {plural(out.length, "ekipa", "ekipe", "ekipa")} · {out.length}
-                  </Box>
-                  {/* what they are, not buttons: Dolazak changes in Tko igra večeras? (M3) */}
-                  <Box component="ul" aria-label="Ekipe koje ne igraju" sx={{listStyle: "none", m: 0, p: 0, display: "flex", flexWrap: "wrap", gap: "8px"}}>
-                    {out.map((t) => {
-                      const why = cr.sitsOut(t);
-                      return (
-                        <Box
-                          component="li"
-                          key={t.id}
-                          sx={{
-                            minWidth: 0,
-                            maxWidth: "100%",
-                            minHeight: 36,
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            pl: "12px",
-                            pr: "6px",
-                            borderRadius: "12px",
-                            background: color.lineFill,
-                            color: color.ink2,
-                            fontSize: 15,
-                            fontWeight: 600,
-                          }}
-                        >
-                          <Box component="span" sx={ellipsis}>
-                            {t.name}
-                          </Box>
-                          <Box component="span" sx={{flex: "none", height: 22, px: "7px", borderRadius: "7px", background: color.white, fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", whiteSpace: "nowrap", ...tabular}}>
-                            {why.label}
-                          </Box>
-                        </Box>
-                      );
-                    })}
-                  </Box>
-                </>
-              )}
-              {offList > 0 && (
-                <Box component="span" sx={{fontSize: 13, color: color.muted}}>
-                  Nisu na popisu večeri: {count(offList, NOUN.ekipa)}.
-                </Box>
-              )}
-            </Box>
-            {bye && (
-              <InfoNote icon={<InfoRoundedIcon />} sx={{flex: "none"}}>
-                {bye}
-              </InfoNote>
-            )}
 
             <SmokingTablesCard
               phone
@@ -298,45 +270,26 @@ function CreateRoundAt({
             </Box>
           ) : (
             <>
-              {listedVisible.map((t) => {
-                const tag = teamTag({inactive: cr.inactive.has(t.id)});
-                const short = withShortTeam(null, t.activePlayers, false);
-                const status = cr.statusOf(t);
-                return (
-                  <Box component="li" key={t.id} aria-label={t.name} sx={{display: "flex", alignItems: "center", gap: "8px", minHeight: 64, pl: "16px", pr: cr.list ? "4px" : "12px", borderBottom: `1px solid ${color.line}`}}>
-                    <Box sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "4px", py: "8px"}}>
-                      <Box component="span" sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0}}>
-                        <Box component="span" sx={{fontSize: 16, fontWeight: 600, ...ellipsis}}>
-                          {t.name}
-                        </Box>
-                        {tag && <TeamChipBadge chip={tag} />}
-                        {short && <TeamChipBadge chip={short} />}
-                      </Box>
-                      {/* Dolazak and the one button that walks it on, as in the desktop's table (DECISIONS 146) */}
-                      <Box sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px"}}>
-                        <ArrivalStatus status={status} />
-                        <ArrivalAction
-                          state={status.state}
-                          team={t.name}
-                          onSet={(here) => cr.setHere(t, here)}
-                        />
-                      </Box>
-                    </Box>
-                    {cr.list && (
+              {listedVisible.map((t) => (
+                <TeamRow
+                  key={t.id}
+                  t={t}
+                  cr={cr}
+                  tail={
+                    cr.list && (
                       <Box
                         component="button"
                         type="button"
                         onClick={() => cr.setOnList(t, false)}
                         aria-label={`Makni s popisa večeri: ${t.name}`}
-                        title="Makni s popisa večeri"
-                        sx={{...buttonBase, flex: "none", width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", color: color.muted, "& svg": {fontSize: 22}}}
+                        sx={{...buttonBase, flex: "none", height: 36, px: "12px", borderRadius: "10px", border: `1px solid ${tint.navy[18]}`, background: color.white, color: color.ink2, fontSize: 14, fontWeight: 700}}
                       >
-                        <RemoveCircleOutlineRoundedIcon aria-hidden />
+                        Makni
                       </Box>
-                    )}
-                  </Box>
-                );
-              })}
+                    )
+                  }
+                />
+              ))}
               {offVisible.length > 0 && (
                 <Box component="li" aria-hidden sx={{px: "16px", pt: "14px", pb: "6px", fontSize: 13, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted}}>
                   Nisu na popisu večeri · {offVisible.length}
@@ -408,8 +361,35 @@ function CreateRoundAt({
   );
 }
 
+// A team on tonight's list: its name and tags (Zabrana, Neaktivna, 1 igrač), under them its Dolazak and the one button
+// that walks it on (DECISIONS 146; Treseta's league has no bans), and what else the row
+// offers on its right (Makni). The same row under Ne igra and in Tko igra večeras? (DECISIONS 152).
+function TeamRow({t, cr, tail}: {t: LeagueTeam; cr: ReturnType<typeof useCreateRound>; tail?: React.ReactNode}) {
+  const tag = teamTag({inactive: cr.inactive.has(t.id)});
+  const short = withShortTeam(null, t.activePlayers, false);
+  const status = cr.statusOf(t);
+  return (
+    <Box component="li" aria-label={t.name} sx={{display: "flex", alignItems: "center", gap: "8px", minHeight: 64, pl: "16px", pr: "12px", borderBottom: `1px solid ${color.line}`, "&:last-of-type": {borderBottom: "none"}}}>
+      <Box sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "4px", py: "8px"}}>
+        <Box component="span" sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0}}>
+          <Box component="span" sx={{fontSize: 16, fontWeight: 600, ...ellipsis}}>
+            {t.name}
+          </Box>
+          {tag && <TeamChipBadge chip={tag} />}
+          {short && <TeamChipBadge chip={short} />}
+        </Box>
+        <Box sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px"}}>
+          <ArrivalStatus status={status} />
+          <ArrivalAction state={status.state} team={t.name} onSet={(here) => cr.setHere(t, here)} />
+        </Box>
+      </Box>
+      {tail}
+    </Box>
+  );
+}
+
 // On a night for selected teams (Claude Design "Ekipe večeri" M3, DECISIONS 149): how many of the league's teams are on
-// tonight's list, and that it changes here, in Tko igra večeras?
+// tonight's list, and that it changes here, in Sve ekipe (Tko igra večeras?)
 function ListNightNote({listed, all}: {listed: number; all: number}) {
   return (
     <Box component="section" aria-label="Večer samo za odabrane" sx={{flex: "none", display: "flex", alignItems: "flex-start", gap: "12px", p: "14px", borderRadius: "20px", background: color.cream2}}>
@@ -421,7 +401,7 @@ function ListNightNote({listed, all}: {listed: number; all: number}) {
           Večer samo za odabrane · {listed} od {all}
         </Box>
         <Box component="span" sx={{fontSize: 13, lineHeight: 1.4, color: color.ink2}}>
-          Ekipe izvan popisa ne igraju. Popis dorađuješ pod Promijeni, gumbima Dodaj i Makni.
+          Ekipe izvan popisa ne igraju. Popis dorađuješ pod Sve ekipe, gumbima Dodaj i Makni.
         </Box>
       </Box>
     </Box>

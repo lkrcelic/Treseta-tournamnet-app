@@ -31,13 +31,16 @@ test("on the phone a team with a sign-up ban plays Novo kolo like any other, the
     // the two teams that came play, the one with a sign-up ban too
     const who = page.getByRole("region", {name: "Tko igra večeras"});
     await expect(who.getByRole("status")).toHaveText(/^2 \/ 3\s*ekipe igraju večeras$/);
-    // Ne igra: only the team that didn't come, with its Dolazak
-    const out = who.getByRole("list", {name: "Ekipe koje ne igraju"}).getByRole("listitem");
+    // Ne igra: only the team that didn't come, with its Dolazak and Potvrdi dolazak right there (Bela's DECISIONS 152);
+    // the test's teams have no players, so it says Bez igrača
+    const outList = who.getByRole("list", {name: "Ekipe koje ne igraju"});
+    const out = outList.getByRole("listitem");
     await expect(out).toHaveCount(1);
-    await expect(out.first()).toHaveText(new RegExp(`^${escape(names.plain)}\\s*Nije potvrdila$`));
+    await expect(out.first()).toHaveText(new RegExp(`^${escape(names.plain)}\\s*Bez igrača\\s*Nije potvrdila\\s*Potvrdi dolazak$`));
+    await expect(outList.getByRole("button", {name: `Potvrdi dolazak: ${names.plain}`})).toBeEnabled();
 
-    // Tko igra večeras?: no Zabrana anywhere; the banned team is here (Otišli), the inactive one with Neaktivna
-    await who.getByRole("button", {name: "Promijeni"}).click();
+    // Tko igra večeras? (Sve ekipe): no Zabrana anywhere; the banned team is here (Otišli), the inactive one with Neaktivna
+    await who.getByRole("button", {name: "Sve ekipe"}).click();
     const sheet = page.getByRole("dialog", {name: "Tko igra večeras?"});
     const row = (name: string) => sheet.getByRole("listitem", {name, exact: true});
     for (const name of Object.values(names)) await expect(row(name)).not.toContainText("Zabrana ·");

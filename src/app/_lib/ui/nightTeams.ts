@@ -6,7 +6,7 @@
 // the league's navy card and the place cards on Večer lige count with it.
 
 import {PlayBan} from "@/app/_lib/bans";
-import {arrivalStatus, ArrivalStatusView, teamTag} from "@/app/_lib/ui/teamTag";
+import {arrivalStatus, ArrivalStatusView} from "@/app/_lib/ui/teamTag";
 import {matchesQuery, plural} from "@/app/_lib/ui/text";
 import type {LeagueArrivalView} from "@/app/_interfaces/leagueArrival";
 
@@ -78,11 +78,10 @@ export function listedFirst<T extends {id: number}>(teams: readonly T[], list: T
   return [...teams.filter((t) => list.has(t.id)), ...teams.filter((t) => !list.has(t.id))];
 }
 
-// Novo kolo on the phone (Claude Design "Ekipe večeri" M3, DECISIONS 149): beside a team of tonight's list under Ne
-// igra, why it sits out: its ban (Zabrana · 8. 1., in red), else its Dolazak (Otišla · 21:12, Nije potvrdila)
-export function sitsOutLabel(team: Banned, arrival: LeagueArrivalView | undefined): {label: string; banned: boolean} {
-  const tag = teamTag({ban: team.ban});
-  return tag ? {label: tag.label, banned: true} : {label: nightArrival(team, arrival).label, banned: false};
+// Ne igra on the phone's Novo kolo is the night's to-do list (DECISIONS 152): the teams whose Potvrdi dolazak or Vrati
+// ekipu can be pressed first, a banned team (nothing to press there) last; each part keeps the order it came in
+export function bannedLast<T extends Banned>(teams: readonly T[]): T[] {
+  return [...teams.filter((t) => t.ban == null), ...teams.filter((t) => t.ban != null)];
 }
 
 // Tko igra večeras? on the phone (M4, DECISIONS 149): the Dolazak of a team off tonight's list, shown faded, only when

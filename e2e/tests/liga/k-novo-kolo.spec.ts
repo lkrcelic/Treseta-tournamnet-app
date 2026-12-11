@@ -21,7 +21,7 @@ async function openNovoKolo(page: Page, liga: Liga, out: KTeam[] = []) {
   const who = page.getByRole("region", {name: "Tko igra večeras"});
   await expect(who.getByRole("status")).toHaveText(/^8 \/ 8\s*ekipa igra večeras$/);
   if (out.length) {
-    await who.getByRole("button", {name: "Promijeni"}).click();
+    await who.getByRole("button", {name: "Sve ekipe"}).click();
     const sheet = page.getByRole("dialog", {name: "Tko igra večeras?"});
     // Otišli under a team's name in Tko igra večeras? takes it out (Bela's DECISIONS 149)
     for (const t of out) {

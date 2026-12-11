@@ -41,7 +41,7 @@ test("the admin creates tonight's Kolo with Novo kolo, approves and publishes it
   };
   // Tko igra večeras?: Potvrdi dolazak under a team's name confirms it came ("Tu · 19:42") and turns into Otišli
   const confirm = async (names: string[]) => {
-    await who.getByRole("button", {name: "Promijeni"}).click();
+    await who.getByRole("button", {name: "Sve ekipe"}).click();
     for (const name of names) {
       await expect(row(name)).toContainText("Nije potvrdila");
       await sheet.getByRole("button", {name: `Potvrdi dolazak: ${name}`}).click();
@@ -56,25 +56,28 @@ test("the admin creates tonight's Kolo with Novo kolo, approves and publishes it
   await expect(page.getByText("7 ekipa igra: jedna dobiva slobodnu rundu.")).toBeVisible();
   await expect(page.getByRole("button", {name: "Kreiraj 1 kolo · 4 stola"})).toBeVisible();
   // then one of them leaves (Otišli: Otišla · 22:10, its button Vrati ekipu), and six play
-  await who.getByRole("button", {name: "Promijeni"}).click();
+  await who.getByRole("button", {name: "Sve ekipe"}).click();
   await sheet.getByRole("button", {name: `Otišli: ${out[0]}`}).click();
   await expect(row(out[0])).toContainText(/Otišla · \d{1,2}:\d{2}/);
   await expect(sheet.getByRole("button", {name: `Vrati ekipu: ${out[0]}`})).toBeVisible();
   await done();
   await expect(who.getByRole("status")).toHaveText(/^6 \/ 8\s*ekipa igra večeras$/);
   await expect(page.getByText(/slobodnu rundu/)).toHaveCount(0);
-  // Ne igra: the one that left with its Dolazak, the one that didn't come Nije potvrdila; they say what they are and
-  // change only in the sheet
-  const notPlaying = who.getByRole("list", {name: "Ekipe koje ne igraju"}).getByRole("listitem");
-  await expect(notPlaying).toHaveText([new RegExp(`^${escape(out[0])}\\s*Otišla · \\d{1,2}:\\d{2}$`), new RegExp(`^${escape(out[1])}\\s*Nije potvrdila$`)]);
-  await expect(who.getByRole("list", {name: "Ekipe koje ne igraju"}).getByRole("button")).toHaveCount(0);
-  // Vrati ekipu brings it back, and Otišli sends it off again
-  await who.getByRole("button", {name: "Promijeni"}).click();
-  await sheet.getByRole("button", {name: `Vrati ekipu: ${out[0]}`}).click();
-  await expect(row(out[0])).toContainText(/Tu · \d{1,2}:\d{2}/);
-  await done();
+  // Ne igra is the night's to-do list (DECISIONS 152): the one that left with its Dolazak and Vrati ekipu, the one that
+  // didn't come with Nije potvrdila and Potvrdi dolazak, right on Novo kolo
+  const notPlayingList = who.getByRole("list", {name: "Ekipe koje ne igraju"});
+  const notPlaying = notPlayingList.getByRole("listitem");
+  await expect(who).toContainText("2 ekipe ne igraju");
+  await expect(notPlaying).toHaveText([
+    new RegExp(`^${escape(out[0])}\\s*Otišla · \\d{1,2}:\\d{2}\\s*Vrati ekipu$`),
+    new RegExp(`^${escape(out[1])}\\s*Nije potvrdila\\s*Potvrdi dolazak$`),
+  ]);
+  // Vrati ekipu there brings it back: it plays and leaves Ne igra; Otišli in Sve ekipe sends it off again
+  await notPlayingList.getByRole("button", {name: `Vrati ekipu: ${out[0]}`}).click();
   await expect(who.getByRole("status")).toHaveText(/^7 \/ 8\s*ekipa igra večeras$/);
-  await who.getByRole("button", {name: "Promijeni"}).click();
+  await expect(notPlaying).toHaveText([new RegExp(`^${escape(out[1])}\\s*Nije potvrdila`)]);
+  await expect(who).toContainText("1 ekipa ne igra");
+  await who.getByRole("button", {name: "Sve ekipe"}).click();
   await sheet.getByRole("button", {name: `Otišli: ${out[0]}`}).click();
   await done();
   await expect(who.getByRole("status")).toHaveText(/^6 \/ 8\s*ekipa igra večeras$/);
