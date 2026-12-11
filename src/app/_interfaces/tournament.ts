@@ -6,6 +6,7 @@ import type {TournamentPhase} from "@/app/_lib/tournaments";
 import type {ArrivalPhase} from "@/app/_lib/tournamentDay";
 import type {TableState} from "@/app/_lib/tableState";
 import type {StandingsItem} from "@/app/_lib/ui/standings";
+import type {PlayBan} from "@/app/_lib/bans";
 import {GAME_MINUTES_DEFAULT, GAME_MINUTES_ERROR, GAME_MINUTES_MAX, GAME_MINUTES_MIN} from "@/app/_lib/gameTime";
 import {isValidPhone, PHONE_ERROR} from "@/app/_lib/phone";
 import {MATCH_ENDS, type MatchEnd} from "@/app/_lib/game/scoring";
@@ -156,9 +157,8 @@ export type TournamentEntryView = {
   // Aktivna: plays the next Kolo
   active: boolean;
   excluded: EntryExclusion | null;
-  // its ban on sign-ups in force (admin only), for the Zabrana tag
-  ban_until?: string | null;
-  banned?: boolean;
+  // the ban in force on the team or one of its players (admin only), for the Zabrana tag beside its name
+  ban?: PlayBan | null;
 };
 
 // The viewer's own entry

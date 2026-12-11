@@ -1,5 +1,7 @@
 "use client";
 
+import {teamTag} from "@/app/_lib/ui/teamTag";
+import TeamChipBadge from "@/app/_ui/teams/TeamChipBadge";
 import {AdminTournament, TournamentEntryView} from "@/app/_interfaces/tournament";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {Card, ellipsis, EmptyState, ErrorNote, InfoNote, NARROW_DESKTOP} from "@/app/_ui/sp";
@@ -87,8 +89,12 @@ export default function DayEntriesDesktop({t, onChanged}: {t: AdminTournament; o
                   key={e.team_id}
                   sx={{display: "grid", gridTemplateColumns: cols, gap: "12px", alignItems: "center", minHeight: 58, px: "20px", borderBottom: `1px solid ${tint.navy[7]}`, background: waiting ? color.paper2 : "transparent"}}
                 >
-                  <Box component="span" sx={{fontSize: 15, fontWeight: 700, opacity: e.excluded || (started && !e.active) ? 0.6 : 1, ...ellipsis}}>
-                    {e.team_name}
+                  <Box component="span" sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0}}>
+                    <Box component="span" sx={{fontSize: 15, fontWeight: 700, opacity: e.excluded || (started && !e.active) ? 0.6 : 1, ...ellipsis}}>
+                      {e.team_name}
+                    </Box>
+                    {/* Zabrana beside the name, as on every admin list of teams (DECISIONS 145) */}
+                    {e.ban && <TeamChipBadge chip={teamTag({ban: e.ban})!} />}
                   </Box>
                   <Box component="span" sx={{fontSize: 13.5, color: color.ink2, ...ellipsis}}>
                     {handles(e)}

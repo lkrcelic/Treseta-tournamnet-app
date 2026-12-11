@@ -1,5 +1,7 @@
 "use client";
 
+import {teamTag} from "@/app/_lib/ui/teamTag";
+import TeamChipBadge from "@/app/_ui/teams/TeamChipBadge";
 import useCan from "@/app/_hooks/useCan";
 import {addTournamentTeamAPI, admitTournamentTeamAPI, candidateTeamsAPI, removeTournamentTeamAPI} from "@/app/_fetchers/tournament";
 import {AdminTournament, CandidateTeam, TournamentEntryView} from "@/app/_interfaces/tournament";
@@ -165,8 +167,12 @@ function EntryRow({
           {e.position}
         </Box>
       )}
-      <Box component="span" sx={{fontSize: 16, fontWeight: 600, ...ellipsis}}>
-        {e.team_name}
+      <Box component="span" sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0}}>
+        <Box component="span" sx={{fontSize: 16, fontWeight: 600, ...ellipsis}}>
+          {e.team_name}
+        </Box>
+        {/* Zabrana beside the name, as on every admin list of teams (DECISIONS 145) */}
+        {e.ban && <TeamChipBadge chip={teamTag({ban: e.ban})!} />}
       </Box>
       <Box component="span" sx={{display: "flex", flexWrap: "wrap", gap: "6px", py: "8px", minWidth: 0}}>
         {e.players.map((p) => (

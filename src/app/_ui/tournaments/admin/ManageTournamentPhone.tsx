@@ -1,5 +1,7 @@
 "use client";
 
+import {teamTag} from "@/app/_lib/ui/teamTag";
+import TeamChipBadge from "@/app/_ui/teams/TeamChipBadge";
 import useCan from "@/app/_hooks/useCan";
 import {
   addKoloAPI,
@@ -446,8 +448,12 @@ function EntriesTab({t, waiting, onChanged}: {t: AdminTournament; waiting: boole
                 </Box>
               )}
               <Box sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px", py: "8px", opacity: e.excluded || (started && !e.active) ? 0.6 : 1}}>
-                <Box component="span" sx={{fontSize: 16, fontWeight: 600, ...ellipsis}}>
-                  {e.team_name}
+                <Box component="span" sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0}}>
+                  <Box component="span" sx={{fontSize: 16, fontWeight: 600, ...ellipsis}}>
+                    {e.team_name}
+                  </Box>
+                  {/* Zabrana beside the name, as on every admin list of teams (DECISIONS 145) */}
+                  {e.ban && <TeamChipBadge chip={teamTag({ban: e.ban})!} />}
                 </Box>
                 {e.excluded ? (
                   <ExclusionTag x={e.excluded} />

@@ -15,7 +15,8 @@ import {nightLabel} from "@/app/_lib/nights";
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, tint} from "@/app/_styles/tokens";
-import {CreatePlace, DraftWaitingNote, OUT_LABEL, PublishedNote, TeamChipBadge, useCreateRound} from "@/app/_ui/round/CreateRound";
+import {CreatePlace, DraftWaitingNote, OUT_LABEL, PublishedNote, useCreateRound} from "@/app/_ui/round/CreateRound";
+import TeamChipBadge from "@/app/_ui/teams/TeamChipBadge";
 import LeagueNotes from "@/app/_ui/round/LeagueNotes";
 import {SmokingTablesCard} from "@/app/_ui/round/SmokingTables";
 import {adminCardSx, adminLabelSx, PhoneStepper} from "./AdminParts";
@@ -271,6 +272,7 @@ function CreateRoundAt({
             </Box>
           ) : (
             cr.visible.map((t) => {
+              const tag = cr.tagOf(t);
               const chip = cr.chipOf(t);
               return (
                 <Box component="li" key={t.id}>
@@ -278,6 +280,7 @@ function CreateRoundAt({
                     <Box component="span" sx={{overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: cr.inactive.has(t.id) ? color.muted : undefined}}>
                       {t.name}
                     </Box>
+                    {tag && <TeamChipBadge chip={tag} />}
                     {chip && <TeamChipBadge chip={chip} />}
                   </SwitchRow>
                 </Box>

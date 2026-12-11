@@ -284,9 +284,11 @@ function TeamsTab({leagueId, data}: {leagueId: number; data: ReturnType<typeof u
                 key={t.id}
                 sx={{minHeight: 68, display: "flex", alignItems: "center", gap: "8px", pl: "16px", pr: "6px", borderTop: i ? `1px solid ${color.line}` : "none", background: t.id === justAdded ? color.cream2 : "transparent"}}
               >
-                <Box sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px", opacity: t.active ? 1 : 0.6}}>
-                  <Box component="span" sx={{fontSize: 16, fontWeight: 600, ...ellipsis}}>
-                    {t.name}
+                <Box sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px", py: "10px", opacity: t.active ? 1 : 0.6}}>
+                  <Box component="span" sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0}}>
+                    <Box component="span" sx={{fontSize: 16, fontWeight: 600, ...ellipsis}}>
+                      {t.name}
+                    </Box>
                   </Box>
                   <Box component="span" sx={{fontSize: 13, color: short ? color.red : color.muted, fontWeight: short ? 600 : undefined, ...ellipsis}}>
                     {!t.active ? "Neaktivna · ne ulazi u nova kola" : short ?? (n != null ? count(n, NOUN.odigranoKolo) : "Još nije igrala")}

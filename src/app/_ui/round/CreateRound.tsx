@@ -11,7 +11,8 @@ import {leagueClock} from "@/app/_lib/dates";
 import {CreateRoundDraft, isPlaying, MAX_ROUNDS, MAX_WINDOW, switchTeams} from "@/app/_lib/createRoundDraft";
 import {onBeforeLogout} from "@/app/_utils/beforeLogout";
 import {FIRST_SMOKING_TABLES, smokingSummary} from "@/app/_lib/ui/smoking";
-import {withShortTeam} from "@/app/_lib/ui/shortTeam";
+import {roundTeamChips} from "@/app/_lib/ui/teamTag";
+import TeamChipBadge, {TeamChip} from "@/app/_ui/teams/TeamChipBadge";
 import {newRoundsLabel, publishedLabel, PublishedTonight, tonightRoundsDefault, waitingLabel} from "@/app/_lib/ui/adminTonight";
 import {count, matchesQuery, NOUN, plural} from "@/app/_lib/ui/text";
 import {tablesFor} from "@/app/_lib/ui/tables";
@@ -34,10 +35,8 @@ const ARRIVALS_POLL_MS = 15_000;
 export type OutReason = "absent" | "inactive" | "off";
 export const OUT_LABEL: Record<OutReason, string> = {absent: "Nije tu", inactive: "Neaktivna", off: "Isključena"};
 
-// The chip beside a team in the list: on a night with Potvrda dolaska whether it came ("Tu · 19:42", "Otišla ·
-// 22:10", "Nije potvrdila"); otherwise Neaktivna; fewer than two active players adds "1 igrač" in red (#41,
-// withShortTeam). title: what a hover says.
-export type TeamChip = {label: string; tone: "green" | "muted" | "red"; title?: string};
+// The chips beside a team in the list (roundTeamChips). title: what a hover says.
+export type {TeamChip};
 
 // A team's arrival after the admin's switch, before the server answers
 function switchedArrival(a: LeagueArrivalView | undefined, here: boolean, now: string): LeagueArrivalView | undefined {
@@ -290,16 +289,10 @@ export function useCreateRound(
     else change({sitting_out: switchTeams(teams ?? [], sittingOut, ids, !allOn)});
   };
 
-  const chipOf = (t: LeagueTeam): TeamChip | null => withShortTeam(baseChip(t), t.activePlayers, false);
-  const baseChip = (t: LeagueTeam): TeamChip | null => {
-    if (arrivalNight) {
-      const a = arrivals!.teams[t.id];
-      if (a?.here) return {label: `Tu · ${leagueClock(new Date(a.arrived_at))}`, tone: "green", title: a.by_admin ? "Uključio organizator" : `Potvrdio ${a.by ?? "igrač"}`};
-      if (a?.left_at) return {label: `Otišla · ${leagueClock(new Date(a.left_at))}`, tone: "muted", title: a.left_by_admin ? "Isključio organizator" : "Ekipa je stisnula Odlazimo"};
-      return {label: "Nije potvrdila", tone: "muted"};
-    }
-    return inactive.has(t.id) ? {label: OUT_LABEL.inactive, tone: "muted"} : null;
-  };
+  // Neaktivna beside the name, as on every admin list of teams (Bela's DECISIONS 145; no league bans), then its arrival
+  const chipsOf = (t: LeagueTeam) => roundTeamChips({inactive: inactive.has(t.id), activePlayers: t.activePlayers}, arrivalNight, arrivals?.teams[t.id]);
+  const tagOf = (t: LeagueTeam): TeamChip | null => chipsOf(t).tag;
+  const chipOf = (t: LeagueTeam): TeamChip | null => chipsOf(t).chip;
   const outReason = (t: LeagueTeam): OutReason => (arrivalNight ? "absent" : inactive.has(t.id) ? "inactive" : "off");
   // the line over the list on a night with Potvrda dolaska
   const placeNote = place ? ` Popis su samo ekipe raspoređene na lokaciju ${place.name}.` : "";
@@ -470,6 +463,7 @@ export function useCreateRound(
     // Potvrda dolaska tonight: the chip beside each team, why one sits out, and the line over the list
     arrivalNight,
     chipOf,
+    tagOf,
     outReason,
     arrivalNote,
     query,
@@ -495,20 +489,6 @@ const OUT_HINT: Record<OutReason, string> = {
   inactive: "Neaktivna u Upravljanju ligom · klikni da je dodaš za večeras",
   off: "Klikni za vraćanje",
 };
-
-// The chip beside a team on the list (TeamChip): Zabrana in red, Tu in green, the rest muted
-export function TeamChipBadge({chip}: {chip: TeamChip}) {
-  const tone = chip.tone === "red" ? {background: tint.red[10], color: color.red} : chip.tone === "green" ? {background: tint.green[12], color: color.green} : {background: color.paper, color: color.muted};
-  return (
-    <Box
-      component="span"
-      title={chip.title}
-      sx={{height: 22, px: "8px", borderRadius: "11px", ...tone, fontSize: 11, fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", display: "inline-flex", alignItems: "center", flex: "none", whiteSpace: "nowrap"}}
-    >
-      {chip.label}
-    </Box>
-  );
-}
 
 // Upravljanje ligom (desktop) · Novo kolo: options, the smoking tables, the league's notes and the create action on the
 // left; who sits out and every team's switch on the right. The smoking plan opens over both.
@@ -593,10 +573,12 @@ export function CreateRoundView({
         {cr.teamState ?? (
           <Box sx={{flex: 1, minHeight: 0, overflowY: "auto", display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gridAutoRows: "56px", columnGap: "24px", p: "4px 14px"}}>
             {cr.visible.map((t) => {
+              const tag = cr.tagOf(t);
               const chip = cr.chipOf(t);
               return (
                 <SwitchRow key={t.id} checked={cr.isOn(t)} onChange={() => cr.toggle(t.id)} sx={{px: "4px", minHeight: 56}}>
                   <TeamLabel name={t.name} conference={cr.conferenceOf(t.id)} />
+                  {tag && <TeamChipBadge chip={tag} />}
                   {chip && <TeamChipBadge chip={chip} />}
                 </SwitchRow>
               );

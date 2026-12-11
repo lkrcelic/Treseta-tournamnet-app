@@ -9,7 +9,7 @@ import {ForbiddenError} from "@/app/_lib/auth/forbidden";
 import {canManageTournament, NOT_YOUR_TOURNAMENT, ownTournamentFilter} from "@/app/_lib/auth/ownership";
 import {playerPhotoUrls, teamPhotoUrls} from "@/app/_lib/service/players/photos";
 import {AdminTournament, MyLastTable, MyResult, MyTeamOption, TournamentCard, TournamentDetail, TournamentRequest, TournamentResults} from "@/app/_interfaces/tournament";
-import {activeBans} from "@/app/_lib/service/bans/bans";
+import {activeBans, teamPlayBans} from "@/app/_lib/service/bans/bans";
 import {banDay} from "@/app/_lib/bans";
 import {teamLabel} from "@/app/_lib/bye";
 import {lastKoloMade, signUpsCloseWithSwitch, signUpsOpenNow} from "@/app/_lib/tournaments";
@@ -352,5 +352,9 @@ export async function getTournamentResults(id: number, viewer: Viewer | null): P
 export async function getAdminTournament(id: number, viewer: Viewer): Promise<AdminTournament> {
   const s = await snapshotOrThrow(id, viewer);
   if (!canManageTournament(viewer, s.tournament)) throw new ForbiddenError(NOT_YOUR_TOURNAMENT);
-  return adminView(s, viewer);
+  const view = adminView(s, viewer);
+  // the Zabrana tag beside each team in Prijave and on the waiting list (DECISIONS 145)
+  const bans = await teamPlayBans(s.entries.map((e) => e.team_id));
+  const withBan = (e: AdminTournament["entries"][number]) => ({...e, ban: bans.get(e.team_id) ?? null});
+  return {...view, entries: view.entries.map(withBan), waiting_list: view.waiting_list.map(withBan)};
 }
