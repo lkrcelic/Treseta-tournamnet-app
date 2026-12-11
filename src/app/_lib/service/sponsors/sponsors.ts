@@ -12,6 +12,7 @@ import {
 } from "@/app/_interfaces/sponsor";
 import {leagueDate} from "@/app/_lib/dates";
 import {prisma} from "@/app/_lib/prisma";
+import {countSponsorEvent} from "@/app/_lib/rateLimiting/accountLimiting";
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
 import {decodeLogo, LogoError, sponsorLogoPath} from "@/app/_lib/sponsors";
 
@@ -143,10 +144,12 @@ export async function setLeagueSponsors(leagueId: number, sponsorIds: number[]):
 // ---------- counts ----------
 
 // One more view (or opening of the page) for each of these sponsors in the league today, league time. Sponsors the
-// league doesn't show (any more) are left out, so a stale screen can't count for them.
-export async function recordSponsorEvent({league_id, kind, sponsor_ids}: SponsorEvent): Promise<void> {
+// league doesn't show (any more) are left out, so a stale screen can't count for them. A player past their hourly limit
+// isn't counted (#13): false.
+export async function recordSponsorEvent({league_id, kind, sponsor_ids}: SponsorEvent, playerId: number): Promise<boolean> {
+  if (await countSponsorEvent(prisma, playerId)) return false;
   const shown = await prisma.leagueSponsor.findMany({where: {league_id, sponsor_id: {in: sponsor_ids}}, select: {sponsor_id: true}});
-  if (!shown.length) return;
+  if (!shown.length) return true;
   const ids = shown.map((s) => s.sponsor_id);
   const day = leagueDate();
   const views = kind === "view" ? 1 : 0;
@@ -156,4 +159,5 @@ export async function recordSponsorEvent({league_id, kind, sponsor_ids}: Sponsor
     SELECT unnest(${ids}::int[]), ${league_id}, ${day}::date, ${views}, ${clicks}
     ON CONFLICT ("sponsor_id", "league_id", "day")
     DO UPDATE SET "views" = "SponsorDailyStat"."views" + EXCLUDED."views", "clicks" = "SponsorDailyStat"."clicks" + EXCLUDED."clicks"`;
+  return true;
 }

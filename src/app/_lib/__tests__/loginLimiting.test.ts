@@ -7,7 +7,14 @@ import {
   recordFailedLogin,
   WINDOW_DURATION,
 } from "../rateLimiting/loginLimiting";
-import {ACCOUNT_MAX_FAILURES, countAccountLogin, countSignup, SIGNUP_MAX} from "../rateLimiting/accountLimiting";
+import {
+  ACCOUNT_MAX_FAILURES,
+  countAccountLogin,
+  countSignup,
+  countSponsorEvent,
+  SIGNUP_MAX,
+  SPONSOR_EVENTS_MAX,
+} from "../rateLimiting/accountLimiting";
 import {verifyPassword} from "../service/auth/verifyPassword";
 import argon2 from "argon2";
 
@@ -70,7 +77,13 @@ test("an address may make SIGNUP_MAX accounts, then the next is refused", async 
   assert.equal(await countSignup(db, "1.2.3.4"), true);
 });
 
-test("a login's cleanup leaves the sign-up counts alone, and the other way round", async () => {
+test("a player's sponsor views and clicks count up to SPONSOR_EVENTS_MAX, then the next is refused", async () => {
+  const {db} = fakeDb();
+  for (let i = 0; i < SPONSOR_EVENTS_MAX; i++) assert.equal(await countSponsorEvent(db, 7), false);
+  assert.equal(await countSponsorEvent(db, 7), true);
+});
+
+test("each cleanup drops only its own counts: logins, sign-ups and sponsor events keep their own windows", async () => {
   const sql: string[] = [];
   const db = {
     $queryRaw: async () => [{count: 1}],
@@ -81,8 +94,10 @@ test("a login's cleanup leaves the sign-up counts alone, and the other way round
   } as unknown as Parameters<typeof countAccountLogin>[0];
   await countAccountLogin(db, "login:nobody");
   await countSignup(db, "1.2.3.4");
-  assert.match(sql[0], /NOT LIKE \? signup:%$/);
+  await countSponsorEvent(db, 7);
+  assert.match(sql[0], /NOT LIKE \? AND "key" NOT LIKE \? signup:%,sponsor:%$/);
   assert.match(sql[1], /"key" LIKE \? signup:%$/);
+  assert.match(sql[2], /"key" LIKE \? sponsor:%$/);
 });
 
 test("a missing account or a Google one never logs in, a real hash still does", async () => {
