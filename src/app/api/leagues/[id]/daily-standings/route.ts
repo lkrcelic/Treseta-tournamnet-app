@@ -2,6 +2,7 @@ import {slotParam} from "@/app/_lib/locations";
 import {requireUser} from "@/app/_lib/service/auth/requireUser";
 import {NextRequest, NextResponse} from "next/server";
 import {STATUS} from "@/app/_lib/statusCodes";
+import {lookupErrorResponse} from "@/app/_lib/apiErrors";
 import {getLeagueStandingsByDate} from "@/app/_lib/service/league/getStandingsByDate";
 import {leagueNightString} from "@/app/_lib/dates";
 import {teamPhotoUrls} from "@/app/_lib/service/players/photos";
@@ -29,7 +30,6 @@ export async function GET(request: NextRequest, {params}: { params: { id: string
       {status: STATUS.OK}
     );
   } catch (error) {
-    console.log(error);
-    return NextResponse.json({error: "Poredak se nije učitao."}, {status: STATUS.ServerError});
+    return lookupErrorResponse(error, "Poredak se nije učitao.");
   }
 }

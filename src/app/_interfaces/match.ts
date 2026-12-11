@@ -14,7 +14,7 @@ export const OngoingMatchRequestValidation = z.object({
     round_id: z.number().int().nullable().optional(),
     player_pair1_score: z.number().int().optional(),
     player_pair2_score: z.number().int().optional(),
-    score_threshold: z.number().int().optional().nullable(), //TODO nema nullable
+    score_threshold: z.number().int().optional().nullable(),
     start_time: parseDate.nullable().optional(),
     end_time: parseDate.nullable().optional(),
     match_date: parseDate.optional(),

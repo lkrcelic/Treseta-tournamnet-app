@@ -4,7 +4,7 @@ import {prisma} from "@/app/_lib/prisma";
 import {USERNAME_TAKEN} from "@/app/_lib/validation/username";
 import {anyCase} from "@/app/_lib/helpers/query/anyCase";
 
-// TODO: Move this to a more appropriate location?
+// A taken username or email at sign-up: the route answers 400 with errors as {field: message}.
 export class ValidationError extends Error {
   public errors: Record<string, string>;
 
@@ -25,9 +25,7 @@ export async function validateUniqueConstraintsPlayer(player: z.infer<typeof Pla
 
   if (!data || data.length === 0) return;
 
-  //TODO
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const errors: any = {};
+  const errors: Record<string, string> = {};
   if (data.find((p) => p.username.toLowerCase() === player.username.toLowerCase()))
     errors["username"] = USERNAME_TAKEN;
   if (data.find((p) => p.email.toLowerCase() === player.email.toLowerCase())) errors["email"] = EMAIL_TAKEN;

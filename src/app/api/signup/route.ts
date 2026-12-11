@@ -13,12 +13,6 @@ export async function POST(request: NextRequest) {
   try {
     const req_data = await request.json();
 
-    /* TODO: check if - data is valid
-                          - username/email already in db
-                          - generate salt, hash ptPassword and store in db
-        */
-
-    // TODO: make username case insensitive?
     const playerVal = PlayerCreateValidation.parse(req_data);
     await validateUniqueConstraintsPlayer(playerVal);
 
@@ -35,13 +29,14 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(player, {status: STATUS.OK});
   } catch (error) {
-    console.log(error);
     if (error instanceof z.ZodError) {
       return NextResponse.json({error: zodMessage(error, "Registracija nije uspjela."), issues: error.issues}, {status: STATUS.BadRequest});
     }
     if (error instanceof ValidationError) {
       return NextResponse.json(error.errors, {status: STATUS.BadRequest});
     }
+    // only an unexpected fault is logged; a refused sign-up (invalid or taken) is the player's to fix
+    console.error(error);
     return NextResponse.json({error: "Registracija nije uspjela."}, {status: STATUS.ServerError});
   }
 }

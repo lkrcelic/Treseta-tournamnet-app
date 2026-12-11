@@ -11,7 +11,7 @@ import {
   PlayerPublicResponseValidation,
 } from "@/app/_interfaces/player";
 import {prisma} from "@/app/_lib/prisma";
-import {errorResponse} from "@/app/_lib/apiErrors";
+import {errorResponse, lookupErrorResponse} from "@/app/_lib/apiErrors";
 import {USERNAME_TAKEN} from "@/app/_lib/validation/username";
 import {anyCase} from "@/app/_lib/helpers/query/anyCase";
 import {fullAccess} from "@/app/_lib/players/privacy";
@@ -36,8 +36,7 @@ export async function GET(request: NextRequest, {params}: { params: { id: string
     // the photo's settings (and, for the player, whether Google offers a picture): Moj profil and the admin's controls
     return NextResponse.json({...player, ...(await ownPhoto(id, auth.user))}, {status: STATUS.OK});
   } catch (error) {
-    console.log(error);
-    return NextResponse.json({error: "Igrač se nije učitao."}, {status: STATUS.ServerError});
+    return lookupErrorResponse(error, "Igrač se nije učitao.");
   }
 }
 

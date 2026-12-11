@@ -1,6 +1,7 @@
 import {requireUser} from "@/app/_lib/service/auth/requireUser";
 import { NextRequest, NextResponse } from "next/server";
 import {STATUS} from "@/app/_lib/statusCodes";
+import {lookupErrorResponse} from "@/app/_lib/apiErrors";
 import { getRoundDatesByLeagueId } from "@/app/_lib/service/league/getRoundDatesById";
 
 export async function GET(request: NextRequest, {params}: { params: { id: string } }) {
@@ -14,8 +15,7 @@ export async function GET(request: NextRequest, {params}: { params: { id: string
 
         return NextResponse.json(dates, {status: STATUS.OK});
       } catch (error) {
-        console.log(error);
-        return NextResponse.json({error: "Datumi kola se nisu učitali."}, {status: STATUS.ServerError});
+        return lookupErrorResponse(error, "Datumi kola se nisu učitali.");
       }
     
 }

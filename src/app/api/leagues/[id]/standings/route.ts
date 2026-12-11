@@ -1,5 +1,6 @@
 import {NextRequest, NextResponse} from "next/server";
 import {STATUS} from "@/app/_lib/statusCodes";
+import {lookupErrorResponse} from "@/app/_lib/apiErrors";
 import {getLeagueStandingsWithMovement} from "@/app/_lib/service/league/getStandings";
 import {isDbId} from "@/app/_lib/helpers/query/dbId";
 import {getAuthorizedUser} from "@/app/_lib/service/auth/getAuthorizedUser";
@@ -23,7 +24,6 @@ export async function GET(request: NextRequest, {params}: { params: { id: string
       {status: STATUS.OK, headers: {"Cache-Control": "private, no-store"}}
     );
   } catch (error) {
-    console.log(error);
-    return NextResponse.json({error: "Poredak se nije učitao."}, {status: STATUS.ServerError});
+    return lookupErrorResponse(error, "Poredak se nije učitao.");
   }
 }

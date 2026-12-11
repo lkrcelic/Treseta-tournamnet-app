@@ -25,7 +25,6 @@ export async function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
-// TODO: Implement rate limiting per IP address.
 // TODO: Maybe include redirecting on API calls as well?
 
 export const config = {
