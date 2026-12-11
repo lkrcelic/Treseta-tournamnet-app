@@ -269,8 +269,6 @@ export function useCreateRound(
       window_size: windowSize,
       smoking_on: smokingOn,
       smoking_tables: smokingPicked,
-      // no longer read (DECISIONS 146): who plays is who is here
-      sitting_out: draft?.sitting_out ?? [],
       ...patch,
     };
     setDraft(next);

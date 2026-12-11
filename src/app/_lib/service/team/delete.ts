@@ -9,7 +9,8 @@ import {TEAM_DELETE_PLAYED, TEAM_DELETE_TOURNAMENT, TEAM_NOT_FOUND} from "@/app/
  * "Obriši ekipu" (admin): only a team that has never sat at a table. Every row that points at a team is deleted with
  * it (onDelete: Cascade), and a table is also its opponent's result and both teams' ratings, so a team that has played
  * stays. A team in a tournament (in it or on its waiting list) is taken out of the tournament first, where the next
- * team waiting comes in. Its players, league entries, photo and substitute ads go with it; a Novo kolo draft forgets it.
+ * team waiting comes in. Its players, league entries, photo and substitute ads go with it (a Novo kolo draft has no
+ * teams since DECISIONS 151).
  * A missing team (or the bye) is a 404 (NotFoundError), a team that can't be deleted a 400 with the reason.
  */
 export async function deleteTeam(teamId: number): Promise<void> {
@@ -21,7 +22,6 @@ export async function deleteTeam(teamId: number): Promise<void> {
     if (!locked.length) throw new NotFoundError(TEAM_NOT_FOUND);
     const blocker = await teamDeleteBlocker(teamId, tx);
     if (blocker) throw new InvalidResultError(blocker);
-    await tx.$executeRaw`UPDATE "CreateRoundDraft" SET sitting_out = array_remove(sitting_out, ${teamId}::int) WHERE ${teamId}::int = ANY(sitting_out)`;
     await tx.team.delete({where: {team_id: teamId}});
   });
 }

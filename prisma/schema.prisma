@@ -434,9 +434,8 @@ model Location {
 
 // What an admin has set up on Novo kolo for a league tonight, so it survives a reload, a trip to make a new team and
 // another computer; each admin has their own. One row per admin, league and place (slot 0: a one-place night, 1 or 2:
-// a place of a two-place night): the next night overwrites it.
-// sitting_out: the teams that don't play, taken when the admin first changes something. A team made inactive later keeps
-// playing, one made active stays out until it is switched on, and a team added to the league later plays.
+// a place of a two-place night): the next night overwrites it. Who plays isn't kept: a Kolo is made of the teams that
+// are here (DECISIONS 146; sitting_out dropped, DECISIONS 151).
 model CreateRoundDraft {
   player_id      Int
   league_id      Int
@@ -446,7 +445,6 @@ model CreateRoundDraft {
   window_size    Int
   smoking_on     Boolean
   smoking_tables Int[]    @default([])
-  sitting_out    Int[]    @default([])
   // 0, 1 or 2 (CHECK in the migration script)
   slot           Int      @default(0) @db.SmallInt
   updated_at     DateTime @default(now()) @updatedAt

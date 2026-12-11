@@ -60,13 +60,16 @@ test("tonight's rounds follow the night, not midnight: a night that runs past mi
 });
 
 test("a draft the server refuses", () => {
-  const ok = {rounds: 4, window_size: 8, smoking_on: true, smoking_tables: [1, 2], sitting_out: [3]};
+  const ok = {rounds: 4, window_size: 8, smoking_on: true, smoking_tables: [1, 2]};
   assert.equal(CreateRoundDraftValidation.safeParse(ok).success, true);
   assert.equal(CreateRoundDraftValidation.safeParse({...ok, rounds: 0}).success, false);
   assert.equal(CreateRoundDraftValidation.safeParse({...ok, rounds: 6}).success, false);
   assert.equal(CreateRoundDraftValidation.safeParse({...ok, window_size: 7}).success, false);
   assert.equal(CreateRoundDraftValidation.safeParse({...ok, window_size: 202}).success, false);
   assert.equal(CreateRoundDraftValidation.safeParse({...ok, smoking_tables: [0]}).success, false);
-  assert.equal(CreateRoundDraftValidation.safeParse({...ok, sitting_out: [1.5]}).success, false);
-  assert.equal(CreateRoundDraftValidation.safeParse({...ok, sitting_out: undefined}).success, false);
+});
+
+test("a page loaded before sitting_out was dropped (DECISIONS 151) still sends it: the draft is accepted without it", () => {
+  const ok = {rounds: 4, window_size: 8, smoking_on: true, smoking_tables: [1, 2]};
+  assert.deepEqual(CreateRoundDraftValidation.parse({...ok, sitting_out: [3]}), ok);
 });

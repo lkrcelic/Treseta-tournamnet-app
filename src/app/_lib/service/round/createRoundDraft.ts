@@ -8,13 +8,13 @@ import {prisma} from "@/app/_lib/prisma";
 export async function getCreateRoundDraft(playerId: number, leagueId: number, now: Date = new Date(), slot = 0): Promise<CreateRoundDraft | null> {
   const row = await prisma.createRoundDraft.findUnique({where: {player_id_league_id_slot: {player_id: playerId, league_id: leagueId, slot}}});
   if (!row || row.night.toISOString().slice(0, 10) !== leagueNightString(now)) return null;
-  return {rounds: row.rounds, window_size: row.window_size, smoking_on: row.smoking_on, smoking_tables: row.smoking_tables, sitting_out: row.sitting_out};
+  return {rounds: row.rounds, window_size: row.window_size, smoking_on: row.smoking_on, smoking_tables: row.smoking_tables};
 }
 
 // Saves it for tonight, over the admin's draft of an earlier night. Returns false when the league doesn't exist.
 export async function saveCreateRoundDraft(playerId: number, leagueId: number, draft: CreateRoundDraft, now: Date = new Date(), slot = 0): Promise<boolean> {
-  const {rounds, window_size, smoking_on, smoking_tables, sitting_out} = draft;
-  const data = {night: new Date(`${leagueNightString(now)}T00:00:00.000Z`), rounds, window_size, smoking_on, smoking_tables, sitting_out};
+  const {rounds, window_size, smoking_on, smoking_tables} = draft;
+  const data = {night: new Date(`${leagueNightString(now)}T00:00:00.000Z`), rounds, window_size, smoking_on, smoking_tables};
   try {
     await prisma.createRoundDraft.upsert({
       where: {player_id_league_id_slot: {player_id: playerId, league_id: leagueId, slot}},
