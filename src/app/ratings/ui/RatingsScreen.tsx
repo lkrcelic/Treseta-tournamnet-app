@@ -227,6 +227,8 @@ function PhoneList({all, visible, me, error, reload, query, setQuery, onMore}: L
   );
 }
 
+const NARROW_PHONE = "@media (max-width: 399.98px)";
+
 function PhoneRow({player: p, me}: {player: RatingRow; me: boolean}) {
   return (
     <Box
@@ -236,7 +238,7 @@ function PhoneRow({player: p, me}: {player: RatingRow; me: boolean}) {
       sx={{
         ...buttonBase,
         display: "grid",
-        // the place and the player's photo (or initials), name over team, rating over Privremeno
+        // the place and the player's photo (or initials), the name and the rating, under both the team line with Privremeno
         gridTemplateColumns: "76px minmax(0,1fr) auto",
         columnGap: "10px",
         rowGap: "1px",
@@ -258,7 +260,9 @@ function PhoneRow({player: p, me}: {player: RatingRow; me: boolean}) {
       </Box>
       <Box sx={{minWidth: 0, fontSize: 16, fontWeight: me ? 700 : 600, ...ellipsis}}>{p.name}</Box>
       <Box sx={{textAlign: "right", fontFamily: font.display, fontSize: 24, fontWeight: 800, lineHeight: 1.05, ...tabular}}>{p.rating}</Box>
-      <Box sx={{minWidth: 0, display: "flex", gap: "5px", fontSize: 12.5, color: color.muted, whiteSpace: "nowrap", ...tabular}}>
+      {/* the second line runs under the rating too, with Privremeno at its end, so the team name (the only thing that
+          tells two players of the same name apart) isn't cut to three letters on a 360 px phone (#20) */}
+      <Box sx={{gridColumn: "2 / -1", minWidth: 0, minHeight: 18, display: "flex", alignItems: "center", gap: "5px", fontSize: 12.5, color: color.muted, whiteSpace: "nowrap", ...tabular}}>
         {p.team && (
           <>
             <Box component="span" sx={{minWidth: 0, overflow: "hidden", textOverflow: "ellipsis"}}>
@@ -267,15 +271,20 @@ function PhoneRow({player: p, me}: {player: RatingRow; me: boolean}) {
             <span aria-hidden>·</span>
           </>
         )}
-        <Box component="span" sx={{flex: "none"}}>
-          {roundsLabel(p.rounds)}
+        {/* a provisional row on a narrow phone leaves the rounds to the rating detail and gives the room to the team */}
+        <Box component="span" sx={{display: "contents", ...(p.provisional && {[NARROW_PHONE]: {display: "none"}})}}>
+          <span>{roundsLabel(p.rounds)}</span>
+          <span aria-hidden>·</span>
         </Box>
-        <span aria-hidden>·</span>
         <Box component="span" sx={{flex: "none", fontWeight: 700, color: changeInk(p.change)}}>
           {formatChange(p.rounds ? p.change : null)}
         </Box>
+        {p.provisional && (
+          <Box sx={{flex: "none", ml: "auto", pl: "3px", display: "flex"}}>
+            <ProvisionalTag />
+          </Box>
+        )}
       </Box>
-      <Box sx={{justifySelf: "end", minHeight: 18}}>{p.provisional && <ProvisionalTag />}</Box>
     </Box>
   );
 }
