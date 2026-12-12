@@ -11,6 +11,7 @@ import BlockRoundedIcon from "@mui/icons-material/BlockRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import MilitaryTechRoundedIcon from "@mui/icons-material/MilitaryTechRounded";
+import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import {Box, keyframes, SxProps, Theme} from "@mui/material";
 import React, {useContext, useEffect, useId, useRef, useState} from "react";
 import {buttonBase, ellipsis, fieldFont, mergeSx, tabular} from "./base";
@@ -455,6 +456,9 @@ export type AddOption = {
   search?: string;
 };
 
+// the field (50) and two hits (6 + 54 + 6 + 54) that must fit above the keyboard
+const REVEAL_ROOM = 170;
+
 // The dashed "Dodaj igrača · ime ili korisničko ime" field at the top of a column (P:207-215): on focus it lists every
 // option, typing filters them, and each hit has a navy Dodaj that adds it at once (the field empties and closes).
 // note is always shown under the field; noHit when the typed text matches nothing. In a short column the list of hits
@@ -515,6 +519,27 @@ export function SearchAddField({
   const hits = open && !disabled ? options.filter((o) => matchesQuery(o.search ?? o.name, query)) : [];
   const typed = query.trim() !== "";
 
+  // Phone, keyboard open (issue 137): a field low on its page (Ekipa's Dodaj igrača, Igrač's Dodaj u ekipu) would have its
+  // hits open under the keyboard, so the field moves to the top of its scroll area whenever the field and two hits
+  // don't fit above the keyboard: when it gets the focus, when the keyboard opens (the visual viewport shrinks) and
+  // when the first hits appear. A field high enough (Nova ekipa) stays where it is.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const isDesktop = useIsDesktop();
+  const hasHits = hits.length > 0;
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!open || disabled || isDesktop || !box) return;
+    const vv = window.visualViewport;
+    const reveal = () => {
+      if (!box.contains(document.activeElement)) return;
+      const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      if (box.getBoundingClientRect().top + REVEAL_ROOM > visibleBottom) box.scrollIntoView({block: "start"});
+    };
+    reveal();
+    vv?.addEventListener("resize", reveal);
+    return () => vv?.removeEventListener("resize", reveal);
+  }, [open, disabled, isDesktop, hasHits]);
+
   const add = (o: AddOption) => {
     cancelClose();
     setQuery("");
@@ -525,6 +550,7 @@ export function SearchAddField({
 
   return (
     <Box
+      ref={boxRef}
       onFocus={() => {
         cancelClose();
         if (quietFocus.current) quietFocus.current = false;
@@ -544,7 +570,7 @@ export function SearchAddField({
           focusField();
         }
       }}
-      sx={mergeSx({flex: "0 1 auto", minHeight: 0, display: "flex", flexDirection: "column", gap: "6px"}, sx)}
+      sx={mergeSx({flex: "0 1 auto", minHeight: 0, display: "flex", flexDirection: "column", gap: "6px", scrollMarginTop: "8px"}, sx)}
     >
       <Box
         component="label"
