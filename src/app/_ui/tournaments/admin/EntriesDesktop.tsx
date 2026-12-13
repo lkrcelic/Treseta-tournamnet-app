@@ -1,6 +1,7 @@
 "use client";
 
 import {teamTag} from "@/app/_lib/ui/teamTag";
+import {registeredTeamsLabel} from "@/app/_lib/tournaments";
 import TeamChipBadge from "@/app/_ui/teams/TeamChipBadge";
 import useCan from "@/app/_hooks/useCan";
 import {addTournamentTeamAPI, admitTournamentTeamAPI, candidateTeamsAPI, removeTournamentTeamAPI} from "@/app/_fetchers/tournament";
@@ -129,7 +130,7 @@ export default function EntriesDesktop({t, onChanged, initialFilter = "all"}: Pr
             />
             <Box sx={{flex: "none", width: 150, display: "flex", flexDirection: "column", gap: "6px"}}>
               <Box component="span" sx={{fontSize: 14, fontWeight: 700, textAlign: "right", fontVariantNumeric: "tabular-nums"}}>
-                {t.max_teams != null ? `${t.teams} / ${t.max_teams} ekipa${t.teams >= t.max_teams ? " · pun" : ""}` : `${t.teams} ekipa`}
+                {registeredTeamsLabel(t.teams, t.max_teams)}
               </Box>
               <FillBar registered={t.teams} max={t.max_teams} />
             </Box>

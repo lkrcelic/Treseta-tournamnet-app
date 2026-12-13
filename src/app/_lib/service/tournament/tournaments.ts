@@ -12,7 +12,7 @@ import {AdminTournament, MyLastTable, MyResult, MyTeamOption, RemovedEntryView, 
 import {activeBans, teamPlayBans} from "@/app/_lib/service/bans/bans";
 import {banDay} from "@/app/_lib/bans";
 import {teamLabel} from "@/app/_lib/bye";
-import {lastKoloMade, signUpsCloseWithSwitch, signUpsOpenNow} from "@/app/_lib/tournaments";
+import {lastKoloMade, publishedKolaError, signUpsCloseWithSwitch, signUpsOpenNow} from "@/app/_lib/tournaments";
 import {playersInOtherEntries, rebalance} from "@/app/_lib/tournamentEntries";
 import {normalizePhone} from "@/app/_lib/phone";
 import {ORGANIZER_PHONE_REQUIRED} from "@/app/_interfaces/tournament";
@@ -115,7 +115,7 @@ export async function updateTournament(id: number, request: TournamentRequest): 
         where: {tournamentRounds: {some: {tournament_id: id}}, status: "PUBLISHED"},
       });
       const played = published._max.round_number ?? 0;
-      if (next.rounds < played) throw new InvalidResultError(`Objavljeno je već ${played} kola: broj kola ne može biti manji.`);
+      if (next.rounds < played) throw new InvalidResultError(publishedKolaError(played));
       // a draft of a Kolo the tournament no longer has goes (it would be published as a Kolo past the last)
       if (next.rounds < t.rounds) await dropDrafts(tx, id, next.rounds);
     } else {

@@ -9,7 +9,7 @@ import {firstKoloPairs, KoloPair, swissPairs} from "@/app/_lib/matching/tourname
 import {seatRounds, smokingRecords} from "@/app/_lib/matching/smokingTables";
 import {teamSmokers} from "@/app/_lib/service/team/smokers";
 import {toSmokingTable} from "@/app/_lib/service/round/smoking";
-import {draftIsStale, KOLO_MAX, opponentsOf, rankTeams, TableResult, tournamentTotals} from "@/app/_lib/tournaments";
+import {draftIsStale, KOLO_MAX, nextKoloOnlyError, opponentsOf, rankTeams, TableResult, tournamentTotals} from "@/app/_lib/tournaments";
 import {koloTeams, TOO_FEW_TEAMS} from "@/app/_lib/tournamentDay";
 import {dayClosed, dayEntries, runStartSwitch, windowOf} from "./day";
 import {lockTournament} from "./lock";
@@ -272,7 +272,7 @@ export async function addKolo(tournamentId: number, n: number): Promise<void> {
     if (!t) throw new NotFoundError(TOURNAMENT_NOT_FOUND);
     if (t.cancelled_at) throw new InvalidResultError("Turnir je otkazan.");
     if (n === t.rounds) return;
-    if (n !== t.rounds + 1) throw new InvalidResultError(`Turnir ima ${t.rounds} kola: novo je Kolo ${t.rounds + 1}.`);
+    if (n !== t.rounds + 1) throw new InvalidResultError(nextKoloOnlyError(t.rounds));
     if (n > KOLO_MAX) throw new InvalidResultError(`Turnir ima najviše ${KOLO_MAX} kola.`);
     await tx.tournament.update({where: {tournament_id: tournamentId}, data: {rounds: n}});
   });

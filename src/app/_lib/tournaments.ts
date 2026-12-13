@@ -231,6 +231,23 @@ export function signUpsCloseWithSwitch(t: {started: boolean; registrationsOpen: 
 // The most Kolos a tournament has (Tournament_rounds_check)
 export const KOLO_MAX = 20;
 
+// Dodaj kolo out of order: "Turnir ima 1 kolo: novo je Kolo 2." (#34)
+export function nextKoloOnlyError(rounds: number): string {
+  return `Turnir ima ${count(rounds, NOUN.kolo)}: novo je Kolo ${rounds + 1}.`;
+}
+
+// Broj kola lowered below the published Kolos: "Objavljeno je već 1 kolo", "Objavljena su već 2 kola" (#34)
+export function publishedKolaError(published: number): string {
+  const verb = plural(published, "Objavljeno je", "Objavljena su", "Objavljeno je");
+  return `${verb} već ${count(published, NOUN.kolo)}: broj kola ne može biti manji.`;
+}
+
+// Prijave's count of teams: "3 ekipe", or against the cap "22 / 24 ekipa · pun" (#34)
+export function registeredTeamsLabel(teams: number, maxTeams: number | null): string {
+  if (maxTeams == null) return count(teams, NOUN.ekipa);
+  return `${teams} / ${maxTeams} ekipa${teams >= maxTeams ? " · pun" : ""}`;
+}
+
 /**
  * Obriši kolo on the admin's Kola: **any** Kolo can go, whatever its state (DECISIONS #87) — still to come, a draft,
  * out, being played or played. The tournament always has one Kolo less afterwards, and the Kolos after the deleted
