@@ -18,7 +18,7 @@ import {normalizePhone} from "@/app/_lib/phone";
 import {formatOfRequest, ORGANIZER_PHONE_REQUIRED} from "@/app/_interfaces/tournament";
 import {FORMAT_LOCKED, formatErrors, FormatSettings, formatSettingsOf, lockedFormatChanged, SWISS_SETTINGS} from "@/app/_lib/tournamentFormat";
 import {lockTournament} from "./lock";
-import {fillPlaces} from "./day";
+import {fillPlaces, reopenArrival, windowOf} from "./day";
 import {loadSnapshot, loadSnapshots, Snapshot} from "./load";
 import {adminView, cardView, entriesList, myEntryOf, myMatches, resultsView} from "./views";
 import {ratingChangeOn} from "@/app/_lib/service/ratings/dayChange";
@@ -109,6 +109,7 @@ export async function dropDrafts(tx: Tx, tournamentId: number, above = 0) {
 // Kolos already published (so the admin can end it early), and a higher limit lets confirmed waiting teams in. A
 // phone once given can't be emptied. The format (DECISIONS 157): a request without one keeps the tournament's; once Kolo
 // 1 is out the format, the playoff's size and the repasaž stay, and only the games of the playoff's matches change.
+// Before Kolo 1, a Početak moved back into the future reopens Potvrda dolaska and the sign-ups (DECISIONS 162).
 export async function updateTournament(id: number, request: TournamentRequest): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await lockTournament(tx, id);
@@ -150,7 +151,12 @@ export async function updateTournament(id: number, request: TournamentRequest): 
     const closes = signUpsCloseWithSwitch({started: t.started_at != null, registrationsOpen: t.registrations_open, openSignupsAfter: next.open_signups});
     await tx.tournament.update({where: {tournament_id: id}, data: {...next, ...format, ...(closes && {registrations_open: false})}});
     await savePrizes(tx, id, request.prizes);
-    if (next.max_teams !== t.max_teams) {
+    // the start time's switch ran (a date already past was saved), and Početak is ahead again: it is undone (DECISIONS 162)
+    const arrival = windowOf(next);
+    if (!t.started_at && t.arrival_closed_at && arrival && Date.now() < arrival.closes.getTime()) {
+      await reopenArrival(tx, id, next.date.getTime() !== t.date.getTime());
+      await applyLimit(tx, id, next.max_teams);
+    } else if (next.max_teams !== t.max_teams) {
       if (!t.started_at && !t.arrival_closed_at) await applyLimit(tx, id, next.max_teams);
       else await fillPlaces(tx, id, next.max_teams);
     }

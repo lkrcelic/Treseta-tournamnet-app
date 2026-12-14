@@ -78,6 +78,21 @@ export async function runStartSwitch(tx: Tx, t: {tournament_id: number; max_team
   await tx.tournament.update({where: {tournament_id: tournamentId}, data: {arrival_closed_at: now, ...(t.open_signups ? {} : {registrations_open: false})}});
 }
 
+// Podaci moved Početak back into the future before Kolo 1 (DECISIONS 162: a tournament saved with a date already past,
+// then put right): the switch is undone. Sign-ups open, the teams it left inactive play again, and on another date
+// nobody has come yet, so Tu smo starts over and the teams that left (Odlazimo, Otišli) are back too; on the same date
+// the teams that came stay confirmed and those that left stay out. An excluded team stays out. The caller puts the
+// waiting list right for the limit (applyLimit), since the switch may have let confirmed waiting teams in.
+export async function reopenArrival(tx: Tx, tournamentId: number, otherDate: boolean): Promise<void> {
+  const mine = {tournament_id: tournamentId, excluded_at: null};
+  if (otherDate) {
+    await tx.tournamentTeam.updateMany({where: mine, data: {active: true, arrived_at: null, arrived_by: null, arrived_by_admin: false, left_at: null}});
+  } else {
+    await tx.tournamentTeam.updateMany({where: {...mine, active: false, left_at: null}, data: {active: true}});
+  }
+  await tx.tournament.update({where: {tournament_id: tournamentId}, data: {arrival_closed_at: null, registrations_open: true}});
+}
+
 async function lockedTournament(tx: Tx, tournamentId: number) {
   await lockTournament(tx, tournamentId);
   const t = await tx.tournament.findUnique({where: {tournament_id: tournamentId}});
