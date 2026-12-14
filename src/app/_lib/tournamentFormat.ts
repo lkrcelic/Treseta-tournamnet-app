@@ -178,15 +178,23 @@ export function lockedFormatChanged(before: FormatSettings, after: FormatSetting
 // 4 and 4 are left. A tournament with fewer teams than the quarter drops nobody.
 export type ScheduleRow = {kolo: number; playing: number; drops: number};
 
+// total drops spread over cuts Kolos by the rule above: even and as equal as they can be, the bigger first, the last one
+// odd when total is. A plan's tail is that rule again for what is left of it, so the plan made again after any Kolo
+// played by it is the same plan (phase 2 makes it again when more or fewer teams drop than it said, DECISIONS 160).
+export function spreadDrops(total: number, cuts: number): number[] {
+  if (cuts <= 0) return [];
+  const pairs = Math.floor(total / 2);
+  const base = Math.floor(pairs / cuts);
+  const bigger = pairs % cuts;
+  const drops = Array.from({length: cuts}, (_, i) => 2 * (i < bigger ? base + 1 : base));
+  if (total % 2 === 1) drops[cuts - 1] += 1;
+  return drops;
+}
+
 export function eliminationSchedule(teams: number, rounds: number, playoffSize: number): {rows: ScheduleRow[]; left: number} {
   const keep = playoffSplit(playoffSize).fromA;
   const cuts = Math.max(0, rounds - 1);
-  const total = cuts > 0 ? Math.max(0, teams - keep) : 0;
-  const pairs = Math.floor(total / 2);
-  const base = cuts > 0 ? Math.floor(pairs / cuts) : 0;
-  const bigger = cuts > 0 ? pairs % cuts : 0;
-  const drops = [0, ...Array.from({length: cuts}, (_, i) => 2 * (i < bigger ? base + 1 : base))];
-  if (total % 2 === 1) drops[drops.length - 1] += 1;
+  const drops = [0, ...spreadDrops(cuts > 0 ? Math.max(0, teams - keep) : 0, cuts)];
   const rows: ScheduleRow[] = [];
   let playing = teams;
   for (let kolo = 1; kolo <= rounds; kolo++) {
