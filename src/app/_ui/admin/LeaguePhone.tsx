@@ -11,7 +11,7 @@ import useLeagueTeams, {LeagueTeam} from "@/app/_hooks/useLeagueTeams";
 import useLeagues from "@/app/_hooks/useLeagues";
 import useNavStack from "@/app/_hooks/useNavStack";
 import {useLeagueStandings} from "@/app/_hooks/useStandings";
-import {leagueNightString} from "@/app/_lib/dates";
+import {leagueClock, leagueNightString} from "@/app/_lib/dates";
 import {exceptionLabel, gatheringLabel, NIGHT_STATUS_LABEL, NightStatus, nightLabel, nightRemovalAsks, nightRemovalQuestion, nightsLeftLabel, nightStatus} from "@/app/_lib/nights";
 import {count, matchesQuery, NOUN} from "@/app/_lib/ui/text";
 import {shortTeamText} from "@/app/_lib/ui/shortTeam";
@@ -130,7 +130,8 @@ export default function LeaguePhone({leagueId, view}: {leagueId: number; view: T
   );
 }
 
-// The navy Novo kolo card: tonight and how many teams play, the ones that are here (Bela's DECISIONS 146)
+// The navy Novo kolo card: tonight and how many teams play, the ones that are here (Bela's DECISIONS 146);
+// before Novo kolo opens, its night and when it opens (DECISIONS 153)
 function NewRoundCard({leagueId, teams}: {leagueId: number; teams: LeagueTeam[] | null}) {
   const tonight = useMemo(() => leagueNightString(), []);
   const [arrivals, setArrivals] = useState<LeagueArrivals | null | undefined>(undefined);
@@ -172,8 +173,9 @@ function NewRoundCard({leagueId, teams}: {leagueId: number; teams: LeagueTeam[] 
           Novo kolo
         </Box>
         <Box component="span" sx={{fontSize: 14, color: color.cream, ...ellipsis}}>
-          {nightLabel(tonight)}
-          {playing != null ? ` · ${count(playing, NOUN.ekipa)} igra` : ""}
+          {arrivals?.opens
+            ? `${nightLabel(arrivals.night)} · otvara se u ${leagueClock(new Date(arrivals.opens))}`
+            : `${nightLabel(tonight)}${playing != null ? ` · ${count(playing, NOUN.ekipa)} igra` : ""}`}
         </Box>
       </Box>
       <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 26}} />

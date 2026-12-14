@@ -4,7 +4,8 @@
 // (DECISIONS 146), and the admin's buttons there mark a team here or not (a team without a phone, or a night without a
 // start time). Before the start a team takes its confirmation back (Ipak otkazujemo), after it it leaves (Odlazimo)
 // and is out of the next Novo kolo; Tu smo again brings it back. Framework free so it can be unit tested.
-import {leagueMoment, NIGHT_ENDS_AT_HOUR} from "@/app/_lib/dates";
+import {leagueClock, leagueMoment, NIGHT_ENDS_AT_HOUR} from "@/app/_lib/dates";
+import {nightLabel} from "@/app/_lib/nights";
 
 // without an Okupljanje, Tu smo opens this long before the night's start
 export const LEAGUE_ARRIVAL_OPENS_MS = 30 * 60_000;
@@ -117,4 +118,42 @@ export function notHereRefusal(names: readonly string[]): string {
   const sorted = [...names].sort((a, b) => a.localeCompare(b, "hr"));
   const list = sorted.length > 1 ? `${sorted.slice(0, -1).join(", ")} i ${sorted[sorted.length - 1]}` : (sorted[0] ?? "");
   return `Kolo nije kreirano: ${list} ${sorted.length > 1 ? "nisu tu" : "nije tu"}. Potvrdi dolazak ekipe koja je došla.`;
+}
+
+// Novo kolo opens with the night's Okupljanje (DECISIONS 153), as a team's Tu smo does: before it the admin can't confirm
+// a team nor make a Kolo, and the screen shows the night it waits for. tonight: tonight's night (YYYY-MM-DD); planned:
+// the league's first night in Datumi from tonight on, with its window (null: none, so a league that doesn't plan its
+// nights in Datumi plays any night, as in 146). A night in Datumi without a start time opens on its day, from 08:00.
+// opens: when it opens (null: it is open now).
+export type NovoKoloNight = {night: string; window: LeagueArrivalWindow | null; opens: Date | null};
+
+export function novoKoloNight(tonight: string, planned: {night: string; window: LeagueArrivalWindow | null} | null, now: Date): NovoKoloNight {
+  if (!planned) return {night: tonight, window: null, opens: null};
+  if (planned.night === tonight) return {night: tonight, window: planned.window, opens: planned.window && now < planned.window.opens ? planned.window.opens : null};
+  const morning = `${String(NIGHT_ENDS_AT_HOUR).padStart(2, "0")}:00`;
+  return {night: planned.night, window: planned.window, opens: planned.window?.opens ?? leagueMoment(planned.night, morning)};
+}
+
+// Novo kolo before it opens: what it says over the screen (title and text) and the server's refusal. tonight: the night
+// it waits for is tonight's (else the league doesn't play tonight and it is a later night); timed: the night has an
+// Okupljanje (its window), else it opens on its day.
+export function novoKoloClosed(night: string, opens: Date, tonight: boolean, timed: boolean): {eyebrow: string; title: string; text: string; refusal: string} {
+  const clock = leagueClock(opens);
+  if (tonight) {
+    return {
+      eyebrow: "Novo kolo se otvara s okupljanjem",
+      title: `Okupljanje u\u00a0${clock}`,
+      text: "Tada potvrđuješ dolaske i slažeš kolo. Treba ranije? Pomakni okupljanje u Datumima.",
+      refusal: `Novo kolo se otvara s okupljanjem u ${clock}.`,
+    };
+  }
+  const day = nightLabel(night);
+  return {
+    eyebrow: "Liga večeras ne igra",
+    // "u 18:30" stays on one line when the title wraps
+    title: timed ? `Okupljanje ${day} u\u00a0${clock}` : `Sljedeća večer ${day}`,
+    text: `${timed ? "Tada" : "Tog dana"} potvrđuješ dolaske i slažeš kolo. Igra se večeras? Dodaj večer u Datumima.`,
+    // the day's label ends with its own full stop
+    refusal: `Liga večeras ne igra. Novo kolo se otvara ${timed ? `s okupljanjem, ${day} u ${clock}.` : day}`,
+  };
 }

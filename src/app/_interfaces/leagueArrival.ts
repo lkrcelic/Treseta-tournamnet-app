@@ -33,12 +33,14 @@ export type MyLeagueArrival = LeagueArrivalTimes & {
   slot: Slot | null;
 };
 
-// The admin's Novo kolo: tonight's night, its window (null: no start time tonight, so no Tu smo: only the admin's
-// Potvrdi dolazak; DECISIONS 146) and the arrival of every team that came (on a two-place night asked for one place: the teams at
-// that place)
+// The admin's Novo kolo: its night (tonight's; before Novo kolo opens on a day the league doesn't play, its next night in
+// Datumi: DECISIONS 153), its window (null: no start time, so no Tu smo: only the admin's Potvrdi dolazak; DECISIONS
+// 146) and the arrival of every team that came (on a two-place night asked for one place: the teams at that place)
 export type LeagueArrivals = {
   night: string;
   window: LeagueArrivalTimes | null;
+  // Novo kolo opens with the night's Okupljanje (DECISIONS 153): until then (ISO) nothing on it can be changed; null: open
+  opens: string | null;
   teams: Record<number, LeagueArrivalView>;
   // Ekipe večeri (DECISIONS 147): tonight is for the teams on its list only (team_ids; top: the N of Odaberi prvih N,
   // null when picked by hand); null: every team of the league plays it

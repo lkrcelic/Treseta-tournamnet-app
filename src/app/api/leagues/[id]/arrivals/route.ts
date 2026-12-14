@@ -3,7 +3,7 @@ import {isDbId} from "@/app/_lib/helpers/query/dbId";
 import {isSlot} from "@/app/_lib/locations";
 import {LeagueArrivalsRequestValidation} from "@/app/_interfaces/leagueArrival";
 import {requireAdmin} from "@/app/_lib/service/auth/requireUser";
-import {leagueArrivals, setArrivals} from "@/app/_lib/service/league/arrival";
+import {assertNovoKoloOpen, leagueArrivals, setArrivals} from "@/app/_lib/service/league/arrival";
 import {leagueExists} from "@/app/_lib/service/league/leagues";
 import {STATUS} from "@/app/_lib/statusCodes";
 import {NextRequest, NextResponse} from "next/server";
@@ -12,8 +12,8 @@ import {NextRequest, NextResponse} from "next/server";
 const leagueNotFound = () => NextResponse.json({error: "Liga ne postoji."}, {status: STATUS.NotFound});
 const NO_STORE = {"Cache-Control": "no-store"};
 
-// Novo kolo (DECISIONS #73, 146): tonight's window ({window: null}: no start time tonight, so only the admin confirms)
-// and every team that came, asked again while the admin is on Novo kolo; ?slot=1|2: only that place's teams on a
+// Novo kolo (DECISIONS #73, 146, 153): its night's window ({window: null}: no start time, so only the admin confirms),
+// when it opens and every team that came, asked again while the admin is on Novo kolo; ?slot=1|2: only that place's teams on a
 // two-place night
 export async function GET(request: NextRequest, {params}: {params: {id: string}}) {
   const auth = await requireAdmin(request);
@@ -30,7 +30,8 @@ export async function GET(request: NextRequest, {params}: {params: {id: string}}
   }
 }
 
-// The admin's buttons there, on any night: these teams are here (Potvrdi dolazak, Vrati ekipu) or not (Otišli)
+// The admin's buttons there, from the night's Okupljanje (DECISIONS 153): these teams are here (Potvrdi dolazak, Vrati
+// ekipu) or not (Otišli)
 export async function POST(request: NextRequest, {params}: {params: {id: string}}) {
   const auth = await requireAdmin(request);
   if (auth.response) return auth.response;
@@ -40,6 +41,8 @@ export async function POST(request: NextRequest, {params}: {params: {id: string}
   try {
     if (!(await leagueExists(leagueId))) return leagueNotFound();
     const {team_ids, here, slot} = LeagueArrivalsRequestValidation.parse(await request.json());
+    // not before the night's Okupljanje (DECISIONS 153)
+    await assertNovoKoloOpen(leagueId);
     return NextResponse.json(await setArrivals(leagueId, team_ids, here, new Date(), slot), {status: STATUS.OK});
   } catch (error) {
     return errorResponse(error, "Nije spremljeno.");

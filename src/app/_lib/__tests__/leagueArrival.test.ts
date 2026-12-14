@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {arrivalEffect, asksAdmin, isHere, lastRoundOut, leagueArrivalPhase, leagueArrivalWindow, nightPlayedOut, placeKolos, tonightOver} from "@/app/_lib/leagueArrival";
+import {arrivalEffect, asksAdmin, isHere, lastRoundOut, leagueArrivalPhase, leagueArrivalWindow, nightPlayedOut, novoKoloClosed, novoKoloNight, placeKolos, tonightOver} from "@/app/_lib/leagueArrival";
 import {nightMedalsUp} from "@/app/_lib/ui/standings";
 
 // Potvrda dolaska in the league: the window and what each button does
@@ -159,4 +159,34 @@ test("Dnevni poredak's medals: an earlier night has them; tonight's come after i
   assert.equal(nightMedalsUp({tonight: true, tables: [table(1, false, 1), table(1, true, 2)], nights: two, date: "2026-11-18", place: null}), false);
   assert.equal(nightMedalsUp({tonight: true, tables: [table(1, false, 1), table(1, true, 2)], nights: two, date: "2026-11-18", place: 1}), true);
   assert.equal(nightMedalsUp({tonight: true, tables: [table(1, false, 1), table(1, false, 2)], nights: two, date: "2026-11-18", place: null}), true);
+});
+
+test("Novo kolo opens with tonight's Okupljanje; on a day the league doesn't play it shows its next night, closed until that one's (DECISIONS 153)", () => {
+  // Piatnik on 14.12. (a Monday, no night) with 16.12. top 15 in Datumi, Okupljanje 18:30, start 19:00
+  const window = leagueArrivalWindow("2026-12-16", "19:00", "18:30");
+  const monday = novoKoloNight("2026-12-14", {night: "2026-12-16", window}, new Date("2026-12-14T13:00:00.000Z"));
+  assert.equal(monday.night, "2026-12-16");
+  assert.equal(monday.opens?.toISOString(), "2026-12-16T17:30:00.000Z");
+  // that night: closed until 18:30, open from it
+  assert.equal(novoKoloNight("2026-12-16", {night: "2026-12-16", window}, new Date("2026-12-16T17:29:00.000Z")).opens?.toISOString(), "2026-12-16T17:30:00.000Z");
+  assert.equal(novoKoloNight("2026-12-16", {night: "2026-12-16", window}, new Date("2026-12-16T17:30:00.000Z")).opens, null);
+  // tonight without a start time is open all night; a later one opens on its day at 08:00
+  assert.deepEqual(novoKoloNight("2026-12-16", {night: "2026-12-16", window: null}, new Date("2026-12-16T09:00:00.000Z")), {night: "2026-12-16", window: null, opens: null});
+  assert.equal(novoKoloNight("2026-12-14", {night: "2026-12-16", window: null}, new Date("2026-12-14T13:00:00.000Z")).opens?.toISOString(), "2026-12-16T07:00:00.000Z");
+  // a league with no night in Datumi from tonight on plays any night, as in 146
+  assert.deepEqual(novoKoloNight("2026-12-14", null, new Date("2026-12-14T13:00:00.000Z")), {night: "2026-12-14", window: null, opens: null});
+});
+
+test("closed Novo kolo says when it opens: tonight's Okupljanje, or the league's next night", () => {
+  const tonight = novoKoloClosed("2026-12-16", new Date("2026-12-16T17:30:00.000Z"), true, true);
+  assert.equal(tonight.title, "Okupljanje u\u00a018:30");
+  assert.equal(tonight.refusal, "Novo kolo se otvara s okupljanjem u 18:30.");
+  assert.match(tonight.text, /Pomakni okupljanje u Datumima\.$/);
+  const later = novoKoloClosed("2026-12-16", new Date("2026-12-16T17:30:00.000Z"), false, true);
+  assert.equal(later.eyebrow, "Liga večeras ne igra");
+  assert.equal(later.title, "Okupljanje sri 16. 12. u\u00a018:30");
+  assert.equal(later.refusal, "Liga večeras ne igra. Novo kolo se otvara s okupljanjem, sri 16. 12. u 18:30.");
+  const untimed = novoKoloClosed("2026-12-16", new Date("2026-12-16T07:00:00.000Z"), false, false);
+  assert.equal(untimed.title, "Sljedeća večer sri 16. 12.");
+  assert.equal(untimed.refusal, "Liga večeras ne igra. Novo kolo se otvara sri 16. 12.");
 });

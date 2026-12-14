@@ -2,7 +2,7 @@ import {Prisma} from "@prisma/client";
 import {prisma} from "@/app/_lib/prisma";
 import {leagueClock, leagueNightString} from "@/app/_lib/dates";
 import {effectiveTime} from "@/app/_lib/nights";
-import {arrivalEffect, asksAdmin, isHere, LeagueArrivalAction, lastRoundOut, leagueArrivalPhase, leagueArrivalWindow, LeagueArrivalWindow, nightPlayedOut, notHereRefusal, placeKolos} from "@/app/_lib/leagueArrival";
+import {arrivalEffect, asksAdmin, isHere, LeagueArrivalAction, lastRoundOut, leagueArrivalPhase, leagueArrivalWindow, LeagueArrivalWindow, nightPlayedOut, notHereRefusal, novoKoloClosed, novoKoloNight, NovoKoloNight, placeKolos} from "@/app/_lib/leagueArrival";
 import {isSlot, Slot} from "@/app/_lib/locations";
 import {LeagueArrivals, LeagueArrivalTimes, LeagueArrivalView, MyLeagueArrival} from "@/app/_interfaces/leagueArrival";
 import {displayName} from "@/app/_lib/players/names";
@@ -42,6 +42,32 @@ export async function tonightOf(leagueId: number, now = new Date(), db: Db = pri
   });
   if (!row) return null;
   return {night, window: leagueArrivalWindow(night, effectiveTime(row.start_time, row.league.start_time), effectiveTime(row.gathering_time, row.league.gathering_time))};
+}
+
+// Novo kolo's night (DECISIONS 153): tonight's when it is in Datumi, else the league's next night there, and when Novo
+// kolo opens (with that night's Okupljanje); a league with no night in Datumi from tonight on is open any night (146)
+export async function novoKoloOf(leagueId: number, now = new Date(), db: Db = prisma): Promise<NovoKoloNight> {
+  const tonight = leagueNightString(now);
+  const row = await db.leagueNight.findFirst({
+    where: {league_id: leagueId, night: {gte: nightValue(tonight)}},
+    orderBy: {night: "asc"},
+    select: {night: true, start_time: true, gathering_time: true, league: {select: {start_time: true, gathering_time: true}}},
+  });
+  const planned = row
+    ? (() => {
+        const night = row.night.toISOString().slice(0, 10);
+        return {night, window: leagueArrivalWindow(night, effectiveTime(row.start_time, row.league.start_time), effectiveTime(row.gathering_time, row.league.gathering_time))};
+      })()
+    : null;
+  return novoKoloNight(tonight, planned, now);
+}
+
+// The admin's Potvrdi dolazak, Otišli, Vrati ekipu, Dodaj, Makni and Kreiraj kolo wait for Novo kolo to open (DECISIONS
+// 153), saying when it does. The API routes ask it (the e2e seed confirms teams through the services at any hour).
+export async function assertNovoKoloOpen(leagueId: number, now = new Date(), db: Db = prisma): Promise<void> {
+  const nk = await novoKoloOf(leagueId, now, db);
+  if (!nk.opens) return;
+  throw new InvalidResultError(novoKoloClosed(nk.night, nk.opens, nk.night === leagueNightString(now), nk.window != null).refusal);
 }
 
 const teamKey = (leagueId: number, teamId: number) => `${leagueId}|${teamId}`;
@@ -239,9 +265,10 @@ export async function notHereTonight(leagueId: number, night: string, teamIds: n
   return ids.filter((id) => !isHere(byTeam.get(id)) || off.includes(id));
 }
 
-// Novo kolo refuses a team off tonight's list (DECISIONS 147) and a team that isn't here tonight (DECISIONS 146), naming
-// the teams, so a Kolo is made only of the teams the admin or their phones confirmed
+// Novo kolo refuses before it opens (DECISIONS 153), then a team off tonight's list (DECISIONS 147) and a team that isn't
+// here tonight (DECISIONS 146), naming the teams, so a Kolo is made only of the teams the admin or their phones confirmed
 export async function assertHereTonight(leagueId: number, teamIds: number[], db: Db = prisma, now = new Date()): Promise<void> {
+  await assertNovoKoloOpen(leagueId, now, db);
   await assertOnNightList(leagueId, leagueNightString(now), teamIds, db);
   const gone = await notHereTonight(leagueId, leagueNightString(now), teamIds, db, now);
   if (gone.length === 0) return;
@@ -260,12 +287,13 @@ async function myTonightFor(tx: Tx, leagueId: number, teamId: number, night: str
   return {night, ...timesOf(window), arrival: row ? view(row) : null, last_round: last.has(placeKey(leagueId, slot)), two_places: places.two.has(leagueId), slot};
 }
 
-// The admin's Novo kolo: tonight's window (null: the league doesn't play tonight, or the night has no start time, so
-// only the admin confirms) and the arrival of every team that came. slot: on a night with two places, only the teams
-// Podjela put at that place (a team that moved counts where it is now); on a one-place night it changes nothing.
+// The admin's Novo kolo: its night (tonight's, or before it opens the next one in Datumi: DECISIONS 153) with its window
+// (null: the night has no start time, or the league doesn't plan its nights, so only the admin confirms), its list, when
+// Novo kolo opens and the arrival of every team that came. slot: on a night with two places, only the teams Podjela put
+// at that place (a team that moved counts where it is now); on a one-place night it changes nothing.
 export async function leagueArrivals(leagueId: number, now = new Date(), db: Db = prisma, slot?: Slot): Promise<LeagueArrivals> {
-  const tonight = await tonightOf(leagueId, now, db);
-  const night = tonight?.night ?? leagueNightString(now);
+  const nk = await novoKoloOf(leagueId, now, db);
+  const night = nk.night;
   const [rows, list] = await Promise.all([
     db.leagueArrival.findMany({where: {league_id: leagueId, night: nightValue(night)}, select: arrivalSelect}),
     db.leagueNight.findFirst({
@@ -280,7 +308,8 @@ export async function leagueArrivals(leagueId: number, now = new Date(), db: Db 
   }
   return {
     night,
-    window: tonight?.window ? timesOf(tonight.window) : null,
+    window: nk.window ? timesOf(nk.window) : null,
+    opens: nk.opens?.toISOString() ?? null,
     teams: Object.fromEntries(shown.map((r) => [r.team_id, view(r)])),
     list: list ? {team_ids: list.selected.map((s) => s.team_id), top: list.selected_count} : null,
   };

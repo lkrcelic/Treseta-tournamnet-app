@@ -487,6 +487,8 @@ function ManageLeagueDesktop() {
           // tonight's Broj kola (Datumi), else the league's Kola po večeri
           defaultRounds={nightRounds(leagueNights.nights, tonight, leagues.find((l) => l.id === leagueId)?.roundsPerNight)}
           defaultSmokingTables={leagues.find((l) => l.id === leagueId)?.smokingTables}
+          // Otvori Datume on Novo kolo before it opens (DECISIONS 153)
+          onOpenDates={() => setView("dates")}
           published={tonightPublished}
           waiting={
             tonightDraft && tonightDraft.waiting > 0

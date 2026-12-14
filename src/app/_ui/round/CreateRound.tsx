@@ -7,7 +7,9 @@ import {getCreateRoundDraftAPI, saveCreateRoundDraftAPI} from "@/app/_fetchers/r
 import useLeagueTeams, {LeagueTeam} from "@/app/_hooks/useLeagueTeams";
 import {updateCachedLeague} from "@/app/_hooks/useLeagues";
 import {LeagueArrivals, LeagueArrivalView} from "@/app/_interfaces/leagueArrival";
-import {leagueClock} from "@/app/_lib/dates";
+import {leagueClock, leagueNightString} from "@/app/_lib/dates";
+import {novoKoloClosed} from "@/app/_lib/leagueArrival";
+import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {CreateRoundDraft, MAX_ROUNDS, MAX_WINDOW} from "@/app/_lib/createRoundDraft";
 import {onBeforeLogout} from "@/app/_utils/beforeLogout";
 import {FIRST_SMOKING_TABLES, smokingSummary} from "@/app/_lib/ui/smoking";
@@ -23,10 +25,12 @@ import {newRoundsLabel, publishedLabel, PublishedTonight, tonightRoundsDefault, 
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
 import {tablesFor} from "@/app/_lib/ui/tables";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {Card, EmptyState, ErrorNote, InfoNote, LoadingRows, OutlineButton, PrimaryButton, SearchInput, SectionLabel, Segmented, SolidButton, Stepper, SwitchRow, TeamLabel} from "@/app/_ui/sp";
+import {buttonBase, Card, EmptyState, ErrorNote, InfoNote, LoadingRows, OutlineButton, PrimaryButton, SearchInput, SectionLabel, Segmented, SolidButton, Stepper, SwitchRow, TeamLabel} from "@/app/_ui/sp";
 import useConferences from "@/app/_hooks/useConferences";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import EditCalendarRoundedIcon from "@mui/icons-material/EditCalendarRounded";
+import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
+import LockClockRoundedIcon from "@mui/icons-material/LockClockRounded";
 import GroupsRoundedIcon from "@mui/icons-material/GroupsRounded";
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import PersonOffRoundedIcon from "@mui/icons-material/PersonOffRounded";
@@ -283,6 +287,11 @@ export function useCreateRound(
 
   // tonight's list on a night for selected teams (null: every team plays tonight)
   const list = useMemo(() => tonightList(arrivals), [arrivals]);
+  // Novo kolo opens with the night's Okupljanje (DECISIONS 153): until then it shows the night it waits for (on a day the
+  // league doesn't play, its next night in Datumi, with that night's list) and nothing on it can be changed
+  const lock: NovoKoloLockView | null = arrivals?.opens
+    ? {night: arrivals.night, opens: new Date(arrivals.opens), tonight: arrivals.night === leagueNightString(), timed: arrivals.window != null}
+    : null;
   // A team plays when it is here, also an inactive one; a team off
   // tonight's list neither (nightTeams)
   const isOn = (t: LeagueTeam) => playsTonight(t, arrivals?.teams[t.id], list);
@@ -311,11 +320,11 @@ export function useCreateRound(
 
   // Potvrdi dolazak and Vrati ekipu (here), Otišli (not here); not one off tonight's list
   const setHere = (t: LeagueTeam, toHere: boolean) => {
-    if (toHere && (!inList(t))) return;
+    if (lock || (toHere && (!inList(t)))) return;
     switchArrivals([t.id], toHere);
   };
   // Dodaj (on) and Makni on tonight's list
-  const setOnList = (t: LeagueTeam, on: boolean) => switchList(t.id, on);
+  const setOnList = (t: LeagueTeam, on: boolean) => !lock && switchList(t.id, on);
   // when the phones can say Tu smo themselves, and the place's teams on a two-place night
   const placeNote = place ? ` Popis su samo ekipe raspoređene na lokaciju ${place.name}.` : "";
   const opens = arrivals?.window ? leagueClock(new Date(arrivals.window.opens)) : null;
@@ -331,7 +340,7 @@ export function useCreateRound(
     : {value: String(counts.all), label: place ? `Ekipa · ${place.name}` : plural(counts.all, "Ekipa u ligi", "Ekipe u ligi", "Ekipa u ligi")};
 
   const create = async ({window = windowSize, allowRepeats = false}: {window?: number; allowRepeats?: boolean} = {}) => {
-    if (leagueId == null || playing < 2 || creating || waiting) return;
+    if (leagueId == null || playing < 2 || creating || waiting || lock) return;
     setCreating(true);
     setCreateError(null);
     setRepeats(null);
@@ -521,6 +530,9 @@ export function useCreateRound(
     conferenceOf: conferences.of,
     // the place of tonight's two-place night (null: one place)
     place,
+    // Novo kolo before the night's Okupljanje (null: open), and the night it is for (null: not loaded yet)
+    lock,
+    night: arrivals?.night ?? null,
   };
 }
 
@@ -543,9 +555,12 @@ export function CreateRoundView({
   onDraftWaiting,
   published = null,
   place = null,
+  onOpenDates,
 }: {
   leagueId: number;
   teams: CreateRoundTeams;
+  // Upravljanje ligom's Datumi (Otvori Datume while Novo kolo waits for the night's Okupljanje)
+  onOpenDates?: () => void;
   // one place of tonight's two-place night
   place?: CreatePlace | null;
   // the rounds are drafts on this night (YYYY-MM-DD)
@@ -566,8 +581,9 @@ export function CreateRoundView({
       </Card>
     );
   }
-  // under the plan the view can't be reached by Tab or a screen reader (React 18 has no inert prop, hence the spread)
-  const hidden = cr.planOpen ? ({inert: ""} as object) : {};
+  // under the plan, or while Novo kolo waits for the night's Okupljanje (DECISIONS 153), the view can't be reached by
+  // Tab, a click or a screen reader (React 18 has no inert prop, hence the spread)
+  const hidden = cr.planOpen || cr.lock ? ({inert: ""} as object) : {};
   const filters = [
     {key: "all" as ArrivalFilter, label: "Sve", count: cr.counts.all},
     {key: "here" as ArrivalFilter, label: "Tu", count: cr.counts.here},
@@ -579,6 +595,7 @@ export function CreateRoundView({
   return (
     <Box sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "16px", position: "relative"}}>
       {cr.planOpen && <SmokingPlanOverlay leagueId={leagueId} onClose={cr.closePlan} slot={place?.slot ?? null} />}
+      {cr.lock && <NovoKoloLock lock={cr.lock} leagueId={leagueId} listed={cr.list ? cr.counts.listed : null} onOpenDates={onOpenDates} />}
       <Box {...hidden} component="section" aria-label="Večeras" sx={{flex: "none", display: "flex", gap: "12px"}}>
         <ArrivalTile icon={<CheckCircleRoundedIcon />} value={cr.counts.here} label="Tu" tone={tint.green[12]} ink={color.green} />
         <ArrivalTile icon={<RadioButtonUncheckedRoundedIcon />} value={cr.counts.notConfirmed} label="Nije potvrdilo" ink={color.muted} />
@@ -682,6 +699,101 @@ export function CreateRoundView({
             </Box>
           )}
         </Card>
+      </Box>
+    </Box>
+  );
+}
+
+// Novo kolo before the night's Okupljanje (DECISIONS 153): the night it waits for, when it opens and whether it is
+// tonight's (else the league doesn't play tonight); timed: the night has an Okupljanje (else it opens on its day)
+export type NovoKoloLockView = {night: string; opens: Date; tonight: boolean; timed: boolean};
+
+// Over the whole of Novo kolo until the night's Okupljanje (the user, 14.12.: "preko cijelog ekrana tekst ... kada kreće
+// okupljanje, a ovo od iza disabled"): when it opens, and Datumi, where the Okupljanje moves or tonight's night is added.
+// The view under it is faded and inert. listed: on a night for selected teams, how many teams are on its list.
+// onOpenDates: the desktop's Upravljanje ligom switches to its Datumi view (the phone goes to ?view=dates).
+export function NovoKoloLock({
+  lock,
+  leagueId,
+  listed,
+  phone = false,
+  onOpenDates,
+}: {
+  lock: NovoKoloLockView;
+  leagueId: number;
+  listed: number | null;
+  phone?: boolean;
+  onOpenDates?: () => void;
+}) {
+  const closed = novoKoloClosed(lock.night, lock.opens, lock.tonight, lock.timed);
+  const datesSx = {
+    ...buttonBase,
+    mt: "6px",
+    height: 48,
+    px: "20px",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "8px",
+    borderRadius: "14px",
+    border: `1.5px solid ${tint.navy[25]}`,
+    color: color.navy,
+    fontSize: 16,
+    fontWeight: 600,
+    textDecoration: "none",
+    "& svg": {fontSize: 20},
+  };
+  return (
+    <Box
+      sx={{
+        position: "absolute",
+        zIndex: 3,
+        top: 0,
+        bottom: 0,
+        // over the phone's gutters too
+        left: phone ? "-20px" : 0,
+        right: phone ? "-20px" : 0,
+        display: "flex",
+        alignItems: phone ? "flex-start" : "center",
+        justifyContent: "center",
+        p: phone ? "24px 20px" : "24px",
+        background: tint.white[70],
+        borderRadius: phone ? 0 : "24px",
+      }}
+    >
+      <Box
+        component="section"
+        role="status"
+        aria-label="Novo kolo je zaključano"
+        sx={{width: "100%", maxWidth: 460, display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", p: phone ? "24px 20px" : "32px 28px", borderRadius: "24px", background: color.white, boxShadow: shadow.dialog, textAlign: "center"}}
+      >
+        <Box aria-hidden sx={{width: 56, height: 56, borderRadius: "50%", background: color.cream, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 30}}}>
+          <LockClockRoundedIcon />
+        </Box>
+        <Box component="span" sx={{fontSize: 13, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted}}>
+          {closed.eyebrow}
+        </Box>
+        <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: phone ? 28 : 32, fontWeight: 800, lineHeight: 1.1, letterSpacing: "-.01em"}}>
+          {closed.title}
+        </Box>
+        {listed != null && (
+          <Box component="span" sx={{fontSize: 15, fontWeight: 700, color: color.ink}}>
+            Večer samo za odabrane · {plural(listed, "igra", "igraju", "igra")} {count(listed, NOUN.ekipa)} s popisa
+          </Box>
+        )}
+        <Box component="p" sx={{m: 0, fontSize: 15, lineHeight: 1.5, color: color.ink2}}>
+          {closed.text}
+        </Box>
+        {onOpenDates ? (
+          <Box component="button" type="button" onClick={onOpenDates} sx={datesSx}>
+            <CalendarMonthRoundedIcon aria-hidden />
+            Otvori Datume
+          </Box>
+        ) : (
+          <Box component={TransitionLink} href={`/league/${leagueId}/manage?view=dates`} sx={datesSx}>
+            <CalendarMonthRoundedIcon aria-hidden />
+            Otvori Datume
+          </Box>
+        )}
       </Box>
     </Box>
   );

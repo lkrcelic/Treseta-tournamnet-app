@@ -18,7 +18,7 @@ import {teamTag} from "@/app/_lib/ui/teamTag";
 import {withShortTeam} from "@/app/_lib/ui/shortTeam";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, tint} from "@/app/_styles/tokens";
-import {CreatePlace, DraftWaitingNote, PublishedNote, useCreateRound} from "@/app/_ui/round/CreateRound";
+import {CreatePlace, DraftWaitingNote, NovoKoloLock, PublishedNote, useCreateRound} from "@/app/_ui/round/CreateRound";
 import ArrivalAction from "@/app/_ui/arrival/ArrivalAction";
 import ArrivalStatus from "@/app/_ui/arrival/ArrivalStatus";
 import TeamChipBadge from "@/app/_ui/teams/TeamChipBadge";
@@ -89,10 +89,10 @@ function CreateRoundAt({
   const teams = !np.loaded || (place && !np.split) ? {teams: null, error: np.error ?? np.splitError, loading: true, reload: np.split ? leagueTeams.reload : np.reloadSplit} : leagueTeams;
   const slotQs = place ? `&slot=${place.slot}` : "";
   const tonightDraft = draftNight((leagueRounds.rounds ?? []).filter((r) => r.date === tonight), tonight, place?.slot ?? null);
-  // tonight's kola already published (at the place picked): the new ones are extra kola of the same night, the ones still
-  // missing at that place by default
+  // tonight's kola already published (at the place picked): the new ones are extra kola of the same night, the ones
+  // still missing by default
   const published = publishedTonight(leagueRounds.rounds, tonight, place?.slot ?? null);
-  // tonight's Broj kola (Datumi), else the league's Kola po večeri
+  // tonight's Broj kola at that place (Datumi), else the league's Kola po večeri
   const {nights} = useLeagueNights(leagueId);
   const cr = useCreateRound(
     leagueId,
@@ -107,8 +107,8 @@ function CreateRoundAt({
           ? {waiting: tonightDraft.waiting, approved: tonightDraft.approved, onOpen: () => router.push(`/league/${leagueId}/manage?view=draft&date=${tonight}${slotQs}`)}
           : null,
       onDraftWaiting: leagueRounds.reload,
-      place,
       published,
+      place,
     }
   );
 
@@ -123,135 +123,141 @@ function CreateRoundAt({
 
   return (
     <Screen fill gap={14}>
-      <TopBar onBack={nav.back} eyebrow={league?.name ?? "Liga"} eyebrowKeep={nightLabel(tonight)} title="Novo kolo" />
+      {/* the night Novo kolo is for: before it opens on a day the league doesn't play, its next night (DECISIONS 153) */}
+      <TopBar onBack={nav.back} eyebrow={league?.name ?? "Liga"} eyebrowKeep={nightLabel(cr.night ?? tonight)} title="Novo kolo" />
       {np.options && <PlaceSegment options={np.options} value={np.slot} onChange={np.setSlot} label={(o) => String(np.options!.find((x) => x.slot === o.slot)?.teams ?? "")} />}
       {cr.blocked ? (
         <Box sx={{...cardSx, p: 0, overflow: "hidden"}}>{cr.blocked}</Box>
       ) : (
-        <>
-          <ScrollArea bleed sx={{gap: "12px"}}>
-            {published && <PublishedNote published={published} />}
-            {cr.list && <ListNightNote listed={cr.counts.listed} all={cr.counts.all} />}
-            <Box component="section" aria-label="Tko igra večeras" sx={cardSx}>
-              <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px"}}>
-                <Box role="status" sx={{display: "flex", flexDirection: "column", gap: "4px", minWidth: 0}}>
-                  <Box component="span" sx={{fontFamily: font.display, fontSize: 34, fontWeight: 800, lineHeight: 1, whiteSpace: "nowrap", ...tabular}}>
-                    {cr.playing} / {cr.list ? cr.counts.listed : all.length}
+        // until the night's Okupljanje the screen is faded and inert under a note that says when it opens (DECISIONS 153)
+        <Box sx={{position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column"}}>
+          {cr.lock && <NovoKoloLock phone lock={cr.lock} leagueId={leagueId} listed={cr.list ? cr.counts.listed : null} />}
+          {/* React 18 has no inert prop, hence the spread */}
+          <Box {...(cr.lock ? ({inert: ""} as object) : {})} sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "14px"}}>
+            <ScrollArea bleed sx={{gap: "12px"}}>
+              {published && <PublishedNote published={published} />}
+              {cr.list && <ListNightNote listed={cr.counts.listed} all={cr.counts.all} />}
+              <Box component="section" aria-label="Tko igra večeras" sx={cardSx}>
+                <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px"}}>
+                  <Box role="status" sx={{display: "flex", flexDirection: "column", gap: "4px", minWidth: 0}}>
+                    <Box component="span" sx={{fontFamily: font.display, fontSize: 34, fontWeight: 800, lineHeight: 1, whiteSpace: "nowrap", ...tabular}}>
+                      {cr.playing} / {cr.list ? cr.counts.listed : all.length}
+                    </Box>
+                    <Box component="span" sx={{fontSize: 15, color: color.ink2, lineHeight: 1.2, whiteSpace: "nowrap"}}>
+                      {plural(cr.playing, "ekipa igra", "ekipe igraju", "ekipa igra")} večeras{place && ` · ${place.name}`}
+                    </Box>
                   </Box>
-                  <Box component="span" sx={{fontSize: 15, color: color.ink2, lineHeight: 1.2, whiteSpace: "nowrap"}}>
-                    {plural(cr.playing, "ekipa igra", "ekipe igraju", "ekipa igra")} večeras{place && ` · ${place.name}`}
+                  <Box
+                    component="button"
+                    type="button"
+                    onClick={() => setSheet(true)}
+                    aria-haspopup="dialog"
+                    sx={{
+                      ...buttonBase,
+                      flex: "none",
+                      height: 44,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      px: "14px",
+                      borderRadius: "14px",
+                      border: `1.5px solid ${color.borderControl}`,
+                      color: color.navy,
+                      fontSize: 15,
+                      fontWeight: 600,
+                      "& svg": {fontSize: 18},
+                    }}
+                  >
+                    <FormatListBulletedRoundedIcon aria-hidden />
+                    Sve ekipe
                   </Box>
                 </Box>
-                <Box
-                  component="button"
-                  type="button"
-                  onClick={() => setSheet(true)}
-                  aria-haspopup="dialog"
-                  sx={{
-                    ...buttonBase,
-                    flex: "none",
-                    height: 44,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    px: "14px",
-                    borderRadius: "14px",
-                    border: `1.5px solid ${color.borderControl}`,
-                    color: color.navy,
-                    fontSize: 15,
-                    fontWeight: 600,
-                    "& svg": {fontSize: 18},
-                  }}
-                >
-                  <FormatListBulletedRoundedIcon aria-hidden />
-                  Sve ekipe
-                </Box>
+                {out.length > 0 && (
+                  <>
+                    <Box component="span" sx={{fontSize: 13, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted}}>
+                      {count(out.length, NOUN.ekipa)} {plural(out.length, "ne igra", "ne igraju", "ne igra")}
+                    </Box>
+                    {/* the night's to-do list: Potvrdi dolazak or Vrati ekipu right here (Bela's DECISIONS 152; no league bans) */}
+                    <Box component="ul" aria-label="Ekipe koje ne igraju" sx={{listStyle: "none", m: 0, p: 0, borderRadius: "16px", background: color.paper2, overflow: "hidden"}}>
+                      {out.map((t) => (
+                        <TeamRow key={t.id} t={t} cr={cr} />
+                      ))}
+                    </Box>
+                  </>
+                )}
+                {offList > 0 && (
+                  <Box component="span" sx={{fontSize: 13, color: color.muted}}>
+                    Nisu na popisu večeri: {count(offList, NOUN.ekipa)}.
+                  </Box>
+                )}
               </Box>
-              {out.length > 0 && (
-                <>
-                  <Box component="span" sx={{fontSize: 13, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted}}>
-                    {count(out.length, NOUN.ekipa)} {plural(out.length, "ne igra", "ne igraju", "ne igra")}
-                  </Box>
-                  {/* the night's to-do list: Potvrdi dolazak or Vrati ekipu right here (Bela's DECISIONS 152; no league bans) */}
-                  <Box component="ul" aria-label="Ekipe koje ne igraju" sx={{listStyle: "none", m: 0, p: 0, borderRadius: "16px", background: color.paper2, overflow: "hidden"}}>
-                    {out.map((t) => (
-                      <TeamRow key={t.id} t={t} cr={cr} />
-                    ))}
-                  </Box>
-                </>
+              {bye && (
+                <InfoNote icon={<InfoRoundedIcon />} sx={{flex: "none"}}>
+                  {bye}
+                </InfoNote>
               )}
-              {offList > 0 && (
-                <Box component="span" sx={{fontSize: 13, color: color.muted}}>
-                  Nisu na popisu večeri: {count(offList, NOUN.ekipa)}.
-                </Box>
-              )}
-            </Box>
-            {bye && (
-              <InfoNote icon={<InfoRoundedIcon />} sx={{flex: "none"}}>
-                {bye}
-              </InfoNote>
-            )}
 
-            <Box component="section" aria-label="Kola i prozor" sx={cardSx}>
-              <Box component="span" id="cr-rounds" sx={labelSx}>
-                {published ? "Još kola večeras" : "Broj kola večeras"}
+              <Box component="section" aria-label="Kola i prozor" sx={cardSx}>
+                <Box component="span" id="cr-rounds" sx={labelSx}>
+                  {published ? "Još kola večeras" : "Broj kola večeras"}
+                </Box>
+                <Segmented<number>
+                  items={Array.from({length: MAX_ROUNDS}, (_, i) => ({key: i + 1, label: String(i + 1)}))}
+                  value={cr.rounds}
+                  onChange={cr.setRounds}
+                  label={published ? "Još kola večeras" : "Broj kola večeras"}
+                  variant="track"
+                  asTabs={false}
+                />
+                <Box component="span" sx={{...labelSx, mt: "4px"}}>
+                  Veličina prozora
+                </Box>
+                {/* the pairing needs an even window */}
+                <PhoneStepper label="Veličina prozora" value={cr.windowSize} onChange={cr.setWindow} min={2} max={MAX_WINDOW} step={2} less="Smanji prozor" more="Povećaj prozor" />
+                <Box component="p" sx={{m: 0, fontSize: 14, lineHeight: 1.5, color: color.ink2}}>
+                  Ekipa se sparuje s ekipama do {cr.windowSize} mjesta iznad ili ispod sebe na poretku, uz izbjegavanje ponovljenih parova.
+                </Box>
+                {cr.hasConferences && (
+                  <SwitchRow checked={cr.withinConferences} onChange={cr.setWithinConferences} sx={{minHeight: 56, mt: "4px"}}>
+                    <Box component="span" sx={{display: "flex", flexDirection: "column", gap: "2px", minWidth: 0}}>
+                      <Box component="span" sx={labelSx}>
+                        Samo unutar konferencija
+                      </Box>
+                      <Box component="span" sx={{fontSize: 13, fontWeight: 500, color: color.muted}}>
+                        Ekipe igraju samo s ekipama svoje konferencije
+                      </Box>
+                    </Box>
+                  </SwitchRow>
+                )}
               </Box>
-              <Segmented<number>
-                items={Array.from({length: MAX_ROUNDS}, (_, i) => ({key: i + 1, label: String(i + 1)}))}
-                value={cr.rounds}
-                onChange={cr.setRounds}
-                label={published ? "Još kola večeras" : "Broj kola večeras"}
-                variant="track"
-                asTabs={false}
+
+              <SmokingTablesCard
+                phone
+                on={cr.smokingOn}
+                onToggle={cr.toggleSmoking}
+                tables={cr.smokingTables}
+                tableCount={cr.tableCount}
+                onToggleTable={cr.toggleSmokingTable}
+                summary={cr.smokingText}
               />
-              <Box component="span" sx={{...labelSx, mt: "4px"}}>
-                Veličina prozora
-              </Box>
-              {/* the pairing needs an even window */}
-              <PhoneStepper label="Veličina prozora" value={cr.windowSize} onChange={cr.setWindow} min={2} max={MAX_WINDOW} step={2} less="Smanji prozor" more="Povećaj prozor" />
-              <Box component="p" sx={{m: 0, fontSize: 14, lineHeight: 1.5, color: color.ink2}}>
-                Ekipa se sparuje s ekipama do {cr.windowSize} mjesta iznad ili ispod sebe na poretku, uz izbjegavanje ponovljenih parova.
-              </Box>
-              {cr.hasConferences && (
-                <SwitchRow checked={cr.withinConferences} onChange={cr.setWithinConferences} sx={{minHeight: 56, mt: "4px"}}>
-                  <Box component="span" sx={{display: "flex", flexDirection: "column", gap: "2px", minWidth: 0}}>
-                    <Box component="span" sx={labelSx}>
-                      Samo unutar konferencija
-                    </Box>
-                    <Box component="span" sx={{fontSize: 13, fontWeight: 500, color: color.muted}}>
-                      Ekipe igraju samo s ekipama svoje konferencije
-                    </Box>
-                  </Box>
-                </SwitchRow>
+
+              <LeagueNotes leagueId={leagueId} label="Bilješke lige" sx={{flex: "none", minHeight: 0, "& textarea": {minHeight: 88, flex: "none", borderRadius: "22px"}}} />
+            </ScrollArea>
+
+            <Box sx={{flex: "none", display: "flex", flexDirection: "column", gap: "10px"}}>
+              {cr.saveError}
+              {cr.createError && <ErrorNote>{cr.createError}</ErrorNote>}
+              {cr.waiting ? (
+                <DraftWaitingNote waiting={cr.waiting} />
+              ) : (
+                <PrimaryButton icon={<AddCircleRoundedIcon />} onClick={cr.create} disabled={cr.playing < 2} loading={cr.creating}>
+                  {cr.creating ? "Kreiram kola…" : `Kreiraj ${published ? newRoundsLabel(published.next, cr.rounds) : count(cr.rounds, NOUN.kolo)} · ${count(cr.tables, NOUN.stol)}`}
+                </PrimaryButton>
               )}
             </Box>
-
-            <SmokingTablesCard
-              phone
-              on={cr.smokingOn}
-              onToggle={cr.toggleSmoking}
-              tables={cr.smokingTables}
-              tableCount={cr.tableCount}
-              onToggleTable={cr.toggleSmokingTable}
-              summary={cr.smokingText}
-            />
-
-            <LeagueNotes leagueId={leagueId} label="Bilješke lige" sx={{flex: "none", minHeight: 0, "& textarea": {minHeight: 88, flex: "none", borderRadius: "22px"}}} />
-          </ScrollArea>
-
-          <Box sx={{flex: "none", display: "flex", flexDirection: "column", gap: "10px"}}>
-            {cr.saveError}
-            {cr.createError && <ErrorNote>{cr.createError}</ErrorNote>}
-            {cr.waiting ? (
-              <DraftWaitingNote waiting={cr.waiting} />
-            ) : (
-              <PrimaryButton icon={<AddCircleRoundedIcon />} onClick={cr.create} disabled={cr.playing < 2} loading={cr.creating}>
-                {cr.creating ? "Kreiram kola…" : `Kreiraj ${published ? newRoundsLabel(published.next, cr.rounds) : count(cr.rounds, NOUN.kolo)} · ${count(cr.tables, NOUN.stol)}`}
-              </PrimaryButton>
-            )}
           </Box>
           {cr.repeatsDialog}
-        </>
+        </Box>
       )}
 
       <BottomSheet open={sheet} onClose={() => setSheet(false)} title="Tko igra večeras?" closable tall>
