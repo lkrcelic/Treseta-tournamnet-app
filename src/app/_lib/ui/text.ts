@@ -68,6 +68,7 @@ export const NOUN = {
   par: ["par", "para", "parova"],
   pušač: ["pušač", "pušača", "pušača"],
   pobjeda: ["pobjeda", "pobjede", "pobjeda"],
+  partija: ["partija", "partije", "partija"],
   odigranoKolo: ["odigrano kolo", "odigrana kola", "odigranih kola"],
   neobjavljenoKolo: ["neobjavljeno kolo", "neobjavljena kola", "neobjavljenih kola"],
   ekipaTraži: ["ekipa traži", "ekipe traže", "ekipa traži"],

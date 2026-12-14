@@ -170,8 +170,9 @@ export function Stepper({
   );
 }
 
-// dot: a conference color before the label (null: a hollow ring)
-export type TabItem<K extends string | number> = {key: K; label: React.ReactNode; live?: boolean; count?: number; alert?: boolean; dot?: string | null};
+// dot: a conference color before the label (null: a hollow ring); disabled: greyed out and not picked (Segmented
+// only: Cijeli turnir with a playoff)
+export type TabItem<K extends string | number> = {key: K; label: React.ReactNode; live?: boolean; count?: number; alert?: boolean; dot?: string | null; disabled?: boolean};
 
 // Arrow-key navigation shared by the tab strips (WAI-ARIA tabs pattern, automatic activation)
 function useRovingKeys<K extends string | number>(items: TabItem<K>[], value: K, onChange: (k: K) => void) {
@@ -311,7 +312,10 @@ export function Segmented<K extends string | number>({
   asTabs?: boolean;
   idPrefix?: string;
 }) {
-  const {refs, onKeyDown} = useRovingKeys(items, value, onChange);
+  const pick = (k: K) => {
+    if (!items.find((t) => t.key === k)?.disabled) onChange(k);
+  };
+  const {refs, onKeyDown} = useRovingKeys(items, value, pick);
   const solid = variant === "solid";
   const panel = variant === "panel";
   const track = variant === "track";
@@ -352,13 +356,16 @@ export function Segmented<K extends string | number>({
             ref={(el: HTMLButtonElement | null) => {
               refs.current[i] = el;
             }}
-            onClick={() => onChange(t.key)}
+            onClick={() => pick(t.key)}
+            disabled={t.disabled}
             sx={{
               ...buttonBase,
               flex: "none",
               minWidth: 0,
               whiteSpace: "nowrap",
               height: size,
+              // a greyed-out choice; a locked field's picked one stays readable
+              "&:disabled": on ? {cursor: "default"} : {color: color.faint, cursor: "default"},
               px: solid ? "16px" : panel ? "14px" : track ? "4px" : "12px",
               borderRadius: solid ? `${size / 2}px` : track ? "12px" : "11px",
               background: on ? (navyOn ? color.navy : color.white) : "transparent",

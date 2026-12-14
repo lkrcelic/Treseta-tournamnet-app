@@ -8,7 +8,7 @@ import {makeKoloDraft} from "@/app/_lib/service/tournament/kola";
 import {adminAddTeam} from "@/app/_lib/service/tournament/entries";
 import {adminSetArrival} from "@/app/_lib/service/tournament/day";
 import {TournamentRequest, TournamentRequestValidation} from "@/app/_interfaces/tournament";
-import {FORMAT_LOCKED, FORMAT_SOON_ERROR, maxTeamsBelowPlayoffError, notPlayableError, playoffDefaults, PLAYOFF_ROUNDS_ERROR} from "@/app/_lib/tournamentFormat";
+import {AUTO_PUBLISH_REPECHAGE, FORMAT_LOCKED, FORMAT_SOON_ERROR, OPEN_SIGNUPS_SWISS_ONLY, maxTeamsBelowPlayoffError, notPlayableError, playoffDefaults, PLAYOFF_ROUNDS_ERROR} from "@/app/_lib/tournamentFormat";
 
 // Format turnira (DECISIONS 157) against a real Postgres: Novi turnir stores Švicarac + playoff with its playoff and
 // repasaž, a tournament made without a format is Švicarac, the database refuses a format that doesn't hold together,
@@ -50,7 +50,7 @@ function request(over: Partial<TournamentRequest> = {}): TournamentRequest {
   };
 }
 
-// Novi turnir's design: Švicarac + playoff 16, Repasaž 10 € po ekipi, Osmina 1, Četvrtfinale 3, Polufinale 3, Finale 5, 3. mjesto 3
+// Novi turnir's design: Švicarac + playoff 16, Repasaž 10 € po ekipi, 1/8 finala 1, 1/4 3, 1/2 3, Finale 5, 3. mjesto 3
 const swissPlayoff = {format: "SWISS_PLAYOFF" as const, playoff_size: 16, repechage: true, repechage_fee: 10, ...playoffDefaults(16)};
 
 async function make(over: Partial<TournamentRequest> = {}) {
@@ -159,6 +159,26 @@ test("Podaci from a form without formats keeps Švicarac + playoff; one with for
   // back to Švicarac: what the form still holds of the playoff is not kept
   await updateTournament(id, request({...swissPlayoff, format: "SWISS"}));
   assert.deepEqual(await formatOf(id), {format: "SWISS", playoff_size: null, repechage: false, repechage_fee: 0, playoff_best_of: [], third_place_best_of: null});
+});
+
+test("Prijave tijekom cijelog turnira stay Švicarac's and Automatska kola stay off with a repasaž, also from a form without formats", async () => {
+  await assert.rejects(make({...swissPlayoff, open_signups: true}), {message: OPEN_SIGNUPS_SWISS_ONLY});
+  await assert.rejects(make({...swissPlayoff, auto_publish: true}), {message: AUTO_PUBLISH_REPECHAGE});
+  const id = await make(swissPlayoff);
+  await assert.rejects(updateTournament(id, request({open_signups: true})), {message: OPEN_SIGNUPS_SWISS_ONLY});
+  await assert.rejects(updateTournament(id, request({auto_publish: true})), {message: AUTO_PUBLISH_REPECHAGE});
+  // the API's validation says the same before the service is asked
+  const parsed = TournamentRequestValidation.safeParse(request({...swissPlayoff, open_signups: true, auto_publish: true}));
+  assert.equal(parsed.success, false);
+  assert.deepEqual(parsed.error?.issues.map((i) => [i.path.join("."), i.message]).sort(), [["auto_publish", AUTO_PUBLISH_REPECHAGE], ["open_signups", OPEN_SIGNUPS_SWISS_ONLY]]);
+  // without a repasaž the Kolos may go out by themselves, but the sign-ups still close at the start; a Švicarac may
+  // keep its sign-ups open
+  await assert.rejects(updateTournament(id, request({...swissPlayoff, repechage: false, open_signups: true})), {message: OPEN_SIGNUPS_SWISS_ONLY});
+  await updateTournament(id, request({...swissPlayoff, repechage: false, auto_publish: true}));
+  await assert.rejects(updateTournament(id, request({open_signups: true})), {message: OPEN_SIGNUPS_SWISS_ONLY});
+  const swiss = await make({open_signups: true, auto_publish: true});
+  const rows = await prisma.tournament.findMany({where: {tournament_id: {in: [id, swiss]}}, select: {tournament_id: true, auto_publish: true, open_signups: true}, orderBy: {tournament_id: "asc"}});
+  assert.deepEqual(rows.map((r) => [r.auto_publish, r.open_signups]), [[true, false], [true, true]]);
 });
 
 test("once Kolo 1 is out the format, the playoff's size and the repasaž stay, and the games of its matches still change", async () => {

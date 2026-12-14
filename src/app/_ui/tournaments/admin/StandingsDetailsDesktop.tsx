@@ -18,6 +18,7 @@ import {Box} from "@mui/material";
 import {ExcludedStandings} from "./DayAdmin";
 import React, {useState} from "react";
 import {draftOf, draftPayload, TournamentFields, useTournamentForm} from "../TournamentForm";
+import {FormatPreview} from "../FormatFields";
 import {Confirm} from "./TournamentsDesktop";
 
 const grid = {flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0,1fr) 380px", [NARROW_DESKTOP]: {gridTemplateColumns: "minmax(0,1fr) 330px"}, gap: "20px"} as const;
@@ -122,6 +123,7 @@ export function DetailsDesktop({t, onChanged}: {t: AdminTournament; onChanged: (
         <TournamentFields form={form} locks={{started, registered: t.teams, finished: t.phase === "finished"}} />
       </Card>
       <Box sx={{minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px"}}>
+        <FormatPreview d={form.draft} />
         <Card component="section" sx={{flex: "none", borderRadius: "24px", p: "20px", display: "flex", flexDirection: "column", gap: "10px"}}>
           <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 20, fontWeight: 800}}>
             Turnir
@@ -159,9 +161,9 @@ export function DetailsDesktop({t, onChanged}: {t: AdminTournament; onChanged: (
         </Card>
         <InfoNote icon={<InfoRoundedIcon />}>
           {t.phase === "finished"
-            ? "Sve se može mijenjati osim datuma. Ispravak rezultata (u tabu Kola, dodirom na stol) odmah mijenja poredak i rejting. Dodaj kolo nastavlja turnir."
+            ? "Sve se može mijenjati osim datuma i formata. Ispravak rezultata (u tabu Kola, dodirom na stol) odmah mijenja poredak i rejting. Dodaj kolo nastavlja turnir."
             : started
-              ? "Turnir je počeo: sve se može mijenjati osim datuma. Partija po kolu, zvanja i vrijeme partije vrijede za kola koja se tek slažu. Broj kola može ići do objavljenih kola, pa se turnir može završiti ranije."
+              ? "Turnir je počeo: sve se može mijenjati osim datuma i formata. Partija po kolu, zvanja, vrijeme partije i partije playoffa vrijede za kola koja se tek slažu. Broj kola može ići do objavljenih kola, pa se turnir može završiti ranije."
               : "Sve se može mijenjati do početka turnira. Smanjiš li najveći broj ekipa, zadnje prijavljene idu na listu čekanja."}
         </InfoNote>
         {error && <ErrorNote>{error}</ErrorNote>}

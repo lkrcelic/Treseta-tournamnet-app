@@ -11,6 +11,7 @@ import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import {Box} from "@mui/material";
 import {useSearchParams} from "next/navigation";
 import React, {useEffect, useState} from "react";
+import {FormatPreview} from "../FormatFields";
 import {copyOf, draftPayload, EMPTY_TOURNAMENT, TournamentFields, TournamentFormState, useOwnPhone, useTournamentForm} from "../TournamentForm";
 
 // Novi turnir (Claude Design "Turniri admin" A2): the whole form on the left; on the right Kopiraj turnir (everything
@@ -79,6 +80,7 @@ export default function NewTournamentDesktop() {
           <TournamentFields form={{...form, touched: form.touched || error != null}} />
         </Card>
         <Box sx={{minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px"}}>
+          <FormatPreview d={form.draft} />
           <Card component="section" aria-labelledby="copy-title" sx={{flex: "none", borderRadius: "24px", p: "20px", display: "flex", flexDirection: "column", gap: "10px"}}>
             <Box component="h2" id="copy-title" sx={{m: 0, fontFamily: font.display, fontSize: 20, fontWeight: 800}}>
               Kopiraj turnir

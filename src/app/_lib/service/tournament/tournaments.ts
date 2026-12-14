@@ -57,10 +57,12 @@ function fields(r: TournamentRequest) {
   };
 }
 
-// Refuses a format that doesn't go with the tournament's Broj kola and Najveći broj ekipa (the request is checked by
-// TournamentRequestValidation already; this holds for whatever calls the service, and for a form that sends no format)
-function assertFormat(format: FormatSettings, rounds: number, maxTeams: number | null) {
-  const wrong = Object.values(formatErrors(format, {rounds, maxTeams}))[0];
+// Refuses a format that doesn't go with the tournament's Broj kola and Najveći broj ekipa, nor with its Prijave tijekom
+// cijelog turnira (only Švicarac) and Automatska kola (not with a repasaž). The request is checked by
+// TournamentRequestValidation already; this holds for whatever calls the service, and for a form that sends no format
+// (checked against the tournament's).
+function assertFormat(format: FormatSettings, r: Pick<TournamentRequest, "rounds" | "max_teams" | "open_signups" | "auto_publish">) {
+  const wrong = Object.values(formatErrors(format, {rounds: r.rounds, maxTeams: r.max_teams, openSignups: r.open_signups, autoPublish: r.auto_publish}))[0];
   if (wrong) throw new InvalidResultError(wrong);
 }
 
@@ -77,7 +79,7 @@ async function savePrizes(tx: Tx, tournamentId: number, prizes: TournamentReques
 export async function createTournament(request: TournamentRequest, createdBy: number): Promise<number> {
   if (!normalizePhone(request.organizer_phone)) throw new InvalidResultError(ORGANIZER_PHONE_REQUIRED);
   const format = formatOfRequest(request) ?? SWISS_SETTINGS;
-  assertFormat(format, request.rounds, request.max_teams);
+  assertFormat(format, request);
   return prisma.$transaction(async (tx) => {
     // whose tournament it is, written once and never changed (ownership.ts)
     const t = await tx.tournament.create({data: {...fields(request), ...format, created_by: createdBy}, select: {tournament_id: true}});
@@ -117,7 +119,7 @@ export async function updateTournament(id: number, request: TournamentRequest): 
     if (t.organizer_phone && !next.organizer_phone) throw new InvalidResultError(ORGANIZER_PHONE_REQUIRED);
     const before = formatSettingsOf(t);
     const format = formatOfRequest(request) ?? before;
-    assertFormat(format, next.rounds, next.max_teams);
+    assertFormat(format, next);
     if (t.started_at && lockedFormatChanged(before, format)) throw new InvalidResultError(FORMAT_LOCKED);
 
     if (t.started_at) {

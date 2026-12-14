@@ -92,7 +92,7 @@ export const TournamentRequestValidation = z
     if (e.start) ctx.addIssue({code: z.ZodIssueCode.custom, path: ["start_time"], message: e.start});
     const format = formatOfRequest(b);
     if (format) {
-      for (const [path, message] of Object.entries(formatErrors(format, {rounds: b.rounds, maxTeams: b.max_teams}))) {
+      for (const [path, message] of Object.entries(formatErrors(format, {rounds: b.rounds, maxTeams: b.max_teams, openSignups: b.open_signups, autoPublish: b.auto_publish}))) {
         ctx.addIssue({code: z.ZodIssueCode.custom, path: [path], message});
       }
     }

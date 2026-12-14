@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {
+  AUTO_PUBLISH_REPECHAGE,
   bestOfLabel,
   BEST_OF_ERROR,
   BEST_OF_ROUNDS_ERROR,
   durationEstimate,
   durationLabel,
+  durationSummary,
   endClock,
   eliminationSchedule,
   FORMAT_SOON_ERROR,
@@ -15,6 +17,7 @@ import {
   maxTeamsBelowPlayoffError,
   normalizeFormat,
   notPlayableError,
+  OPEN_SIGNUPS_SWISS_ONLY,
   playable,
   PLAYOFF_ROUNDS_ERROR,
   PLAYOFF_SIZE_ERROR,
@@ -22,7 +25,10 @@ import {
   playoffRounds,
   playoffSplit,
   REPECHAGE_FEE_ERROR,
+  resizeBestOf,
   SWISS_SETTINGS,
+  TournamentFormat,
+  withFormatRules,
 } from "@/app/_lib/tournamentFormat";
 
 // Format turnira (DECISIONS 157): Švicarac + playoff's drops out of A, the playoff's rounds and games, what a
@@ -79,11 +85,38 @@ test("a quarter of the playoff comes from A and the rest from B", () => {
   assert.deepEqual(playoffSplit(32), {fromA: 8, fromB: 24});
 });
 
-test("the playoff's rounds are named from the first to the final", () => {
-  assert.deepEqual(playoffRounds(4), ["Polufinale", "Finale"]);
-  assert.deepEqual(playoffRounds(8), ["Četvrtfinale", "Polufinale", "Finale"]);
-  assert.deepEqual(playoffRounds(16), ["Osmina finala", "Četvrtfinale", "Polufinale", "Finale"]);
-  assert.deepEqual(playoffRounds(32), ["Šesnaestina finala", "Osmina finala", "Četvrtfinale", "Polufinale", "Finale"]);
+test("the playoff's rounds are named from the first to the final, as 1/8, 1/4 and 1/2 finala", () => {
+  assert.deepEqual(playoffRounds(4), ["1/2 finala", "Finale"]);
+  assert.deepEqual(playoffRounds(8), ["1/4 finala", "1/2 finala", "Finale"]);
+  assert.deepEqual(playoffRounds(16), ["1/8 finala", "1/4 finala", "1/2 finala", "Finale"]);
+  assert.deepEqual(playoffRounds(32), ["1/16 finala", "1/8 finala", "1/4 finala", "1/2 finala", "Finale"]);
+});
+
+test("a playoff of another size keeps the games from the final back and starts its new rounds as a new playoff would", () => {
+  assert.deepEqual(resizeBestOf([1, 3, 3, 5], 32), [1, 1, 3, 3, 5]);
+  assert.deepEqual(resizeBestOf([1, 3, 5, 7], 8), [3, 5, 7]);
+  assert.deepEqual(resizeBestOf([3, 5], 16), [1, 3, 3, 5]);
+  assert.deepEqual(resizeBestOf([1, 1, 3, 3, 5], 32), [1, 1, 3, 3, 5]);
+  // a bigger playoff keeps the admin's own games for its last rounds
+  assert.deepEqual(resizeBestOf([3, 5, 7], 16), [1, 3, 5, 7]);
+  assert.deepEqual(resizeBestOf([5, 9], 32), [1, 1, 3, 5, 9]);
+});
+
+test("Prijave tijekom cijelog turnira only for a plain Švicarac, Automatska kola not with a repasaž", () => {
+  const limits = {rounds: 9, maxTeams: null};
+  const playoff = normalizeFormat({...SWISS_SETTINGS, format: "SWISS_PLAYOFF", playoff_size: 16, repechage: true, repechage_fee: 10, ...playoffDefaults(16)});
+  assert.deepEqual(formatErrors(SWISS_SETTINGS, {...limits, openSignups: true, autoPublish: true}), {});
+  assert.deepEqual(formatErrors(playoff, {...limits, openSignups: true, autoPublish: true}), {open_signups: OPEN_SIGNUPS_SWISS_ONLY, auto_publish: AUTO_PUBLISH_REPECHAGE});
+  // a playoff without a repasaž may publish its Kolos by itself, but still takes no sign-ups once it started
+  assert.deepEqual(formatErrors({...playoff, repechage: false, repechage_fee: 0}, {...limits, autoPublish: true}), {});
+  assert.deepEqual(formatErrors({...playoff, repechage: false, repechage_fee: 0}, {...limits, openSignups: true}), {open_signups: OPEN_SIGNUPS_SWISS_ONLY});
+});
+
+test("picking a format or a repasaž switches off what it doesn't allow, and leaves the rest", () => {
+  const form = {format: "SWISS" as TournamentFormat, repechage: true, openSignups: true, autoPublish: true, name: "Zimski"};
+  assert.equal(withFormatRules(form), form);
+  assert.deepEqual(withFormatRules({...form, format: "SWISS_PLAYOFF"}), {...form, format: "SWISS_PLAYOFF", openSignups: false, autoPublish: false});
+  assert.deepEqual(withFormatRules({...form, format: "SWISS_PLAYOFF", repechage: false}), {...form, format: "SWISS_PLAYOFF", repechage: false, openSignups: false});
 });
 
 test("a new playoff starts with one game before the quarter-final, three to the semi-final, five in the final", () => {
@@ -181,7 +214,7 @@ test("playoff 16 (1, do 2, do 2, do 3 pobjede, 3rd place do 2) runs 8 to 12 game
   assert.ok(e.playoff);
   assert.equal(e.playoff.games.min, 8);
   assert.equal(e.playoff.games.max, 12);
-  // Osmina 1 + Četvrtfinale 2.9375 (the longest of four) + Polufinale 2.75 (of two) + Finale with 3rd place 4.125
+  // 1/8 finala 1 + 1/4 finala 2.9375 (the longest of four) + 1/2 finala 2.75 (of two) + Finale with 3rd place 4.125
   assert.ok(close(e.playoff.games.avg, 10.8125), String(e.playoff.games.avg));
   assert.deepEqual([e.playoff.minutes.min, e.playoff.minutes.max].map(durationLabel), ["4 h 40 min", "7 h"]);
   assert.equal(durationLabel(e.playoff.minutes.avg), "6 h 20 min");
@@ -220,4 +253,24 @@ test("Švicarac has no playoff, even when the form still holds one's fields: its
     assert.deepEqual(e.total, {min: 670, avg: 670, max: 670});
   }
   assert.equal(durationLabel(45), "45 min");
+});
+
+test("Trajanje turnira reads as the design's: each part, the total with its range, and when it ends from Početak", () => {
+  const t = {...PLAYOFF_16, rounds: 9, matches_per_round: 2, game_minutes: 35};
+  assert.deepEqual(durationSummary(t, "10:00"), {
+    swiss: {detail: "9 kola × 2 partije × 35 min", value: "10 h 30 min"},
+    playoff: {detail: "1/8, 1/4, 1/2 i finale: 8 do 12 partija, prosječno 11", value: "≈ 6 h 20 min", range: "4 h 40 min – 7 h"},
+    breaks: {detail: "12 × 5 min između kola", value: "1 h"},
+    total: {value: "≈ 17 h 50 min", range: "najkraće 16 h 10 min, najdulje 18 h 30 min"},
+    end: {line: "Početak 10:00, kraj oko 3:50", range: "između 2:10 i 4:30 iduće noći"},
+  });
+  // Švicarac has one length: no range, and the same day
+  const swiss = durationSummary({...SWISS_SETTINGS, rounds: 5, matches_per_round: 1, game_minutes: 30}, "18:30");
+  assert.equal(swiss.playoff, null);
+  assert.deepEqual([swiss.swiss.detail, swiss.breaks.detail, swiss.total, swiss.end], ["5 kola × 1 partija × 30 min", "4 × 5 min između kola", {value: "2 h 50 min", range: null}, {line: "Početak 18:30, kraj oko 21:20", range: null}]);
+  assert.equal(durationSummary({...SWISS_SETTINGS, rounds: 1, matches_per_round: 1, game_minutes: 30}, null).breaks.detail, "Bez pauza");
+  // past midnight the end line says so: 9 Kolos of 2 games of 35 min and 8 breaks from 20:00 are 11 h 10 min
+  assert.deepEqual(durationSummary({...SWISS_SETTINGS, rounds: 9, matches_per_round: 2, game_minutes: 35}, "20:00").end, {line: "Početak 20:00, kraj oko 7:10 iduće noći", range: null});
+  // without a Početak, or one that isn't a time yet, there is no end
+  for (const start of [null, "", "10", "abc", "10:0"]) assert.equal(durationSummary({...SWISS_SETTINGS, rounds: 5, matches_per_round: 1, game_minutes: 30}, start).end, null, String(start));
 });

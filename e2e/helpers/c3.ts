@@ -145,6 +145,13 @@ export type TournamentOptions = {
   hide_entries?: boolean;
   // Prijave otvorene: teams sign up themselves (Bela's open_signups)
   open_signups?: boolean;
+  // Format turnira (Bela's DECISIONS 157): Švicarac unless given, with Švicarac + playoff's fields
+  format?: "SWISS" | "SWISS_PLAYOFF";
+  playoff_size?: number | null;
+  repechage?: boolean;
+  repechage_fee?: number;
+  playoff_best_of?: number[];
+  third_place_best_of?: number | null;
 };
 
 // Novi turnir as the admin's form sends it: today, no Okupljanje and no start time (so no Tu smo: every team signed up
@@ -171,6 +178,12 @@ export async function createTournament(admin: APIRequestContext, o: TournamentOp
       game_minutes: GAME_MINUTES_DEFAULT,
       auto_publish: o.auto_publish ?? false,
       open_signups: o.open_signups ?? false,
+      format: o.format ?? "SWISS",
+      playoff_size: o.playoff_size ?? null,
+      repechage: o.repechage ?? false,
+      repechage_fee: o.repechage_fee ?? 0,
+      playoff_best_of: o.playoff_best_of ?? [],
+      third_place_best_of: o.third_place_best_of ?? null,
       hide_entries: o.hide_entries ?? false,
       organizer_phone: "+385 91 000 0001",
     },

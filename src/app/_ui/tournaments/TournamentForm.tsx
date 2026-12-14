@@ -5,11 +5,13 @@ import {isIsoDate, isSafeUrl} from "@/app/_lib/nights";
 import {tournamentTimesErrors} from "@/app/_lib/tournamentDay";
 import {GAME_MINUTES_ERROR, GAME_MINUTES_MAX, GAME_MINUTES_MIN} from "@/app/_lib/gameTime";
 import {isValidPhone, phoneInput, PHONE_ERROR} from "@/app/_lib/phone";
+import {autoPublishAllowed, FORMAT_LOCKED, openSignupsAllowed} from "@/app/_lib/tournamentFormat";
+import {changeFormatDraft, FormatDraft, formatDraftErrors, formatDraftOf, formatOfDraft, PLAYOFF_START} from "@/app/_lib/ui/formatDraft";
 import useAuthStore from "@/app/_store/authStore";
 import {color, font, tint} from "@/app/_styles/tokens";
 import {LocationPicker} from "@/app/_ui/locations/LocationPicker";
 import {NightLocation} from "@/app/_lib/nights";
-import {buttonBase, Field, mergeSx, Segmented, TextField, TextInput, TimeField} from "@/app/_ui/sp";
+import {buttonBase, Field, mergeSx, TextField, TextInput, TimeField} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import DeleteRoundedIcon from "@mui/icons-material/DeleteRounded";
 import {Box, SxProps, Theme} from "@mui/material";
@@ -17,6 +19,7 @@ import React, {useEffect, useMemo, useState} from "react";
 import {GAME_MINUTES_DEFAULT} from "@/app/_lib/gameTime";
 import {gameLengthNote, matchEndNote} from "@/app/_lib/tournaments";
 import type {MatchEnd} from "@/app/_lib/game/scoring";
+import {Choice, DurationBlock, FormatCards, Hint, PlayoffFields} from "./FormatFields";
 
 // Novi turnir and Upravljanje turnirom · Podaci (desktop and phone): one form for the whole tournament. Every field
 // as it is typed, the checks before anything is sent, and the request the server takes.
@@ -51,7 +54,7 @@ export type TournamentDraft = {
   openSignups: boolean;
   // Broj prijava: Skriven = players don't see how many teams signed up (DECISIONS #93)
   hideEntries: boolean;
-};
+} & FormatDraft;
 
 // Bela pravila igre v1.5 (Macaklin Social Club), the rules every new tournament starts with
 export const DEFAULT_RULES_URL = "https://drive.google.com/file/d/1yDwq44QO8lvoZQ7f2Zjqamwt2N7nWU8v/view";
@@ -76,6 +79,8 @@ export const EMPTY_TOURNAMENT: TournamentDraft = {
   autoPublish: false,
   openSignups: false,
   hideEntries: false,
+  format: "SWISS",
+  ...PLAYOFF_START,
 };
 
 type Source = Pick<
@@ -99,6 +104,12 @@ type Source = Pick<
   | "auto_publish"
   | "open_signups"
   | "hide_entries"
+  | "format"
+  | "playoff_size"
+  | "repechage"
+  | "repechage_fee"
+  | "playoff_best_of"
+  | "third_place_best_of"
 >;
 
 export function draftOf(t: Source): TournamentDraft {
@@ -122,6 +133,7 @@ export function draftOf(t: Source): TournamentDraft {
     autoPublish: t.auto_publish,
     openSignups: t.open_signups,
     hideEntries: t.hide_entries,
+    ...formatDraftOf(t),
   };
 }
 
@@ -133,7 +145,27 @@ export function copyOf(t: Source): TournamentDraft {
 const wholeNumber = (v: string) => /^\d+$/.test(v.trim());
 
 export type FormErrors = Partial<
-  Record<"name" | "date" | "gathering" | "start" | "rounds" | "maxTeams" | "fee" | "rulesUrl" | "prizes" | "phone" | "gameMinutes", string>
+  Record<
+    | "name"
+    | "date"
+    | "gathering"
+    | "start"
+    | "rounds"
+    | "maxTeams"
+    | "fee"
+    | "rulesUrl"
+    | "prizes"
+    | "phone"
+    | "gameMinutes"
+    | "format"
+    | "playoffSize"
+    | "repechageFee"
+    | "playoffBestOf"
+    | "thirdPlaceBestOf"
+    | "openSignups"
+    | "autoPublish",
+    string
+  >
 >;
 
 export const PHONE_REQUIRED = "Upiši telefon organizatora. Igrači ga zovu ako kasne.";
@@ -155,6 +187,7 @@ export function draftErrors(d: TournamentDraft): FormErrors {
   if (!d.phone.trim()) e.phone = PHONE_REQUIRED;
   else if (!isValidPhone(d.phone)) e.phone = PHONE_ERROR;
   if (!wholeNumber(d.gameMinutes) || Number(d.gameMinutes) < GAME_MINUTES_MIN || Number(d.gameMinutes) > GAME_MINUTES_MAX) e.gameMinutes = GAME_MINUTES_ERROR;
+  for (const [k, message] of Object.entries(formatDraftErrors(d, {rounds: d.rounds, maxTeams: d.maxTeams})) as [keyof FormErrors, string][]) e[k] ??= message;
   return e;
 }
 
@@ -181,6 +214,7 @@ export function draftPayload(d: TournamentDraft): TournamentRequest {
     open_signups: d.openSignups,
     hide_entries: d.hideEntries,
     organizer_phone: text(d.phone),
+    ...formatOfDraft(d),
   };
 }
 
@@ -220,8 +254,9 @@ export function useTournamentForm(initial: TournamentDraft) {
     setBase(next);
     setDraft(next);
   };
+  // the format's fields change together (changeFormatDraft)
   const set = <K extends keyof TournamentDraft>(k: K, v: TournamentDraft[K]) => {
-    setDraft((p) => ({...p, [k]: v}));
+    setDraft((p) => changeFormatDraft(p, k, v));
     setTouched(true);
   };
   const errors = useMemo(() => draftErrors(draft), [draft]);
@@ -244,18 +279,6 @@ function SectionTitle({children}: {children: React.ReactNode}) {
 }
 
 const rule = {height: "1px", background: color.line, border: 0, m: "4px 0"} as const;
-
-// The two-choice fields (Partija po kolu 1 · 2)
-function Choice<K extends string | number>({label, value, items, onChange, disabled}: {label: string; value: K; items: {key: K; label: string}[]; onChange: (k: K) => void; disabled?: boolean}) {
-  return (
-    <Box sx={{display: "flex", flexDirection: "column", gap: "6px", minWidth: 0, opacity: disabled ? 0.55 : 1, pointerEvents: disabled ? "none" : "auto"}}>
-      <Box component="span" sx={{fontSize: 14, fontWeight: 600, color: color.ink2, pl: "4px"}}>
-        {label}
-      </Box>
-      <Segmented<K> items={items} value={value} onChange={onChange} label={label} variant="track" size={46} asTabs={false} />
-    </Box>
-  );
-}
 
 // The prizes: one row per place (1., 2., …), with Dodaj nagradu
 function PrizeRows({prizes, onChange, compact}: {prizes: PrizeDraft[]; onChange: (p: PrizeDraft[]) => void; compact: boolean}) {
@@ -350,6 +373,8 @@ export function TournamentFields({form, locks, compact = false, sx}: {form: Tour
 
       <Box component="hr" sx={rule} />
       <SectionTitle>Format i prijave</SectionTitle>
+      <FormatCards value={d.format} onChange={(f) => set("format", f)} locked={started} compact={compact} />
+      {started && <Hint>{FORMAT_LOCKED}</Hint>}
       <Box sx={columns(4)}>
         <TextField label="Broj kola" type="number" inputMode="numeric" min={1} max={20} value={d.rounds} onChange={(e) => set("rounds", e.target.value)} soft inputSx={input} error={errors.rounds} />
         <Choice<1 | 2> label="Partija po kolu" value={d.matches} items={[{key: 1, label: "1"}, {key: 2, label: "2"}]} onChange={(v) => set("matches", v)} />
@@ -370,6 +395,7 @@ export function TournamentFields({form, locks, compact = false, sx}: {form: Tour
       <Box aria-live="polite" sx={{mt: "-6px", pl: "4px", fontSize: 13, lineHeight: 1.45, color: color.muted}}>
         {gameLengthNote(d.target, d.declarations)}
       </Box>
+      {d.format === "SWISS_PLAYOFF" && <PlayoffFields d={d} set={set} errors={errors} locked={started} compact={compact} />}
       <Box sx={columns(3)}>
         <Field label="Vrijeme partije · min" error={errors.gameMinutes}>
           {(a11y) => (
@@ -389,25 +415,36 @@ export function TournamentFields({form, locks, compact = false, sx}: {form: Tour
         Vrijeme partije teče od početka partije; kad istekne, vrijedi upisani rezultat. Prazan broj ekipa = bez ograničenja; kad je turnir pun, ekipe idu na listu čekanja.
         Kotizacija 0 € = igrači vide „Bez stresa, bez obveza”.
       </Box>
+      <DurationBlock d={d} compact={compact} />
       <Choice<"auto" | "rucno">
         label="Iduća kola"
         value={d.autoPublish ? "auto" : "rucno"}
-        items={[{key: "rucno", label: "Objavljujem ja"}, {key: "auto", label: "Automatski"}]}
+        items={[
+          {key: "rucno", label: "Objavljujem ja"},
+          {key: "auto", label: "Automatski", disabled: !autoPublishAllowed(d)},
+        ]}
         onChange={(v) => set("autoPublish", v === "auto")}
       />
       <Box sx={{mt: "-6px", pl: "4px", fontSize: 13, lineHeight: 1.45, color: color.muted}}>
-        {d.autoPublish
+        {!autoPublishAllowed(d)
+          ? "S repasažom kola objavljuješ ti, da stigneš naplatiti repasaž. Playoff ide sam."
+          : d.autoPublish
           ? "Kad svi stolovi kola završe, iduće kolo se složi po poretku i odmah objavi, bez skice. Kolo 1 objavljuješ ti."
           : "Kad svi stolovi kola završe, iduće kolo se složi kao skica koju pregledaš i objaviš."}
       </Box>
       <Choice<"pocetak" | "cijeli">
         label="Prijave"
         value={d.openSignups ? "cijeli" : "pocetak"}
-        items={[{key: "pocetak", label: "Do početka"}, {key: "cijeli", label: "Cijeli turnir"}]}
+        items={[
+          {key: "pocetak", label: "Do početka"},
+          {key: "cijeli", label: "Cijeli turnir", disabled: !openSignupsAllowed(d)},
+        ]}
         onChange={(v) => set("openSignups", v === "cijeli")}
       />
       <Box sx={{mt: "-6px", pl: "4px", fontSize: 13, lineHeight: 1.45, color: color.muted}}>
-        {d.openSignups
+        {!openSignupsAllowed(d)
+          ? "Cijeli turnir samo za obični Švicarac. U vrijeme početka prijave se zatvaraju."
+          : d.openSignups
           ? "Ekipe se mogu prijaviti i dok turnir traje, sve do zadnjeg kola. Tko se prijavi usred turnira broji se kao prisutan i igra od idućeg kola, a kad je turnir pun čeka na listi čekanja."
           : "U vrijeme početka prijave se zatvaraju i nitko se više ne može prijaviti."}
       </Box>

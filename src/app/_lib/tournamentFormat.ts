@@ -64,6 +64,8 @@ export const BEST_OF_ERROR = `Broj partija je neparan, od 1 do ${BEST_OF_MAX}.`;
 export const BEST_OF_ROUNDS_ERROR = "Upiši broj partija za svaku rundu playoffa.";
 export const REPECHAGE_FEE_ERROR = `Cijena repasaža je od 0 do ${REPECHAGE_FEE_MAX} €.`;
 export const FORMAT_LOCKED = "Turnir je počeo: format, playoff i repasaž se više ne mijenjaju.";
+export const OPEN_SIGNUPS_SWISS_ONLY = "Prijave tijekom cijelog turnira postoje samo za obični Švicarac.";
+export const AUTO_PUBLISH_REPECHAGE = "S repasažom kola objavljuješ ti, da stigneš naplatiti repasaž.";
 export const maxTeamsBelowPlayoffError = (size: number) => `Najveći broj ekipa je najmanje ${size}, koliko ih ide u playoff.`;
 // the server's answer to Složi Kolo 1 of a format that can't be played yet
 export const notPlayableError = (format: TournamentFormat) => `${formatInfo(format).name} se još ne igra u aplikaciji.`;
@@ -78,8 +80,9 @@ export function normalizeFormat(s: FormatSettings): FormatSettings {
   return {...s, repechage_fee: s.repechage ? s.repechage_fee : 0};
 }
 
-// The rounds of a playoff, the first first: playoff 16 -> Osmina finala, Četvrtfinale, Polufinale, Finale
-const ROUND_NAMES: Record<number, string> = {32: "Šesnaestina finala", 16: "Osmina finala", 8: "Četvrtfinale", 4: "Polufinale", 2: "Finale"};
+// The rounds of a playoff, the first first: playoff 16 -> 1/8 finala, 1/4 finala, 1/2 finala, Finale (the user's names
+// for the rounds, 14.12., in the form as on the tournament's tabs)
+const ROUND_NAMES: Record<number, string> = {32: "1/16 finala", 16: "1/8 finala", 8: "1/4 finala", 4: "1/2 finala", 2: "Finale"};
 export const THIRD_PLACE = "Za 3. mjesto";
 
 export function playoffRounds(size: number): string[] {
@@ -97,6 +100,14 @@ export function playoffDefaults(size: number): Pick<FormatSettings, "playoff_bes
   return {playoff_best_of: rounds, third_place_best_of: 3};
 }
 
+// The games of a playoff of another size, kept from the final back (the final stays the final): playoff 16's 1, 3, 3, 5
+// as playoff 32 are 1, 1, 3, 3, 5, as playoff 8 are 3, 3, 5
+export function resizeBestOf(games: number[], size: number): number[] {
+  const rounds = playoffDefaults(size).playoff_best_of;
+  const kept = games.slice(-rounds.length);
+  return rounds.map((d, i) => kept[i - (rounds.length - kept.length)] ?? d);
+}
+
 // The line under a round's games: "1 partija", "do 2 pobjede", "do 5 pobjeda"
 export function bestOfLabel(games: number): string {
   return games === 1 ? "1 partija" : `do ${count((games + 1) / 2, NOUN.pobjeda)}`;
@@ -112,14 +123,34 @@ export function playoffSplit(size: number): {fromA: number; fromB: number} {
 
 // What is wrong with a tournament's format, by field (empty: nothing). rounds and maxTeams are the tournament's Broj
 // kola and Najveći broj ekipa (null: no limit). Normalized settings (normalizeFormat).
-export type FormatErrors = Partial<Record<"format" | "playoff_size" | "repechage_fee" | "playoff_best_of" | "third_place_best_of" | "rounds" | "max_teams", string>>;
+export type FormatErrors = Partial<
+  Record<"format" | "playoff_size" | "repechage_fee" | "playoff_best_of" | "third_place_best_of" | "rounds" | "max_teams" | "open_signups" | "auto_publish", string>
+>;
 
-export function formatErrors(s: FormatSettings, {rounds, maxTeams}: {rounds: number; maxTeams: number | null}): FormatErrors {
+// Prijave tijekom cijelog turnira only for a plain Švicarac: a team that signs up late can't come into a playoff's
+// Glavna. Automatska kola not with a repasaž: the organizer publishes the Kolos, so they have the time to take the
+// repasaž's money first (the user, 14.12.; the playoff of phase 2 runs by itself all the same).
+export const openSignupsAllowed = (s: Pick<FormatSettings, "format">) => s.format === "SWISS";
+export const autoPublishAllowed = (s: Pick<FormatSettings, "format" | "repechage">) => !(s.format === "SWISS_PLAYOFF" && s.repechage);
+
+// A form's switches after a change of format or repasaž: the ones the format doesn't allow go off
+export function withFormatRules<T extends {format: TournamentFormat; repechage: boolean; openSignups: boolean; autoPublish: boolean}>(d: T): T {
+  const openSignups = d.openSignups && openSignupsAllowed(d);
+  const autoPublish = d.autoPublish && autoPublishAllowed(d);
+  return openSignups === d.openSignups && autoPublish === d.autoPublish ? d : {...d, openSignups, autoPublish};
+}
+
+export function formatErrors(
+  s: FormatSettings,
+  {rounds, maxTeams, openSignups = false, autoPublish = false}: {rounds: number; maxTeams: number | null; openSignups?: boolean; autoPublish?: boolean}
+): FormatErrors {
   const e: FormatErrors = {};
   if (!formatInfo(s.format).available || formatInfo(s.format).key !== s.format) {
     e.format = FORMAT_SOON_ERROR;
     return e;
   }
+  if (openSignups && !openSignupsAllowed(s)) e.open_signups = OPEN_SIGNUPS_SWISS_ONLY;
+  if (autoPublish && !autoPublishAllowed(s)) e.auto_publish = AUTO_PUBLISH_REPECHAGE;
   if (s.format === "SWISS") return e;
   const size = s.playoff_size;
   if (size == null || !(PLAYOFF_SIZES as readonly number[]).includes(size)) e.playoff_size = PLAYOFF_SIZE_ERROR;
@@ -247,4 +278,46 @@ export function endClock(start: string, minutes: number): {clock: string; nextDa
   const day = 24 * 60;
   const t = end % day;
   return {clock: `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`, nextDay: end >= day};
+}
+
+// Trajanje turnira as Novi turnir shows it (FA1): a line and its value for the Swiss, the playoff and the breaks, the
+// total with its range, and when it ends from Početak (null: no start time)
+export type DurationSummary = {
+  swiss: {detail: string; value: string};
+  playoff: {detail: string; value: string; range: string | null} | null;
+  breaks: {detail: string; value: string};
+  total: {value: string; range: string | null};
+  end: {line: string; range: string | null} | null;
+};
+
+export function durationSummary(t: FormatSettings & {rounds: number; matches_per_round: number; game_minutes: number}, start: string | null): DurationSummary {
+  const e = durationEstimate(t);
+  const about = (x: Estimate) => (x.min === x.max ? durationLabel(x.avg) : `≈ ${durationLabel(x.avg)}`);
+  let playoff: DurationSummary["playoff"] = null;
+  if (e.playoff && t.playoff_size) {
+    const names = playoffRounds(t.playoff_size).map((n) => (n === "Finale" ? "finale" : n.replace(" finala", "")));
+    const rounds = names.length > 1 ? `${names.slice(0, -1).join(", ")} i ${names[names.length - 1]}` : names[0];
+    const g = e.playoff.games;
+    const games = g.min === g.max ? count(g.min, NOUN.partija) : `${g.min} do ${count(g.max, NOUN.partija)}, prosječno ${Math.round(g.avg)}`;
+    const m = e.playoff.minutes;
+    playoff = {detail: `${rounds}: ${games}`, value: about(m), range: m.min === m.max ? null : `${durationLabel(m.min)} – ${durationLabel(m.max)}`};
+  }
+  const pauses = e.breaks / BREAK_MINUTES;
+  let end: DurationSummary["end"] = null;
+  if (start && /^\d{1,2}:\d{2}$/.test(start)) {
+    const avg = endClock(start, e.total.avg);
+    const night = (x: {nextDay: boolean}) => (x.nextDay ? " iduće noći" : "");
+    if (e.total.min === e.total.max) end = {line: `Početak ${start}, kraj oko ${avg.clock}${night(avg)}`, range: null};
+    else {
+      const [min, max] = [endClock(start, e.total.min), endClock(start, e.total.max)];
+      end = {line: `Početak ${start}, kraj oko ${avg.clock}`, range: `između ${min.clock} i ${max.clock}${night(max)}`};
+    }
+  }
+  return {
+    swiss: {detail: `${count(t.rounds, NOUN.kolo)} × ${count(t.matches_per_round, NOUN.partija)} × ${t.game_minutes} min`, value: durationLabel(e.swiss)},
+    playoff,
+    breaks: {detail: pauses ? `${pauses} × ${BREAK_MINUTES} min između kola` : "Bez pauza", value: durationLabel(e.breaks)},
+    total: {value: about(e.total), range: e.total.min === e.total.max ? null : `najkraće ${durationLabel(e.total.min)}, najdulje ${durationLabel(e.total.max)}`},
+    end,
+  };
 }
