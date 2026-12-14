@@ -38,6 +38,12 @@ test("Popis večeri: Samo odabrane u Datumima, pa Dodaj i Makni u Novom kolu", a
     await expect(rows.last()).toHaveAccessibleName(league.kvarta.name);
     const row = (name: string) => table.getByRole("listitem", {name, exact: true});
     await expect(row(league.kvarta.name)).toContainText(/Izvan popisa\s*Dodaj\s*Nije potvrdila$/);
+    // Popis večeri's (i) says how the list changes here, Dolazak's that only listed teams play
+    await table.getByRole("button", {name: "O stupcu Popis večeri"}).hover();
+    await expect(page.getByRole("tooltip").filter({hasText: "Popis večeri dorađuješ ovdje gumbima Dodaj i Makni; ekipa izvan popisa ne igra kolo."})).toBeVisible();
+    await table.getByRole("button", {name: "O stupcu Dolazak"}).hover();
+    await expect(page.getByRole("tooltip").filter({hasText: "Kolo igraju ekipe koje su tu i na popisu su."})).toBeVisible();
+    await page.mouse.move(0, 0);
     await expect(row(league.kvarta.name).getByRole("button", {name: `Potvrdi dolazak: ${league.kvarta.name}`})).toHaveCount(0);
     await expect(row(league.adut.name)).toContainText(/Na popisu\s*Makni\s*Nije potvrdila\s*Potvrdi dolazak$/);
     await page.getByRole("radiogroup", {name: "Prikaz ekipa"}).getByRole("radio", {name: /^Izvan popisa/}).click();

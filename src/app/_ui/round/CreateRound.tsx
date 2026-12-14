@@ -25,20 +25,20 @@ import {newRoundsLabel, publishedLabel, PublishedTonight, tonightRoundsDefault, 
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
 import {tablesFor} from "@/app/_lib/ui/tables";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {Card, EmptyState, ErrorNote, InfoNote, LoadingRows, OutlineButton, PrimaryButton, SearchInput, SectionLabel, Segmented, SolidButton, Stepper, SwitchRow, TeamLabel} from "@/app/_ui/sp";
+import {buttonBase, Card, EmptyState, ErrorNote, LoadingRows, OutlineButton, PrimaryButton, SearchInput, SectionLabel, Segmented, SolidButton, Stepper, SwitchRow, TeamLabel} from "@/app/_ui/sp";
 import useConferences from "@/app/_hooks/useConferences";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import EditCalendarRoundedIcon from "@mui/icons-material/EditCalendarRounded";
 import CalendarMonthRoundedIcon from "@mui/icons-material/CalendarMonthRounded";
 import LockClockRoundedIcon from "@mui/icons-material/LockClockRounded";
 import GroupsRoundedIcon from "@mui/icons-material/GroupsRounded";
-import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import PersonOffRoundedIcon from "@mui/icons-material/PersonOffRounded";
 import PlaylistAddCheckRoundedIcon from "@mui/icons-material/PlaylistAddCheckRounded";
 import RadioButtonUncheckedRoundedIcon from "@mui/icons-material/RadioButtonUncheckedRounded";
 import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
 import WarningRoundedIcon from "@mui/icons-material/WarningRounded";
-import {Box, Dialog} from "@mui/material";
+import {Box, Dialog, Tooltip} from "@mui/material";
 import React, {useEffect, useId, useMemo, useRef, useState} from "react";
 import LeagueNotes from "./LeagueNotes";
 import {SmokingPlanOverlay, SmokingTablesCard} from "./SmokingTables";
@@ -635,11 +635,6 @@ export function CreateRoundView({
             </Box>
             {cr.smokingCard}
             <LeagueNotes key={leagueId} leagueId={leagueId} />
-            <InfoNote icon={<InfoRoundedIcon />} sx={{flex: "none"}}>
-              <b>Dolazak</b> pokazuje stanje, a gumb do njega jedini ga mijenja: <b>Potvrdi dolazak</b> → <b>Otišli</b> (→ <b>Vrati ekipu</b> ako je greška). Kad kolo
-              krene nema preskakanja. Kolo igraju ekipe koje su tu{cr.list && " i na popisu su"}. {cr.windowNote}
-              {cr.list && " Popis večeri dorađuješ ovdje gumbima Dodaj i Makni; ekipa izvan popisa ne igra kolo."}
-            </InfoNote>
           </Box>
           <Box sx={{flex: "none", display: "flex", flexDirection: "column", gap: "10px"}}>
             {cr.saveError}
@@ -663,14 +658,22 @@ export function CreateRoundView({
               sx={{flex: 1, minWidth: 220}}
             />
           </Box>
+          {/* what Dolazak, Akcija and Popis večeri mean is in their headers' (i), shown on hover (the user, 14.12.) */}
           <Box
-            aria-hidden
             sx={{flex: "none", height: 40, display: "grid", gridTemplateColumns: grid, gap: "12px", alignItems: "center", px: "20px", background: color.paper2, borderBottom: `1px solid ${tint.navy[10]}`, fontSize: 12, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}
           >
             <span>Ekipa</span>
-            {cr.list && <span>Popis večeri</span>}
-            <span>Dolazak</span>
-            <span>Akcija</span>
+            {cr.list && (
+              <ColumnHead label="Popis večeri">
+                Popis večeri dorađuješ ovdje gumbima <b>Dodaj</b> i <b>Makni</b>; ekipa izvan popisa ne igra kolo.
+              </ColumnHead>
+            )}
+            <ColumnHead label="Dolazak">
+              <b>Dolazak</b> pokazuje stanje. Kolo igraju ekipe koje su tu{cr.list && " i na popisu su"}. {cr.windowNote}
+            </ColumnHead>
+            <ColumnHead label="Akcija">
+              Gumb jedini mijenja dolazak: <b>Potvrdi dolazak</b> → <b>Otišli</b> (→ <b>Vrati ekipu</b> ako je greška). Kad kolo krene nema preskakanja.
+            </ColumnHead>
           </Box>
           {cr.teamState ?? (
             <Box component="ul" aria-label="Ekipe lige" sx={{listStyle: "none", m: 0, p: 0, flex: 1, minHeight: 0, overflowY: "auto"}}>
@@ -723,6 +726,36 @@ export function CreateRoundView({
           )}
         </Card>
       </Box>
+    </Box>
+  );
+}
+
+// A column's name in Novo kolo's table header with an (i) whose note shows on hover or focus (the user, 14.12.: the note
+// under Bilješke goes "kao note ikonu na kolone ... prikazuje se na hover")
+function ColumnHead({label, children}: {label: string; children: React.ReactNode}) {
+  return (
+    <Box component="span" sx={{display: "inline-flex", alignItems: "center", gap: "4px", minWidth: 0}}>
+      {label}
+      <Tooltip
+        title={children}
+        describeChild
+        arrow
+        placement="bottom-start"
+        enterDelay={80}
+        slotProps={{
+          tooltip: {sx: {maxWidth: 320, p: "10px 12px", borderRadius: "12px", background: color.navy, fontSize: 14, fontWeight: 400, lineHeight: 1.45, boxShadow: shadow.dialog}},
+          arrow: {sx: {color: color.navy}},
+        }}
+      >
+        <Box
+          component="button"
+          type="button"
+          aria-label={`O stupcu ${label}`}
+          sx={{...buttonBase, width: 22, height: 22, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: "50%", cursor: "help", "& svg": {fontSize: 16}, "&:hover, &:focus-visible": {color: color.navy}}}
+        >
+          <InfoOutlinedIcon aria-hidden />
+        </Box>
+      </Tooltip>
     </Box>
   );
 }

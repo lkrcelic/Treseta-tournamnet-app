@@ -1,12 +1,13 @@
-// C1 · Novo kolo on the computer (DECISIONS 146): in league "E2E · Novo kolo" (no start time, so no Tu smo) every team
-// starts as Nije potvrdila; Potvrdi dolazak, Otišli and Vrati ekipu walk a team's arrival, the counts and the filters
-// follow, and Kreiraj makes the Kolo of the teams that are here only. The server refuses a Kolo with a team that isn't
-// here, naming it. The `night` fixture empties tonight (rounds and arrivals) before and after.
+// C1 · Novo kolo on the computer (DECISIONS 146, 155): in league "E2E · Novo kolo" (no start time, so no Tu smo) every
+// team starts as Nije potvrdila, and Dolazak's and Akcija's (i) say what they mean on hover; Potvrdi dolazak, Otišli and
+// Vrati ekipu walk a team's arrival, the counts and the filters follow, and Kreiraj makes the Kolo of the teams that are
+// here only. The server refuses a Kolo with a team that isn't here, naming it. The `night` fixture empties tonight
+// (rounds and arrivals) before and after.
 import {expect, test} from "../../helpers/c1";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-test("Potvrdi dolazak, Otišli i Vrati ekipu odlučuju koje ekipe igraju novo kolo", async ({as, db, night, healthy}) => {
+test("Potvrdi dolazak, Otišli i Vrati ekipu odlučuju koje ekipe igraju novo kolo, a (i) uz Dolazak i Akciju na hover kaže što znače", async ({as, db, night, healthy}) => {
   const leagueId = night.league.id;
   const teams = await db.team.findMany({where: {leagueTeams: {some: {league_id: leagueId}}}, orderBy: {team_name: "asc"}});
   expect(teams).toHaveLength(8);
@@ -24,6 +25,15 @@ test("Potvrdi dolazak, Otišli i Vrati ekipu odlučuju koje ekipe igraju novo ko
   await expect(rows).toHaveCount(8);
   await expect(table.getByText("Nije potvrdila", {exact: true})).toHaveCount(8);
   await expect(create("0 ekipa")).toBeDisabled();
+
+  // what Dolazak and Akcija mean is in their headers' (i), shown on hover; no note under Bilješke any more
+  await expect(page.getByText(/pokazuje stanje/)).toHaveCount(0);
+  await table.getByRole("button", {name: "O stupcu Dolazak"}).hover();
+  await expect(page.getByRole("tooltip").filter({hasText: "Dolazak pokazuje stanje. Kolo igraju ekipe koje su tu. Liga nema vrijeme početka pa dolazak potvrđuješ ti."})).toBeVisible();
+  await table.getByRole("button", {name: "O stupcu Akcija"}).hover();
+  await expect(page.getByRole("tooltip").filter({hasText: "Potvrdi dolazak → Otišli (→ Vrati ekipu ako je greška). Kad kolo krene nema preskakanja."})).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
 
   // Potvrdi dolazak: Tu with the time, and the button becomes Otišli
   for (const t of [a, b, c, gone]) {
