@@ -97,7 +97,7 @@ test("the organizer changes their tournament in Podaci (Lokacija, Kotizacija, Ig
     await picker.click();
     await page.getByRole("listbox", {name: "Lokacije"}).getByRole("option").filter({hasText: place.name}).click();
     await expect(picker).toContainText(place.name);
-    await page.getByRole("spinbutton", {name: "Kotizacija po igraču · €"}).fill(String(before.entry_fee + 5));
+    await page.getByRole("spinbutton", {name: "Kotizacija po ekipi · €"}).fill(String(before.entry_fee + 5));
     await page.getByRole("radiogroup", {name: "Igra se do"}).getByRole("radio", {name: "51"}).click();
     await page.getByRole("radiogroup", {name: "Kraj partije"}).getByRole("radio", {name: "Na prolaz"}).click();
     await page.getByRole("button", {name: "Spremi promjene"}).click();
@@ -127,7 +127,7 @@ test("Podaci has no Pušački stolovi any more, and Spremi promjene leaves the t
     await db.tournament.update({where: {tournament_id: id}, data: {smoking_tables: [1, 3]}});
     const page = await as("organizer");
     await page.goto(`/turniri/${id}/upravljanje?view=podaci`);
-    const fee = page.getByRole("spinbutton", {name: "Kotizacija po igraču · €"});
+    const fee = page.getByRole("spinbutton", {name: "Kotizacija po ekipi · €"});
     await expect(fee).toBeVisible();
     await expect(page.getByRole("textbox", {name: "Pušački stolovi"})).toHaveCount(0);
     await expect(page.getByText("Pušački stolovi")).toHaveCount(0);

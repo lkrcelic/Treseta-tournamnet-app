@@ -381,7 +381,7 @@ export function TournamentFields({form, locks, compact = false, sx}: {form: Tour
             <TextInput {...a11y} type="number" inputMode="numeric" min={2} placeholder="Bez ograničenja" soft value={d.maxTeams} onChange={(e) => set("maxTeams", e.target.value)} sx={input} />
           )}
         </Field>
-        <Field label="Kotizacija po igraču · €" error={errors.fee}>
+        <Field label="Kotizacija po ekipi · €" error={errors.fee}>
           {(a11y) => <TextInput {...a11y} type="number" inputMode="numeric" min={0} max={999} soft value={d.fee} onChange={(e) => set("fee", e.target.value)} sx={input} />}
         </Field>
       </Box>

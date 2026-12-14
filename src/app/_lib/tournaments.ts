@@ -534,10 +534,11 @@ export function formatLabel(rounds: number, matchesPerRound: number): string {
   return matchesPerRound === 1 ? `${kola} · 1 partija po kolu` : kola;
 }
 
-// The entry fee's row: "Kotizacija 20 € po igraču" (paid on the day), or no fee: "Bez stresa, bez obveza"
+// The entry fee's row: "Kotizacija 40 € po ekipi" (paid on the day; per team since 14.12.2026, DECISIONS 156), or no
+// fee: "Bez stresa, bez obveza"
 export function feeLabel(entryFee: number): {title: string; sub: string; free: boolean} {
   return entryFee > 0
-    ? {title: `Kotizacija ${entryFee} € po igraču`, sub: "Plaća se na dan turnira", free: false}
+    ? {title: `Kotizacija ${entryFee} € po ekipi`, sub: "Plaća se na dan turnira", free: false}
     : {title: "Bez stresa, bez obveza", sub: "Nema kotizacije", free: true};
 }
 

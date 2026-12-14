@@ -195,7 +195,8 @@ model Tournament {
   match_end          MatchEnd  @default(S_OVIM_DOSTA)
   // Najveći broj ekipa; null = no limit. Teams over it wait on the waiting list
   max_teams          Int?
-  // Kotizacija po igraču in whole euros; 0 = "Bez stresa, bez obveza"
+  // Kotizacija po ekipi in whole euros; 0 = "Bez stresa, bez obveza". Per player until 14.12.2026, when every amount
+  // was doubled (DECISIONS 156)
   entry_fee          Int       @default(0)
   rules_url          String?   @db.VarChar(500)
   // the admin's Prijave otvorene; closed by itself when the tournament starts
