@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="description" content="Kalkulator trajanja i zarade za turnirske formate.">
+<meta name="description" content="Kalkulator turnira s Glavnom i Repasažem: isplati li se kupiti repasaž, kako postaviti turnir, trajanje i novac.">
 <title>Repasaž kalkulator</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@600&display=swap">
 <style>
@@ -72,12 +72,12 @@ header p{margin:0; color:var(--muted); max-width:62ch}
 .field{display:flex; flex-direction:column; gap:5px; margin-bottom:15px}
 .field > label{font-size:13px; font-weight:500}
 .field .hint{font-size:12px; color:var(--muted); line-height:1.35}
-input[type=number]{
+input[type=number],input[type=time]{
   font-family:var(--f-num); font-size:16px; font-weight:500;
   width:100%; padding:8px 10px; color:var(--ink);
   background:var(--paper); border:1px solid var(--line); border-radius:3px;
 }
-input[type=number]:focus-visible,.seg button:focus-visible{outline:2px solid var(--felt); outline-offset:1px}
+input[type=number]:focus-visible,input[type=time]:focus-visible,.seg button:focus-visible{outline:2px solid var(--felt); outline-offset:1px}
 .seg{display:flex; border:1px solid var(--line); border-radius:3px; overflow:hidden}
 .seg button{
   flex:1 1 0; min-width:0; font:inherit; font-size:13px; padding:8px 4px; cursor:pointer;
@@ -152,6 +152,19 @@ td.dim{color:var(--muted)}
 .timehint{margin:0; padding:11px 16px 14px; font-size:12.5px; color:var(--muted); line-height:1.45; border-top:1px solid var(--line-soft)}
 footer{margin-top:30px; padding-top:16px; border-top:1px solid var(--line); font-size:12.5px; color:var(--muted); max-width:72ch}
 footer p{margin:0 0 7px}
+/* ---- Glavna i Repasaz ---- */
+.modes{max-width:640px; margin:0 0 22px}
+.modes button{padding:9px 8px}
+.adv{padding:0 16px 14px; font-size:13.5px}
+.adv-main{margin:0 0 8px; font-size:16px}
+.adv-main strong{font-weight:600; color:var(--felt)}
+.adv ul,.adv ol{margin:0 0 6px; padding-left:20px}
+.adv li{margin-bottom:5px}
+.adv h3{font-size:11px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin:16px 0 8px}
+#gxApply{font:inherit; font-size:13px; font-weight:600; padding:8px 12px; cursor:pointer; background:var(--felt); color:var(--on-felt); border:0; border-radius:3px; margin:4px 0 2px}
+#gxApply:focus-visible{outline:2px solid var(--felt); outline-offset:2px}
+table.gx{min-width:800px}
+.tile .sub strong{font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <style>
@@ -165,8 +178,165 @@ img{max-width:100%}
 <div class="wrap">
   <header>
     <h1>Repasaž kalkulator</h1>
-    <p>Koliko se povrataka realno proda i koliki dio playoffa je kupljen. Turnir se odigra nekoliko tisuća puta, uz pretpostavku da su sve ekipe jednako jake i da je svaka partija 50/50.</p>
+    <p>Isplati li se ekipama koje ispadnu kupiti repasaž i kako organizator postavi turnir. Turnir se odigra nekoliko tisuća puta, uz pretpostavku da su sve ekipe jednako jake i da je svaka partija 50/50.</p>
   </header>
+
+  <div class="seg modes" id="segMode" role="group" aria-label="Koji format">
+    <button type="button" data-v="gx">Glavna i Repasaž — kao u aplikaciji</button>
+    <button type="button" data-v="old">Ispadanje po porazima — stari prijedlog</button>
+  </div>
+
+  <div id="viewGx">
+  <div class="cols">
+    <form class="panel" id="gxForm" autocomplete="off">
+      <h2>Postavke turnira</h2>
+
+      <div class="field">
+        <label for="gN">Broj ekipa</label>
+        <input type="number" id="gN" value="48" min="4" max="128" step="1">
+        <span class="hint">Koliko ih očekuješ. Prijave se zatvaraju kad turnir počne.</span>
+      </div>
+
+      <div class="field">
+        <label for="gR">Broj kola</label>
+        <div class="kola-row">
+          <input type="number" id="gR" value="8" min="2" max="20" step="1">
+          <button type="button" id="gxRecR">Preporuka</button>
+        </div>
+        <span class="hint">Kola švicarca, prije playoffa. Preporuka postavi i playoff.</span>
+      </div>
+
+      <div class="field">
+        <label>Ekipa u playoffu</label>
+        <div class="seg" id="gsP" role="group" aria-label="Ekipa u playoffu">
+          <button type="button" data-v="4">4</button>
+          <button type="button" data-v="8">8</button>
+          <button type="button" data-v="16">16</button>
+          <button type="button" data-v="32">32</button>
+        </div>
+        <span class="hint">Četvrtina ide iz Glavne besplatno, ostale tri četvrtine iz Repasaža.</span>
+      </div>
+
+      <div class="field">
+        <label>Partije u playoffu</label>
+        <div class="seg" id="gsBo" role="group" aria-label="Partije u playoffu">
+          <button type="button" data-v="1">1</button>
+          <button type="button" data-v="3">3</button>
+        </div>
+        <span class="hint">U svakoj rundi i za 3. mjesto. S 3 partije (do 2 pobjede) runda skoro uvijek traje 3 partije, jer čeka najsporiji stol.</span>
+      </div>
+
+      <div class="field">
+        <label>Partija po kolu</label>
+        <div class="seg" id="gsM" role="group" aria-label="Partija po kolu">
+          <button type="button" data-v="1">1</button>
+          <button type="button" data-v="2">2</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="gG">Vrijeme partije · min</label>
+        <input type="number" id="gG" value="35" min="10" max="90" step="5">
+      </div>
+
+      <div class="field">
+        <label for="gStart">Početak i kraj najkasnije</label>
+        <div class="kola-row">
+          <input type="time" id="gStart" value="18:00" aria-label="Početak">
+          <input type="time" id="gEnd" value="02:00" aria-label="Kraj najkasnije">
+        </div>
+        <span class="hint">Po kraju se preporuči broj kola.</span>
+      </div>
+
+      <div class="field">
+        <label for="gPrice">Cijena repasaža · € po ekipi</label>
+        <input type="number" id="gPrice" value="10" min="0" max="999" step="1">
+      </div>
+
+      <div class="field">
+        <label>Koliko ispalih kupi repasaž</label>
+        <div class="seg" id="gsBuy" role="group" aria-label="Koliko ispalih kupi repasaž">
+          <button type="button" data-v="0.25">¼</button>
+          <button type="button" data-v="0.5">pola</button>
+          <button type="button" data-v="0.75">¾</button>
+          <button type="button" data-v="1">svi</button>
+        </div>
+        <span class="hint">Pretpostavka, isto u svakom kolu. Što više kupi, to je gužva u Repasažu veća.</span>
+      </div>
+
+      <div class="field">
+        <label for="gFee">Kotizacija · € po ekipi</label>
+        <input type="number" id="gFee" value="20" min="0" max="999" step="1">
+      </div>
+
+      <div class="field" style="margin-bottom:0">
+        <label for="gCut">Organizator zadržava · %</label>
+        <input type="number" id="gCut" value="20" min="0" max="100" step="5">
+        <span class="hint">Od kotizacija i repasaža. Ostalo je nagradni fond.</span>
+      </div>
+    </form>
+
+    <div class="res" id="gxRes">
+      <div class="block" id="gxAdvice"></div>
+
+      <div class="tiles">
+        <div class="tile">
+          <div class="k" id="gx1k">Ispadne prva i plati</div>
+          <div class="v" id="gx1">—</div>
+          <div class="sub" id="gx1s">&nbsp;</div>
+        </div>
+        <div class="tile">
+          <div class="k" id="gx2k">Ispadne zadnja i plati</div>
+          <div class="v" id="gx2">—</div>
+          <div class="sub" id="gx2s">&nbsp;</div>
+        </div>
+        <div class="tile">
+          <div class="k">Prodanih repasaža po turniru</div>
+          <div class="v" id="gx3">—</div>
+          <div class="sub" id="gx3s">&nbsp;</div>
+        </div>
+      </div>
+
+      <div id="gxNotes"></div>
+
+      <div class="block">
+        <h2>Kolo po kolo · isplati li se kupiti repasaž</h2>
+        <div class="scroll">
+          <table class="wide gx">
+            <thead><tr>
+              <th>Kolo</th><th>Glavna</th><th>Repasaž</th><th>Ispada</th><th>Ispali imaju</th><th>U playoff</th><th>Osvoji turnir</th><th>Vrati u prosjeku</th><th>Isplati se do</th>
+            </tr></thead>
+            <tbody id="gxRows"></tbody>
+          </table>
+        </div>
+        <p class="timehint" id="gxRowsHint"></p>
+      </div>
+
+      <div class="block">
+        <h2>Trajanje</h2>
+        <div class="foot" id="gxTime"></div>
+        <p class="timehint" id="gxTimeHint"></p>
+      </div>
+
+      <div class="block">
+        <h2>Novac</h2>
+        <div class="foot" id="gxMoney"></div>
+        <p class="timehint" id="gxMoneyHint"></p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>Turnir se odigra nekoliko tisuća puta po pravilima iz aplikacije. Sve ekipe su jednako jake i svaka partija je 50/50, pa brojke govore koliko format daje šansu, a ne koliko je tko dobar.</p>
+    <p><strong>Glavna.</strong> 1. kolo igraju svi. Od 2. kola nakon svakog kola ispadaju zadnji po bodovima, pa po razlici, i to po rasporedu koji aplikacija pokaže u Novom turniru: parno, što ravnomjernije, veća ispadanja prva. Nakon zadnjeg kola u Glavnoj ostane četvrtina playoffa. Dok je Repasaž prazan, slobodnu rundu (pobjeda 301:0) dobiva najniža ekipa iz Glavne koja je još nije imala; kad u Repasažu ima ekipa, zadnja iz neparne Glavne igra s prvom iz Repasaža.</p>
+    <p><strong>Repasaž.</strong> Ekipa koja ispadne i plati igra od sljedećeg kola švicarac s ostalima u Repasažu i nosi bodove i razliku iz Glavne. Ekipe ispale u zadnjem kolu ulaze u poredak Repasaža bez igranja. Kalkulator računa da ekipa plati odmah: može i kasnije, ali kola koja propusti ne igra, pa joj čekanje samo smanji bodove. <em>Koliko ispalih kupi</em> je pretpostavka i ista je za svako kolo.</p>
+    <p><strong>Playoff.</strong> Ekipe iz Glavne su prvi nositelji, za njima Repasaž po poretku. Kad Repasaž ima manje ekipa nego što mu treba, prazna mjesta su slobodni prolazi za najbolje nositelje. U playoffu je svaki meč 50/50, pa su šanse za 1., 2. i 3. mjesto izračunate točno, bez simulacije.</p>
+    <p><strong>Vrati u prosjeku</strong> je ono što ekipa koja plati repasaž u tom kolu u prosjeku osvoji: šansa za 1., 2. i 3. mjesto puta nagrada. Ako je veće od cijene, kupnja se isplati. Ekipa koja ne plati ispada i ne osvoji ništa, pa je usporedba s nulom. <strong>Isplati se do</strong> je najviša cijena pri kojoj to još vrijedi, uz isti broj kupaca. Piše <em>uvijek</em> kad svaki euro repasaža ekipi vrati više od eura, jer novac svih repasaža ide u nagradni fond, a ta ekipa ima dobru šansu da ga osvoji.</p>
+    <p><strong>Trajanje</strong> se računa kao Trajanje turnira u Novom turniru: svaka partija švicarca traje puno vrijeme, runda playoffa traje koliko njen najdulji meč, finale i utakmica za 3. mjesto igraju se istovremeno, a poslije svakog kola i runde osim zadnje je pauza od 5 min.</p>
+  </footer>
+  </div>
+
+  <div id="viewOld" hidden>
 
   <div class="cols">
     <form class="panel" id="form" autocomplete="off">
@@ -329,6 +499,7 @@ img{max-width:100%}
     <p>Losers bracket se ne procjenjuje formulom nego mu se izgradi stvarni raspored, pa broj termina i broj mečeva u svakom terminu izlaze iz mreže, a ne iz pretpostavke. Kad broj ekipa nije potencija dvojke, raspored ovisi o tome kako se gubitnici ubacuju u gubitnički dio: ovdje je uzeta standardna konvencija, koja daje najkraću noć i najviše slobodnih prolaza. Druga, jednako ispravna, daje jedan termin više.</p>
     <p><strong>Koliko ih plati</strong> nije izračun nego pretpostavka: ekipa koja je ispala bira hoće li doma ili dalje igrati, pa je osnovica visoka i na nju se dodaje sama šansa. Postavka <em>Spremnost</em> pomiče tu osnovicu. Jedino kad je prolaz matematički nemoguć ne plati nitko. To vrijedi samo za švicarac — kod losers bracketa se računa da plate <em>sve</em> ekipe koje ispadnu, dakle njegov najbolji mogući slučaj.</p>
   </footer>
+  </div>
 </div>
 
 <script>
@@ -1667,6 +1838,509 @@ img{max-width:100%}
   });
   el("form").addEventListener("submit",function(e){e.preventDefault();});
 
+  // Racuna se tek kad se otvori stari prijedlog (vidi skriptu ispod)
+  window.kalkulatorPorazi=function(){queue();};
+})();
+</script>
+<script>
+// Glavna i Repasaz: format koji je u aplikaciji (DECISIONS 157, pravila u FORMAT_TURNIRA_PLAN.md).
+// Sve ekipe su jednako jake, svaka partija je 50/50. Raspored ispadanja i trajanje racunaju se istim
+// pravilima kao u aplikaciji (_lib/tournamentFormat.ts: eliminationSchedule, durationEstimate).
+(function(){
+  "use strict";
+  function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  function comb(n,k){if(k<0||k>n)return 0;k=Math.min(k,n-k);var r=1;for(var i=0;i<k;i++)r=r*(n-i)/(i+1);return r;}
+
+  // Nagradni fond se dijeli na prva tri mjesta
+  var SPLIT=[0.5,0.3,0.2];
+  var BREAK=5;
+
+  // Raspored ispadanja iz Glavne, kao eliminationSchedule u aplikaciji: nakon 1. kola nitko, od 2. kola
+  // parno i sto ravnomjernije, veca ispadanja prva, samo zadnje smije biti neparno. U Glavnoj ostane
+  // cetvrtina playoffa.
+  function gxSchedule(N,R,P){
+    var keep=Math.floor(P/4),cuts=Math.max(0,R-1),total=cuts>0?Math.max(0,N-keep):0;
+    var pairs=Math.floor(total/2),base=cuts>0?Math.floor(pairs/cuts):0,bigger=cuts>0?pairs%cuts:0;
+    var drops=[0],i;
+    for(i=0;i<cuts;i++)drops.push(2*(i<bigger?base+1:base));
+    if(total%2===1)drops[drops.length-1]+=1;
+    var rows=[],playing=N;
+    for(i=1;i<=R;i++){rows.push({kolo:i,playing:playing,drops:drops[i-1]});playing-=drops[i-1];}
+    return {rows:rows,left:playing,keep:keep};
+  }
+
+  // Kostur playoffa velicine P s n ekipa: nositelj s igra protiv P+1-s, a mjesta bez ekipe su slobodni
+  // prolazi za najbolje nositelje. Svaki mec je 50/50, pa su sanse za 1., 2. i 3. mjesto tocne.
+  var placeCache={};
+  function gxPlaces(P,n){
+    var key=P+":"+n;
+    if(placeCache[key])return placeCache[key];
+    var order=[1],sz,i,pos;
+    for(sz=2;sz<=P;sz*=2){var nx=[];for(i=0;i<order.length;i++){nx.push(order[i]);nx.push(sz+1-order[i]);}order=nx;}
+    var rounds=Math.round(Math.log(P)/Math.LN2),present=[];
+    for(pos=0;pos<P;pos++)present.push(order[pos]<=n);
+    function has(start,len){for(var q=start;q<start+len;q++)if(present[q])return true;return false;}
+    var out=[];
+    for(i=0;i<=P;i++)out.push([0,0,0]);
+    for(pos=0;pos<P;pos++){
+      if(!present[pos])continue;
+      var opp=[],k,len;
+      for(k=1;k<=rounds;k++){
+        len=Math.pow(2,k-1);
+        opp.push(has(Math.floor(pos/(2*len))*2*len+(Math.floor(pos/len)%2===0?len:0),len));
+      }
+      var reachSemi=1;
+      for(k=0;k<rounds-2;k++)if(opp[k])reachSemi*=0.5;
+      var semiOpp=opp[rounds-2],finOpp=opp[rounds-1];
+      var reachFin=reachSemi*(semiOpp?0.5:1);
+      var p3=0;
+      if(semiOpp){
+        var half=P/2,other=pos<half?half:0,q2=P/4;
+        p3=reachSemi*0.5*((has(other,q2)&&has(other+q2,q2))?0.5:1);
+      }
+      out[order[pos]]=[reachFin*(finOpp?0.5:1),reachFin*(finOpp?0.5:0),p3];
+    }
+    placeCache[key]=out;
+    return out;
+  }
+  function share(p){return p[0]*SPLIT[0]+p[1]*SPLIT[1]+p[2]*SPLIT[2];}
+
+  // Turnir odigran `trials` puta. m: partija po kolu (bod je dobivena partija: 2:0 su 2 boda, 1:1 po
+  // jedan). buy: vjerojatnost da ispala ekipa odmah plati repasaz.
+  function gxSim(N,R,P,m,buy,trials,seed){
+    var rnd=mulberry32(seed),sch=gxSchedule(N,R,P),keep=sch.keep,fromB=P-keep;
+    var pts=new Float64Array(N),dif=new Float64Array(N),pool=new Int8Array(N),bye=new Int8Array(N),dropK=new Int8Array(N);
+    var A,B,i,j,k,t;
+    var st={trials:trials,offers:[],bought:[],inPO:[],p1:[],shr:[],shrSold:[],dropPts:[],bPlay:[],
+      aN:0,aP1:0,aShr:0,aShrSold:0,sold:0,full:0,poSize:0,cutPts:0,cutN:0,bEnd:0};
+    for(k=0;k<=R;k++){st.offers.push(0);st.bought.push(0);st.inPO.push(0);st.p1.push(0);st.shr.push(0);st.shrSold.push(0);st.dropPts.push(0);st.bPlay.push(0);}
+    function cmp(a,b){return pts[b]-pts[a]||dif[b]-dif[a];}
+    function play(a,b){
+      var wa=0,wb=0,d=0,g,mg;
+      for(g=0;g<m;g++){mg=20+rnd()*600;if(rnd()<0.5){wa++;d+=mg;}else{wb++;d-=mg;}}
+      pts[a]+=wa;pts[b]+=wb;dif[a]+=d;dif[b]-=d;
+    }
+    // slobodna runda: najniza ekipa koja je jos nije imala, pobjeda 301:0 (kao u aplikaciji)
+    function giveBye(list){
+      var x=list.length-1,q;
+      for(q=list.length-1;q>=0;q--)if(!bye[list[q]]){x=q;break;}
+      var id=list.splice(x,1)[0];
+      bye[id]=1;pts[id]+=m;dif[id]+=301*m;
+    }
+    for(t=0;t<trials;t++){
+      for(i=0;i<N;i++){pts[i]=0;dif[i]=0;pool[i]=0;bye[i]=0;dropK[i]=0;}
+      var sold=0;
+      for(k=1;k<=R;k++){
+        A=[];B=[];
+        for(i=0;i<N;i++){if(pool[i]===0)A.push(i);else if(pool[i]===1)B.push(i);}
+        st.bPlay[k]+=B.length;
+        if(k===1){for(i=A.length-1;i>0;i--){j=Math.floor(rnd()*(i+1));var tmp=A[i];A[i]=A[j];A[j]=tmp;}}
+        else{A.sort(cmp);B.sort(cmp);}
+        // Glavna nikad ne dobiva slobodnu rundu dok u Repasazu ima ekipa: zadnja iz Glavne igra s prvom
+        // iz Repasaza. Dok je Repasaz prazan, slobodnu rundu dobiva ekipa iz Glavne.
+        if(A.length%2===1){
+          if(B.length)play(A.pop(),B.shift());
+          else giveBye(A);
+        }
+        if(B.length%2===1)giveBye(B);
+        for(i=0;i+1<A.length;i+=2)play(A[i],A[i+1]);
+        for(i=0;i+1<B.length;i+=2)play(B[i],B[i+1]);
+        var dn=sch.rows[k-1].drops;
+        if(dn>0){
+          A=[];
+          for(i=0;i<N;i++)if(pool[i]===0)A.push(i);
+          A.sort(cmp);
+          for(i=Math.max(0,A.length-dn);i<A.length;i++){
+            var id=A[i];
+            dropK[id]=k;st.offers[k]++;st.dropPts[k]+=pts[id];
+            if(rnd()<buy){pool[id]=1;st.bought[k]++;sold++;}else pool[id]=2;
+          }
+        }
+      }
+      // Playoff: Glavna su nositelji od 1, pa Repasaz po poretku (bodovi pa razlika iz oba dijela)
+      A=[];B=[];
+      for(i=0;i<N;i++){if(pool[i]===0)A.push(i);else if(pool[i]===1)B.push(i);}
+      A.sort(cmp);B.sort(cmp);
+      var takeB=Math.min(B.length,fromB),n=A.length+takeB,pl=gxPlaces(P,Math.min(n,P)),s;
+      st.sold+=sold;st.bEnd+=B.length;
+      if(n>=P)st.full++;
+      st.poSize+=Math.min(n,P);
+      if(B.length>fromB&&fromB>0){st.cutPts+=pts[B[fromB-1]];st.cutN++;}
+      for(i=0;i<A.length&&i<P;i++){
+        s=share(pl[i+1]);st.aN++;st.aP1+=pl[i+1][0];st.aShr+=s;st.aShrSold+=s*sold;
+      }
+      for(i=0;i<takeB&&A.length+i<P;i++){
+        var kk=dropK[B[i]],pb=pl[A.length+i+1];
+        s=share(pb);
+        st.inPO[kk]++;st.p1[kk]+=pb[0];st.shr[kk]+=s;st.shrSold[kk]+=s*sold;
+      }
+    }
+    return st;
+  }
+
+  // ---- trajanje, kao durationEstimate u aplikaciji ----
+  // Partije po rundi playoffa (prva runda prva, finale zadnje) i za 3. mjesto: 1 ili 3 u svakoj
+  function playoffBestOf(P,opt){
+    var r=[];
+    for(var teams=P;teams>=2;teams/=2)r.push(opt);
+    return {rounds:r,third:opt};
+  }
+  function boLabel(n){return n===1?"1 partija":"do "+(n+1)/2+" pobjede";}
+  function overBy(bo,g){
+    var need=(bo+1)/2,p=0;
+    for(var l=need;l<=Math.min(g,bo);l++)p+=2*comb(l-1,need-1)/Math.pow(2,l);
+    return p;
+  }
+  function roundGames(bos){
+    var min=0,max=0,i,l,avg=0;
+    for(i=0;i<bos.length;i++){min=Math.max(min,(bos[i]+1)/2);max=Math.max(max,bos[i]);}
+    function all(g){var p=1;for(var q=0;q<bos.length;q++)p*=overBy(bos[q],g);return p;}
+    for(l=min;l<=max;l++)avg+=l*(all(l)-all(l-1));
+    return {min:min,avg:avg,max:max};
+  }
+  function gxDuration(R,m,G,P,opt){
+    var swiss=R*m*G,pb=playoffBestOf(P,opt),bo=pb.rounds,g={min:0,avg:0,max:0};
+    for(var i=0;i<bo.length;i++){
+      var matches=[],cnt=Math.max(1,P/Math.pow(2,i+1));
+      for(var q=0;q<cnt;q++)matches.push(bo[i]);
+      if(i===bo.length-1)matches.push(pb.third);
+      var r=roundGames(matches);
+      g.min+=r.min;g.avg+=r.avg;g.max+=r.max;
+    }
+    var breaks=Math.max(0,R+bo.length-1)*BREAK;
+    return {swiss:swiss,bo:bo,third:pb.third,games:g,breaks:breaks,
+      po:{min:g.min*G,avg:g.avg*G,max:g.max*G},
+      total:{min:swiss+breaks+g.min*G,avg:swiss+breaks+g.avg*G,max:swiss+breaks+g.max*G}};
+  }
+  function durLabel(min){
+    var mm=Math.round(min/5)*5,h=Math.floor(mm/60),r=mm%60;
+    return h===0?r+" min":r===0?h+" h":h+" h "+r+" min";
+  }
+  function clock(startMin,min){
+    var e=startMin+Math.round(min/5)*5,t=((e%1440)+1440)%1440;
+    return Math.floor(t/60)+":"+(t%60<10?"0":"")+(t%60);
+  }
+  function parseHM(v){
+    var x=/^(\d{1,2}):(\d{2})/.exec(v||"");
+    return x?(+x[1])*60+(+x[2]):null;
+  }
+
+  // P(X >= k) za X ~ Bin(n, p)
+  function binAtLeast(n,p,k){
+    if(k<=0)return 1;
+    if(k>n)return 0;
+    if(p>=1)return 1;
+    var s=0;
+    for(var i=k;i<=n;i++)s+=comb(n,i)*Math.pow(p,i)*Math.pow(1-p,n-i);
+    return s;
+  }
+
+  function pl(n,a,b,c){var t=n%10,h=n%100;return (t===1&&h!==11)?a:(t>=2&&t<=4&&(h<12||h>14))?b:c;}
+  function fmt(n,d){return n.toFixed(d===undefined?1:d).replace(".",",");}
+  function pct(x){
+    var v=x*100;
+    if(v<=0)return "0%";
+    if(v<0.5)return "<1%";
+    if(v>99.5&&v<100)return ">99%";
+    return Math.round(v)+"%";
+  }
+  function pct1(x){
+    var v=x*100;
+    if(v<=0)return "0%";
+    if(v<0.1)return "<0,1%";
+    return fmt(v,1)+"%";
+  }
+  function eur(x){return Math.round(x)+" €";}
+  // "2." / "2. i 3." / "2., 3. i 5."
+  function koloList(a){
+    var s="",i;
+    for(i=0;i<a.length;i++)s+=(i===0?"":i===a.length-1?" i ":", ")+a[i]+".";
+    return s;
+  }
+  function noteHtml(list){
+    return list.map(function(n){return '<div class="note '+n[0]+'">'+n[1]+"</div>";}).join("");
+  }
+
+  var el=function(id){return document.getElementById(id);};
+  var gs={P:16,m:1,buy:0.5,bo:1};
+  var BUY_TXT={"0.25":"četvrtina","0.5":"pola","0.75":"tri četvrtine","1":"sve"};
+
+  function readInt(id,def,lo,hi){
+    var v=parseInt(el(id).value,10);
+    if(!isFinite(v))v=def;
+    return v<lo?lo:(v>hi?hi:v);
+  }
+
+  // Preporuka: playoff koji se napuni u barem 9 od 10 turnira i nije veci od pola ekipa, pa najvise kola
+  // koliko stane do kraja, ali ne vise nego sto ima ispadanja (od 2. kola svako kolo ispadaju barem 2).
+  function recommend(N,m,G,buy,opt,startMin,endMin){
+    var sizes=[32,16,8,4],P=4,i,fullP=1;
+    for(i=0;i<sizes.length;i++){
+      var S=sizes[i],keep=Math.floor(S/4),f=binAtLeast(Math.max(0,N-keep),buy,S-keep);
+      if(S<=Math.max(4,Math.floor(N/2))&&f>=0.9){P=S;fullP=f;break;}
+    }
+    var keepP=Math.floor(P/4),cap=Math.max(2,Math.min(20,Math.floor((N-keepP)/2)+1));
+    var avail=null;
+    if(startMin!=null&&endMin!=null){avail=((endMin-startMin)%1440+1440)%1440;if(avail===0)avail=1440;}
+    var R=2,fits=false;
+    for(var r=2;r<=cap;r++){
+      if(avail===null||gxDuration(r,m,G,P,opt).total.avg<=avail){R=r;fits=true;}
+    }
+    return {P:P,R:R,cap:cap,fits:fits,avail:avail,fullP:fullP};
+  }
+
+  function compute(){
+    var N=readInt("gN",48,4,128),R=readInt("gR",9,2,20),G=readInt("gG",35,10,90),
+        price=readInt("gPrice",10,0,999),fee=readInt("gFee",20,0,999),cut=readInt("gCut",20,0,100)/100;
+    var P=gs.P,m=gs.m,buy=gs.buy;
+    var startMin=parseHM(el("gStart").value),endMin=parseHM(el("gEnd").value);
+    var sch=gxSchedule(N,R,P),keep=sch.keep,fromB=P-keep;
+    var trials=Math.max(1500,Math.min(6000,Math.round(3e6/(N*R))));
+    var st=gxSim(N,R,P,m,buy,trials,20261215);
+    var T=st.trials,k;
+    var opt=gs.bo;
+    var dur=gxDuration(R,m,G,P,opt);
+    var rec=recommend(N,m,G,buy,opt,startMin,endMin);
+    var bodTxt=m===1?"pobjeda":"bodova";
+
+    // novac po kolu ispadanja: sto kupac dobije u prosjeku i do koje se cijene isplati
+    var keepShare=1-cut,win=[];
+    for(k=2;k<=R;k++){
+      var b=st.bought[k];
+      if(!st.offers[k])continue;
+      var w={kolo:k,offers:st.offers[k]/T,bought:b/T,pts:st.dropPts[k]/st.offers[k],bPlay:st.bPlay[k]/T,ok:b>=30};
+      if(b>0){
+        var a1=st.shr[k]/b,b1=st.shrSold[k]/b;
+        w.po=st.inPO[k]/b;w.p1=st.p1[k]/b;
+        w.ev=keepShare*(N*fee*a1+price*b1);
+        var den=1-keepShare*b1;
+        w.breakEven=den<=0.001?Infinity:keepShare*N*fee*a1/den;
+      }
+      win.push(w);
+    }
+    var aEv=st.aN?keepShare*(N*fee*st.aShr+price*st.aShrSold)/st.aN:0;
+    var sold=st.sold/T,dropsTotal=N-sch.left,fullRate=st.full/T;
+
+    // ---- preporuka i postavljanje ----
+    var cur=(rec.P===P&&rec.R===R);
+    var first=null,last=null,worstBE=Infinity,i;
+    for(i=0;i<win.length;i++){
+      if(win[i].po===undefined)continue;
+      if(!first)first=win[i];
+      last=win[i];
+      if(win[i].breakEven<worstBE)worstBE=win[i].breakEven;
+    }
+    var adv='<p class="adv-main">Za '+N+" "+pl(N,"ekipu","ekipe","ekipa")
+      +(rec.avail!==null?" i kraj do "+el("gEnd").value:"")+": <strong>"+rec.R+" "+pl(rec.R,"kolo","kola","kola")+" · playoff "+rec.P+"</strong></p>";
+    var why=[];
+    var bigger=rec.P<32?rec.P*2:0;
+    var fullTxt=fmt(Math.min(rec.fullP,0.999)*100,0);
+    var rk=Math.floor(rec.P/4);
+    why.push("<strong>Playoff "+rec.P+"</strong>: iz Glavne "+(rk===1?"ide 1":"idu "+rk)+", iz Repasaža "+(rec.P-rk)
+      +". Kad repasaž kupi "+BUY_TXT[String(buy)]+" ispalih, Repasaž ga napuni u "+(rec.fullP>=0.995?"skoro svakom turniru":fullTxt+"% turnira")+"."
+      +(bigger?(bigger>Math.max(4,Math.floor(N/2))?" Playoff "+bigger+" bio bi više od pola ekipa.":" Playoff "+bigger+" bi se prečesto igrao s praznim mjestima."):""));
+    // Kratak svicarac: playoff ili dvije partije po kolu pojedu vecer, pa se kaze sto bi dalo vise kola
+    var altTxt="";
+    if(rec.avail!==null&&rec.R<=4&&(opt===3||m===2)){
+      var altOpt=1,alt=recommend(N,1,G,buy,altOpt,startMin,endMin);
+      if(alt.fits&&alt.R>rec.R){
+        var what=[];
+        if(altOpt!==opt)what.push("1 partijom u playoffu");
+        if(m===2)what.push("1 partijom po kolu");
+        altTxt=" S "+what.join(" i ")+" stane "+alt.R+" "+pl(alt.R,"kolo","kola","kola")+".";
+      }
+    }
+    if(rec.avail!==null){
+      var dRec=gxDuration(rec.R,m,G,rec.P,opt);
+      var t1=(startMin!=null)?"kraj oko "+clock(startMin,dRec.total.avg):"";
+      if(!rec.fits)why.push("<strong>Ni 2 kola ne stanu do "+el("gEnd").value+"</strong>: "+t1+". Sam playoff traje oko "+durLabel(dRec.po.avg)+"."
+        +(altTxt||" Kreni ranije ili skrati partiju."));
+      else if(altTxt)why.push("<strong>Za švicarac ostaje malo vremena</strong>: "+t1+", a sam playoff traje oko "+durLabel(dRec.po.avg)+"."+altTxt);
+      else if(altTxt){}
+      else if(rec.R===rec.cap)why.push("<strong>"+rec.R+" kola</strong>: "+t1+". Više kola ne treba: od 2. kola nakon svakog ispada barem 2 ekipe, a ispasti ih može "+(N-Math.floor(rec.P/4))+".");
+      else{
+        var dNext=gxDuration(rec.R+1,m,G,rec.P,opt);
+        why.push("<strong>"+rec.R+" kola</strong> je najviše što stane: "+t1+". S "+(rec.R+1)+" kola kraj bi bio oko "+clock(startMin,dNext.total.avg)+". Više kola znači sporije ispadanje i bolju šansu za one koji ispadnu rano.");
+      }
+    }
+    if(first){
+      if(worstBE===Infinity)why.push("<strong>Cijena repasaža</strong>: uz ove postavke kupnja se isplati pri svakoj cijeni, jer novac od repasaža ide u nagradni fond.");
+      else why.push("<strong>Cijena repasaža do "+eur(Math.floor(worstBE))+"</strong>: do te cijene kupnja se isplati u svakom kolu, i ekipama koje ispadnu rano, uz kotizaciju "+fee+" € i "+BUY_TXT[String(buy)]+" kupaca."+(cur?"":" Računato za trenutne postavke."));
+    }
+    adv+='<ul class="adv-why">'+why.map(function(x){return "<li>"+x+"</li>";}).join("")+"</ul>";
+    if(!cur&&rec.fits)adv+='<button type="button" id="gxApply">Postavi '+rec.R+" kola i playoff "+rec.P+"</button>";
+
+    var steps=[
+      "Format <strong>Švicarac + playoff</strong>",
+      "Broj kola <strong>"+R+"</strong>, Partija po kolu <strong>"+m+"</strong>, Vrijeme partije <strong>"+G+" min</strong>",
+      "Ekipa u playoffu <strong>"+P+"</strong>; u svakoj rundi i za 3. mjesto <strong>"+boLabel(opt)+"</strong>"
+        +" (Novi turnir sam ponudi druge brojeve, promijeni ih)",
+      "Repasaž <strong>Da</strong>, cijena <strong>"+price+" €</strong> po ekipi",
+      "Najveći broj ekipa prazno ili barem "+P+". Kola objavljuješ ti (Automatska kola ne idu s repasažom), a prijave se zatvaraju kad turnir počne."
+    ];
+    adv+='<h3>U aplikaciji, Novi turnir</h3><ol class="steps">'+steps.map(function(x){return "<li>"+x+"</li>";}).join("")+"</ol>";
+    var lastDrop=sch.rows[R-1].drops;
+    var flow=[
+      "1. kolo igraju svi, nitko ne ispada.",
+      "Od 2. kola nakon svakog kola ispadaju zadnji u Glavnoj (po bodovima, pa razlici), koliko piše u tablici ispod.",
+      "Ispalima ponudi repasaž prije nego objaviš sljedeće kolo. Tko plati, igra od sljedećeg kola u Repasažu i nosi bodove i razliku iz Glavne.",
+      (lastDrop?(lastDrop===1?"I ekipa koja ispadne u zadnjem kolu može platiti: ulazi":"I "+lastDrop+" "+pl(lastDrop,"ekipa","ekipe","ekipa")+" koje ispadnu u zadnjem kolu mogu platiti: ulaze")+" u poredak Repasaža bez igranja.":""),
+      "U playoff "+(keep===1?"ide 1 ekipa":"idu "+keep+" "+pl(keep,"ekipa","ekipe","ekipa"))+" iz Glavne (besplatno, prvi su nositelji) i "+pl(fromB,"prva","prve","prvih")+" "+fromB+" iz Repasaža."
+    ];
+    adv+='<h3>Na turniru</h3><ul class="steps">'+flow.filter(Boolean).map(function(x){return "<li>"+x+"</li>";}).join("")+"</ul>";
+    el("gxAdvice").innerHTML='<h2>Kako postaviti</h2><div class="adv">'+adv+"</div>";
+    var ap=el("gxApply");
+    if(ap)ap.addEventListener("click",function(){
+      el("gR").value=rec.R;gs.P=rec.P;syncSeg("gsP","P");queue();
+    });
+
+    // ---- plocice: isplati li se ----
+    function tile(id,w,label){
+      if(!w||w.po===undefined){el(id).textContent="—";el(id+"s").innerHTML="&nbsp;";el(id+"k").textContent=label;return;}
+      el(id+"k").textContent=label;
+      el(id).innerHTML=pct(w.po).replace("<","&lt;").replace("%","<small>%</small>");
+      el(id+"s").innerHTML="u playoff · vrati u prosjeku <strong style=\"color:var(--"+(w.ev>=price?"felt":"bad")+")\">"+eur(w.ev)+"</strong> za "+price+" €";
+    }
+    tile("gx1",first,first?"Ispadne prva (nakon "+first.kolo+". kola) i plati":"Ispadne prva i plati");
+    tile("gx2",last,last?"Ispadne zadnja (nakon "+last.kolo+". kola) i plati":"Ispadne zadnja i plati");
+    el("gx3").innerHTML=fmt(sold)+"<small> kom</small>";
+    el("gx3s").textContent="od "+dropsTotal+" ispalih · organizatoru "+eur(sold*price*cut);
+
+    // ---- tablica kolo po kolo ----
+    var html="";
+    for(k=1;k<=R;k++){
+      var row=sch.rows[k-1],w2=null;
+      for(i=0;i<win.length;i++)if(win[i].kolo===k)w2=win[i];
+      var bp=k===1?"—":fmt(st.bPlay[k]/T,0);
+      var cells="<td>"+k+". kolo</td><td>"+row.playing+"</td><td"+(k===1?' class="dim"':"")+">"+bp+"</td><td>"+(row.drops||'<span class="dim">0</span>')+"</td>";
+      if(!w2||w2.po===undefined){
+        html+="<tr>"+cells+'<td colspan="5" class="dim" style="text-align:left;font-family:var(--f-body)">nitko ne ispada</td></tr>';
+        continue;
+      }
+      var bw=Math.round(w2.po*52);
+      var evOk=w2.ev>=price;
+      var be=w2.breakEven===Infinity?"uvijek":w2.breakEven>=100?"100+ €":eur(Math.floor(w2.breakEven));
+      cells+="<td>"+fmt(w2.pts,1)+"</td>"
+        +'<td><span class="bar" style="width:'+bw+'px"></span>'+pct(w2.po).replace("<","&lt;")+"</td>"
+        +"<td>"+pct1(w2.p1).replace("<","&lt;")+"</td>"
+        +'<td style="color:var(--'+(evOk?"felt":"bad")+');font-weight:600">'+eur(w2.ev)+"</td>"
+        +"<td>"+be+"</td>";
+      html+="<tr>"+cells+"</tr>";
+    }
+    html+='<tr class="grp"><td colspan="9">Ostali u Glavnoj nakon '+R+". kola: "+sch.left+" "+pl(sch.left,"ekipa","ekipe","ekipa")+", u playoff "+(sch.left===1?"ide":"idu")+" besplatno</td></tr>";
+    html+='<tr><td>Glavna</td><td>'+sch.left+'</td><td class="dim">—</td><td class="dim">—</td><td class="dim">—</td><td><span class="bar" style="width:52px"></span>100%</td><td>'
+      +pct1(st.aN?st.aP1/st.aN:0)+"</td><td>"+eur(aEv)+'</td><td class="dim">—</td></tr>';
+    el("gxRows").innerHTML=html;
+    el("gxRowsHint").innerHTML="Stupci od <em>Ispali imaju</em> nadalje su za ekipu koja ispadne nakon tog kola i odmah plati repasaž. "
+      +"<em>Ispali imaju</em> su prosječni bodovi ispalih ("+(m===1?"bod je pobjeda":"bod je dobivena partija")+"). "
+      +(st.cutN>T*0.2?"Za playoff iz Repasaža obično treba oko "+fmt(st.cutPts/st.cutN,0)+" "+pl(Math.round(st.cutPts/st.cutN),"bod","boda","bodova")+" od "+(R*m)+" mogućih. ":"Repasaž je obično manji od "+fromB+", pa u playoff ide svaka ekipa koja plati. ")
+      +"Ekipa koja ne plati repasaž ispada iz turnira, pa je njena šansa 0.";
+
+    // ---- napomene ----
+    var notes=[];
+    if(N<P)notes.push(["bad","<strong>Manje ekipa nego mjesta u playoffu.</strong> Za playoff "+P+" treba barem "+P+" ekipa."]);
+    var zeroK=[];
+    for(k=2;k<=R;k++)if(!sch.rows[k-1].drops)zeroK.push(k);
+    if(zeroK.length&&N>=P)notes.push(["warn","<strong>Previše kola za ovoliko ekipa.</strong> Nakon "+koloList(zeroK)+" kola nitko ne ispada, jer od 2. kola svako ispadanje ima barem 2 ekipe, a ispasti ih može samo "+Math.max(0,N-keep)+". Takva kola samo produlje večer."]);
+    if(fullRate<0.9&&N>=P)notes.push(["warn","<strong>Playoff se često ne napuni.</strong> U "+Math.round((1-fullRate)*100)+"% turnira repasaž kupi manje od "+fromB+" ekipa, pa playoff u prosjeku ima "+fmt(st.poSize/T)+" ekipa, a prazna mjesta su slobodni prolazi za najbolje nositelje. Smanji playoff ili računaj s više kupaca."]);
+    if(first&&first.ev<price)notes.push(["warn","<strong>Rano ispalima se repasaž ne isplati.</strong> Ekipa koja ispadne nakon "+first.kolo+". kola i plati "+price+" € vrati u prosjeku "+eur(first.ev)+". Pojeftini repasaž, povećaj playoff ili igraj više kola."]);
+    if(startMin!=null&&endMin!=null){
+      var avail=((endMin-startMin)%1440+1440)%1440||1440;
+      if(dur.total.avg>avail)notes.push(["bad","<strong>Ne stane do "+el("gEnd").value+".</strong> Turnir traje oko "+durLabel(dur.total.avg)+", pa je kraj oko "+clock(startMin,dur.total.avg)+"."]);
+    }
+    var drop1=sch.rows.length>1?sch.rows[1].drops:0;
+    if(drop1>N/3)notes.push(["warn","<strong>Glavna se prebrzo prazni.</strong> Već nakon 2. kola ispada "+drop1+" od "+N+" ekipa. Dodaj kola ako stanu."]);
+    el("gxNotes").innerHTML=noteHtml(notes);
+
+    // ---- trajanje ----
+    var poR=dur.bo.length;
+    el("gxTime").innerHTML=
+       '<div><div class="k">Švicarac</div><div class="v">'+durLabel(dur.swiss)+"</div></div>"
+      +'<div><div class="k">Playoff</div><div class="v">≈ '+durLabel(dur.po.avg)+"</div></div>"
+      +'<div><div class="k">Pauze</div><div class="v">'+durLabel(dur.breaks)+"</div></div>"
+      +'<div><div class="k">Ukupno</div><div class="v">≈ '+durLabel(dur.total.avg)+"</div></div>";
+    var names=[];
+    for(var tm=P;tm>=2;tm/=2)names.push(tm===2?"finale":"1/"+(tm/2)+" finala");
+    var th=R+" "+pl(R,"kolo","kola","kola")+" × "+m+" "+pl(m,"partija","partije","partija")+" × "+G+" min, pa playoff ("+names.map(function(nm,ix){return nm+" "+boLabel(dur.bo[ix]);}).join(", ")+", za 3. mjesto "+boLabel(dur.third)+" uz finale): "
+      +(dur.games.min===dur.games.max?dur.games.min+" "+pl(dur.games.min,"partija","partije","partija"):fmt(dur.games.avg,1)+" partija u prosjeku, od "+dur.games.min+" do "+dur.games.max)+". Pauza "+BREAK+" min poslije svakog kola i runde osim zadnje. "
+      +"Kao Trajanje turnira u Novom turniru.";
+    if(startMin!=null)th+=" Početak "+el("gStart").value+", kraj oko "+clock(startMin,dur.total.avg)
+      +(dur.total.min===dur.total.max?".":" (najranije "+clock(startMin,dur.total.min)+", najkasnije "+clock(startMin,dur.total.max)+").");
+    el("gxTimeHint").textContent=th;
+
+    // ---- novac ----
+    var fees=N*fee,rep=sold*price,fund=(1-cut)*(fees+rep);
+    el("gxMoney").innerHTML=
+       '<div><div class="k">Kotizacije</div><div class="v">'+eur(fees)+"</div></div>"
+      +'<div><div class="k">Repasaži</div><div class="v">'+eur(rep)+"</div></div>"
+      +'<div><div class="k">Organizatoru ('+Math.round(cut*100)+'%)</div><div class="v">'+eur(cut*(fees+rep))+"</div></div>"
+      +'<div><div class="k">Nagradni fond</div><div class="v">'+eur(fund)+"</div></div>";
+    el("gxMoneyHint").textContent="Nagradni fond su kotizacije i repasaži bez udjela organizatora, podijeljeni 50/30/20 na prva tri mjesta: "
+      +eur(fund*SPLIT[0])+", "+eur(fund*SPLIT[1])+" i "+eur(fund*SPLIT[2])+". Od samih repasaža organizatoru ide "+eur(rep*cut)+". Prodanih repasaža je prosjek; kupaca bude i manje i više.";
+  }
+
+  function syncSeg(segId,key){
+    var list=el(segId).querySelectorAll("button");
+    for(var i=0;i<list.length;i++){
+      var v=list[i].getAttribute("data-v");
+      list[i].setAttribute("aria-pressed",String(parseFloat(v)===gs[key]));
+    }
+  }
+
+  var timer=null;
+  function run(){
+    try{compute();}
+    catch(err){
+      el("gxNotes").innerHTML=noteHtml([["bad","<strong>Greška u računu:</strong> "+String(err&&err.message||err)+"."]]);
+    }
+    el("gxRes").classList.remove("busy");
+  }
+  function queue(){
+    if(timer)clearTimeout(timer);
+    el("gxRes").classList.add("busy");
+    timer=setTimeout(function(){timer=null;requestAnimationFrame(function(){setTimeout(run,0);});},220);
+  }
+
+  ["gN","gR","gG","gPrice","gFee","gCut","gStart","gEnd"].forEach(function(id){
+    el(id).addEventListener("input",queue);
+    el(id).addEventListener("change",queue);
+  });
+  [["gsP","P"],["gsM","m"],["gsBuy","buy"],["gsBo","bo"]].forEach(function(p){
+    var seg=el(p[0]);
+    seg.addEventListener("click",function(e){
+      var b=e.target&&e.target.closest?e.target.closest("button"):null;
+      if(!b||!seg.contains(b))return;
+      var v=b.getAttribute("data-v");
+      gs[p[1]]=parseFloat(v);
+      syncSeg(p[0],p[1]);
+      queue();
+    });
+    syncSeg(p[0],p[1]);
+  });
+  el("gxRecR").addEventListener("click",function(){
+    var r=recommend(readInt("gN",48,4,128),gs.m,readInt("gG",35,10,90),gs.buy,gs.bo,parseHM(el("gStart").value),parseHM(el("gEnd").value));
+    el("gR").value=r.R;gs.P=r.P;syncSeg("gsP","P");queue();
+  });
+  el("gxForm").addEventListener("submit",function(e){e.preventDefault();});
+
+  // Dva modela na jednoj stranici: Glavna i Repasaz (u aplikaciji) i stari prijedlog s porazima, koji se
+  // racuna tek kad se otvori, jer mu racun traje oko sekunde.
+  var oldStarted=false;
+  function showMode(v){
+    el("viewGx").hidden=v!=="gx";
+    el("viewOld").hidden=v!=="old";
+    var list=el("segMode").querySelectorAll("button");
+    for(var i=0;i<list.length;i++)list[i].setAttribute("aria-pressed",String(list[i].getAttribute("data-v")===v));
+    if(v==="old"&&!oldStarted&&window.kalkulatorPorazi){oldStarted=true;window.kalkulatorPorazi();}
+    if(history.replaceState)history.replaceState(null,"",v==="old"?"#porazi":location.pathname+location.search);
+  }
+  el("segMode").addEventListener("click",function(e){
+    var b=e.target&&e.target.closest?e.target.closest("button"):null;
+    if(b)showMode(b.getAttribute("data-v"));
+  });
+  showMode(location.hash==="#porazi"?"old":"gx");
+
+  if(typeof window!=="undefined")window.gxTest={schedule:gxSchedule,places:gxPlaces,sim:gxSim,duration:gxDuration,recommend:recommend};
   run();
 })();
 </script>
