@@ -14,6 +14,7 @@ import {koloTeams, TOO_FEW_TEAMS} from "@/app/_lib/tournamentDay";
 import {dayClosed, dayEntries, runStartSwitch, windowOf} from "./day";
 import {lockTournament} from "./lock";
 import {TOURNAMENT_NOT_FOUND} from "./tournaments";
+import {notPlayableError, playable} from "@/app/_lib/tournamentFormat";
 
 // A tournament's Kolos (Turniri · Kola). A Kolo is made as a draft only the admins see (Skica Kola N): Kolo 1 drawn
 // at random whenever the admin wants it (sign-ups open or closed, before or after Okupljanje and Početak), every later
@@ -142,6 +143,9 @@ export async function makeKoloDraft(tournamentId: number, {redo = false, smoking
     const t = await tx.tournament.findUnique({where: {tournament_id: tournamentId}});
     if (!t) throw new NotFoundError(TOURNAMENT_NOT_FOUND);
     if (t.cancelled_at) throw new InvalidResultError("Turnir je otkazan.");
+    // Švicarac + playoff is made and signed up for, but its A and B and playoff aren't built yet (phase 2, DECISIONS
+    // 155): its Kolos are refused rather than played as a plain Swiss
+    if (!playable(t.format)) throw new InvalidResultError(notPlayableError(t.format));
 
     const rounds = await tournamentRounds(tx, tournamentId);
     const last = lastPublished(rounds);

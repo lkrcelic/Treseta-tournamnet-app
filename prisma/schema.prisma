@@ -193,6 +193,16 @@ model Tournament {
   score_threshold    Int       @default(41)
   // Kraj partije: "s ovim dosta" or "na prolaz"; every Kolo's tables take it when the Kolo is made
   match_end          MatchEnd  @default(S_OVIM_DOSTA)
+  // Format turnira (Bela's DECISIONS 157, _lib/tournamentFormat.ts): SWISS for every tournament made before. The rest
+  // is Švicarac + playoff's and empty for Švicarac (CHECK constraints in the migration script): Ekipa u playoffu (4, 8,
+  // 16 or 32), Repasaž and its price in euros per team (0 without one), and the games of a playoff match (odd, 1-9) in
+  // each round, the first round first and the final last, and in the match for 3rd place
+  format             TournamentFormat @default(SWISS)
+  playoff_size       Int?
+  repechage          Boolean   @default(false)
+  repechage_fee      Int       @default(0)
+  playoff_best_of    Int[]     @default([])
+  third_place_best_of Int?
   // Najveći broj ekipa; null = no limit. Teams over it wait on the waiting list
   max_teams          Int?
   // Kotizacija po ekipi in whole euros; 0 = "Bez stresa, bez obveza". Per player until 14.12.2026, when every amount
@@ -656,6 +666,14 @@ model TournamentTeam {
 
   @@id([tournament_id, team_id])
   @@index([team_id])
+}
+
+// Format turnira (Bela's DECISIONS 157). Grupe + playoff and Playoff are coming: the server refuses them until then
+enum TournamentFormat {
+  SWISS
+  SWISS_PLAYOFF
+  GROUPS_PLAYOFF
+  PLAYOFF
 }
 
 enum TournamentEntryStatus {

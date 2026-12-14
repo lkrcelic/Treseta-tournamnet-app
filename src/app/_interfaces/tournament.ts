@@ -12,6 +12,7 @@ import {isValidPhone, PHONE_ERROR} from "@/app/_lib/phone";
 import {MATCH_ENDS, type MatchEnd} from "@/app/_lib/game/scoring";
 import {TIME_ERROR, tournamentTimesErrors} from "@/app/_lib/tournamentDay";
 import {SmokingTablesValidation} from "@/app/_interfaces/smoking";
+import {formatErrors, normalizeFormat, PLAYOFF_SIZES, type FormatSettings, type TournamentFormat} from "@/app/_lib/tournamentFormat";
 
 // Turniri: what the admin sends to create or change a tournament, what a player sends to sign a team up, and what the
 // tournament API answers with.
@@ -37,7 +38,9 @@ const PrizeValidation = z.object({
 });
 
 // Novi turnir and Podaci send the whole form; an empty text field is null. Okupljanje and Početak are required, the
-// gathering before the start (tournamentTimesErrors)
+// gathering before the start (tournamentTimesErrors). The format (DECISIONS 157) travels as one: with format the rest of
+// its settings are read, checked against Broj kola and Najveći broj ekipa (formatErrors) and stored; without it (a form
+// that doesn't know formats yet) a new tournament is Švicarac and a changed one keeps its format.
 export const TournamentRequestValidation = z
   .object({
   name: z.string({required_error: TOURNAMENT_NAME_REQUIRED}).trim().min(1, TOURNAMENT_NAME_REQUIRED).max(100, "Naziv turnira može imati najviše 100 znakova."),
@@ -70,6 +73,15 @@ export const TournamentRequestValidation = z
   hide_entries: z.boolean().default(false),
   // Telefon organizatora: required for a new tournament (checked by the service); an old one may stay without
   organizer_phone: z.string().trim().max(30).refine((v) => v === "" || isValidPhone(v), PHONE_ERROR).nullable().default(null),
+  format: z.enum(["SWISS", "SWISS_PLAYOFF", "GROUPS_PLAYOFF", "PLAYOFF"]).optional(),
+  // Ekipa u playoffu (4, 8, 16, 32)
+  playoff_size: z.number().int().nullable().optional(),
+  // Repasaž and its price in euros per team
+  repechage: z.boolean().optional(),
+  repechage_fee: z.number().int().optional(),
+  // the games of a playoff match in each round (the first first, the final last) and for 3rd place
+  playoff_best_of: z.array(z.number().int()).max(PLAYOFF_SIZES.length + 1).optional(),
+  third_place_best_of: z.number().int().nullable().optional(),
   })
   .superRefine((b, ctx) => {
     // a time in the wrong format is already refused by its field
@@ -78,7 +90,26 @@ export const TournamentRequestValidation = z
     if (e.start === TIME_ERROR) delete e.start;
     if (e.gathering) ctx.addIssue({code: z.ZodIssueCode.custom, path: ["gathering_time"], message: e.gathering});
     if (e.start) ctx.addIssue({code: z.ZodIssueCode.custom, path: ["start_time"], message: e.start});
+    const format = formatOfRequest(b);
+    if (format) {
+      for (const [path, message] of Object.entries(formatErrors(format, {rounds: b.rounds, maxTeams: b.max_teams}))) {
+        ctx.addIssue({code: z.ZodIssueCode.custom, path: [path], message});
+      }
+    }
   });
+
+// The format the request sets (normalized: Švicarac keeps no playoff), or null when it doesn't send one
+export function formatOfRequest(r: Pick<TournamentRequest, "format" | "playoff_size" | "repechage" | "repechage_fee" | "playoff_best_of" | "third_place_best_of">): FormatSettings | null {
+  if (!r.format) return null;
+  return normalizeFormat({
+    format: r.format,
+    playoff_size: r.playoff_size ?? null,
+    repechage: r.repechage ?? false,
+    repechage_fee: r.repechage_fee ?? 0,
+    playoff_best_of: r.playoff_best_of ?? [],
+    third_place_best_of: r.third_place_best_of ?? null,
+  });
+}
 
 // written out by hand: with strict off, z.infer would make every field optional
 export type TournamentRequest = {
@@ -101,6 +132,13 @@ export type TournamentRequest = {
   open_signups: boolean;
   hide_entries: boolean;
   organizer_phone: string | null;
+  // Format turnira; left out: as it is (a new tournament: Švicarac)
+  format?: TournamentFormat;
+  playoff_size?: number | null;
+  repechage?: boolean;
+  repechage_fee?: number;
+  playoff_best_of?: number[];
+  third_place_best_of?: number | null;
 };
 
 export const ORGANIZER_PHONE_REQUIRED = "Upiši telefon organizatora. Igrači ga zovu ako kasne.";
@@ -222,6 +260,14 @@ export type TournamentCard = {
   open_signups: boolean;
   // Sakrij broj prijava, as the admin set it (DECISIONS #93)
   hide_entries: boolean;
+  // Format turnira (DECISIONS 157): Švicarac, or Švicarac + playoff with Ekipa u playoffu, Repasaž and its price per
+  // team, and the games of the playoff's matches (_lib/tournamentFormat.ts's FormatSettings)
+  format: TournamentFormat;
+  playoff_size: number | null;
+  repechage: boolean;
+  repechage_fee: number;
+  playoff_best_of: number[];
+  third_place_best_of: number | null;
   // this viewer doesn't see the count nor the list now: teams, waiting, players and avatars are 0 / empty and entries
   // empty, so nothing on the page can tell how full it is (max_teams stays: the limit alone tells nothing)
   entries_hidden: boolean;

@@ -15,7 +15,8 @@ import {teamLabel} from "@/app/_lib/bye";
 import {lastKoloMade, publishedKolaError, signUpsCloseWithSwitch, signUpsOpenNow} from "@/app/_lib/tournaments";
 import {playersInOtherEntries, rebalance} from "@/app/_lib/tournamentEntries";
 import {normalizePhone} from "@/app/_lib/phone";
-import {ORGANIZER_PHONE_REQUIRED} from "@/app/_interfaces/tournament";
+import {formatOfRequest, ORGANIZER_PHONE_REQUIRED} from "@/app/_interfaces/tournament";
+import {FORMAT_LOCKED, formatErrors, FormatSettings, formatSettingsOf, lockedFormatChanged, SWISS_SETTINGS} from "@/app/_lib/tournamentFormat";
 import {lockTournament} from "./lock";
 import {fillPlaces} from "./day";
 import {loadSnapshot, loadSnapshots, Snapshot} from "./load";
@@ -56,6 +57,13 @@ function fields(r: TournamentRequest) {
   };
 }
 
+// Refuses a format that doesn't go with the tournament's Broj kola and Najveći broj ekipa (the request is checked by
+// TournamentRequestValidation already; this holds for whatever calls the service, and for a form that sends no format)
+function assertFormat(format: FormatSettings, rounds: number, maxTeams: number | null) {
+  const wrong = Object.values(formatErrors(format, {rounds, maxTeams}))[0];
+  if (wrong) throw new InvalidResultError(wrong);
+}
+
 async function savePrizes(tx: Tx, tournamentId: number, prizes: TournamentRequest["prizes"]) {
   await tx.tournamentPrize.deleteMany({where: {tournament_id: tournamentId}});
   if (prizes.length === 0) return;
@@ -64,12 +72,15 @@ async function savePrizes(tx: Tx, tournamentId: number, prizes: TournamentReques
   });
 }
 
-// Novi turnir: it is published at once, with sign-ups open. The organizer's phone is required.
+// Novi turnir: it is published at once, with sign-ups open. The organizer's phone is required. Without a format it is
+// Švicarac.
 export async function createTournament(request: TournamentRequest, createdBy: number): Promise<number> {
   if (!normalizePhone(request.organizer_phone)) throw new InvalidResultError(ORGANIZER_PHONE_REQUIRED);
+  const format = formatOfRequest(request) ?? SWISS_SETTINGS;
+  assertFormat(format, request.rounds, request.max_teams);
   return prisma.$transaction(async (tx) => {
     // whose tournament it is, written once and never changed (ownership.ts)
-    const t = await tx.tournament.create({data: {...fields(request), created_by: createdBy}, select: {tournament_id: true}});
+    const t = await tx.tournament.create({data: {...fields(request), ...format, created_by: createdBy}, select: {tournament_id: true}});
     await savePrizes(tx, t.tournament_id, request.prizes);
     return t.tournament_id;
   }).catch(locationRefused);
@@ -94,7 +105,8 @@ export async function dropDrafts(tx: Tx, tournamentId: number, above = 0) {
 // again). Once it has started, and after it is over, everything but the date: Partija po kolu and Vrijeme
 // partije hold for the Kolos made from then on (the next Kolo's draft is made again), Broj kola goes down only to the
 // Kolos already published (so the admin can end it early), and a higher limit lets confirmed waiting teams in. A
-// phone once given can't be emptied.
+// phone once given can't be emptied. The format (DECISIONS 157): a request without one keeps the tournament's; once Kolo
+// 1 is out the format, the playoff's size and the repasaž stay, and only the games of the playoff's matches change.
 export async function updateTournament(id: number, request: TournamentRequest): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await lockTournament(tx, id);
@@ -103,6 +115,10 @@ export async function updateTournament(id: number, request: TournamentRequest): 
     if (t.cancelled_at) throw new InvalidResultError("Turnir je otkazan.");
     const next = fields(request);
     if (t.organizer_phone && !next.organizer_phone) throw new InvalidResultError(ORGANIZER_PHONE_REQUIRED);
+    const before = formatSettingsOf(t);
+    const format = formatOfRequest(request) ?? before;
+    assertFormat(format, next.rounds, next.max_teams);
+    if (t.started_at && lockedFormatChanged(before, format)) throw new InvalidResultError(FORMAT_LOCKED);
 
     if (t.started_at) {
       if (next.date.getTime() !== t.date.getTime()) throw new InvalidResultError(STARTED_LOCKED);
@@ -130,7 +146,7 @@ export async function updateTournament(id: number, request: TournamentRequest): 
     // Otvorene prijave switched off while the tournament is played: the sign-ups close with it, because a started
     // tournament may not keep them open (Tournament_started_check) — the row would be refused by the database
     const closes = signUpsCloseWithSwitch({started: t.started_at != null, registrationsOpen: t.registrations_open, openSignupsAfter: next.open_signups});
-    await tx.tournament.update({where: {tournament_id: id}, data: {...next, ...(closes && {registrations_open: false})}});
+    await tx.tournament.update({where: {tournament_id: id}, data: {...next, ...format, ...(closes && {registrations_open: false})}});
     await savePrizes(tx, id, request.prizes);
     if (next.max_teams !== t.max_teams) {
       if (!t.started_at && !t.arrival_closed_at) await applyLimit(tx, id, next.max_teams);

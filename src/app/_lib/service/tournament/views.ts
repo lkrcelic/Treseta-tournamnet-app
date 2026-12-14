@@ -25,6 +25,7 @@ import {arrivalPhase, DayEntry, isTournamentDay, koloTeams, startSwitch, TOO_FEW
 import {tableState} from "@/app/_lib/tableState";
 import {dayClosed, windowOf} from "./day";
 import {LoadedEntry, LoadedPlayer, LoadedTable, Snapshot, tableStarted} from "./load";
+import {formatSettingsOf} from "@/app/_lib/tournamentFormat";
 
 // The tournament API's answers, built from a snapshot (load.ts) for the viewer: the username of every player (it is
 // public, #88, so a logged-out visitor sees it too), the ratings only for someone logged in, and the viewer's own
@@ -178,6 +179,7 @@ export function cardView(s: Snapshot, viewer: Viewer | null): TournamentCard {
     auto_publish: t.auto_publish,
     open_signups: t.open_signups,
     hide_entries: t.hide_entries,
+    ...formatSettingsOf(t),
     entries_hidden: hidden,
     // whether a team can still sign up right now: before the start as ever, and during a tournament with Otvorene
     // prijave until its last Kolo is made (DECISIONS #88)
