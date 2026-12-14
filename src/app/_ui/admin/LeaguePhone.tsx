@@ -131,7 +131,7 @@ export default function LeaguePhone({leagueId, view}: {leagueId: number; view: T
 }
 
 // The navy Novo kolo card: tonight and how many teams play, the ones that are here (Bela's DECISIONS 146);
-// before Novo kolo opens, its night and when it opens (DECISIONS 153)
+// before the night's Okupljanje, its night and when the Okupljanje is (DECISIONS 153, 154)
 function NewRoundCard({leagueId, teams}: {leagueId: number; teams: LeagueTeam[] | null}) {
   const tonight = useMemo(() => leagueNightString(), []);
   const [arrivals, setArrivals] = useState<LeagueArrivals | null | undefined>(undefined);
@@ -174,7 +174,7 @@ function NewRoundCard({leagueId, teams}: {leagueId: number; teams: LeagueTeam[] 
         </Box>
         <Box component="span" sx={{fontSize: 14, color: color.cream, ...ellipsis}}>
           {arrivals?.opens
-            ? `${nightLabel(arrivals.night)} · otvara se u ${leagueClock(new Date(arrivals.opens))}`
+            ? `${nightLabel(arrivals.night)} · okupljanje u ${leagueClock(new Date(arrivals.opens))}`
             : `${nightLabel(tonight)}${playing != null ? ` · ${count(playing, NOUN.ekipa)} igra` : ""}`}
         </Box>
       </Box>

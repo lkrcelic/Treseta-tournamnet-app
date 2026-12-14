@@ -120,11 +120,11 @@ export function notHereRefusal(names: readonly string[]): string {
   return `Kolo nije kreirano: ${list} ${sorted.length > 1 ? "nisu tu" : "nije tu"}. Potvrdi dolazak ekipe koja je došla.`;
 }
 
-// Novo kolo opens with the night's Okupljanje (DECISIONS 153), as a team's Tu smo does: before it the admin can't confirm
-// a team nor make a Kolo, and the screen shows the night it waits for. tonight: tonight's night (YYYY-MM-DD); planned:
-// the league's first night in Datumi from tonight on, with its window (null: none, so a league that doesn't plan its
-// nights in Datumi plays any night, as in 146). A night in Datumi without a start time opens on its day, from 08:00.
-// opens: when it opens (null: it is open now).
+// Novo kolo's Dolazak and Kreiraj kolo open with the night's Okupljanje (DECISIONS 153, 154), as a team's Tu smo does:
+// before it the admin can't confirm a team nor make a Kolo, but the screen already shows the night it waits for, whose
+// list and settings can be changed. tonight: tonight's night (YYYY-MM-DD); planned: the league's first night in Datumi
+// from tonight on, with its window (null: none, so a league that doesn't plan its nights in Datumi plays any night, as
+// in 146). A night in Datumi without a start time opens on its day, from 08:00. opens: when it opens (null: it is open).
 export type NovoKoloNight = {night: string; window: LeagueArrivalWindow | null; opens: Date | null};
 
 export function novoKoloNight(tonight: string, planned: {night: string; window: LeagueArrivalWindow | null} | null, now: Date): NovoKoloNight {
@@ -134,17 +134,25 @@ export function novoKoloNight(tonight: string, planned: {night: string; window: 
   return {night: planned.night, window: planned.window, opens: planned.window?.opens ?? leagueMoment(planned.night, morning)};
 }
 
-// Novo kolo before it opens: what it says over the screen (title and text) and the server's refusal. tonight: the night
-// it waits for is tonight's (else the league doesn't play tonight and it is a later night); timed: the night has an
+// Novo kolo before Dolazak and Kreiraj kolo open (DECISIONS 154): eyebrow, title and text of the dialog Kreiraj kolo
+// opens, the note on the screen, the title of a disabled Potvrdi dolazak and the server's refusal. tonight: the night it
+// waits for is tonight's (else the league doesn't play tonight and it is a later night); timed: the night has an
 // Okupljanje (its window), else it opens on its day.
-export function novoKoloClosed(night: string, opens: Date, tonight: boolean, timed: boolean): {eyebrow: string; title: string; text: string; refusal: string} {
+export function novoKoloClosed(
+  night: string,
+  opens: Date,
+  tonight: boolean,
+  timed: boolean
+): {eyebrow: string; title: string; text: string; note: string; wait: string; refusal: string} {
   const clock = leagueClock(opens);
   if (tonight) {
     return {
-      eyebrow: "Novo kolo se otvara s okupljanjem",
+      eyebrow: "Kolo se kreira od okupljanja",
       title: `Okupljanje u\u00a0${clock}`,
-      text: "Tada potvrđuješ dolaske i slažeš kolo. Treba ranije? Pomakni okupljanje u Datumima.",
-      refusal: `Novo kolo se otvara s okupljanjem u ${clock}.`,
+      text: "Tada potvrđuješ dolaske i kreiraš kolo. Treba ranije? Pomakni okupljanje u Datumima.",
+      note: "Dolaske potvrđuješ i kolo kreiraš od okupljanja.",
+      wait: `Dolazak od okupljanja u ${clock}`,
+      refusal: `Dolasci i kolo čekaju okupljanje u ${clock}.`,
     };
   }
   const day = nightLabel(night);
@@ -152,8 +160,10 @@ export function novoKoloClosed(night: string, opens: Date, tonight: boolean, tim
     eyebrow: "Liga večeras ne igra",
     // "u 18:30" stays on one line when the title wraps
     title: timed ? `Okupljanje ${day} u\u00a0${clock}` : `Sljedeća večer ${day}`,
-    text: `${timed ? "Tada" : "Tog dana"} potvrđuješ dolaske i slažeš kolo. Igra se večeras? Dodaj večer u Datumima.`,
+    text: `${timed ? "Tada" : "Tog dana"} potvrđuješ dolaske i kreiraš kolo. Igra se večeras? Dodaj večer u Datumima.`,
+    note: `Liga večeras ne igra, ovo je njezina sljedeća večer. Dolaske potvrđuješ i kolo kreiraš ${timed ? "od okupljanja" : "tog dana"}.`,
+    wait: timed ? `Dolazak od okupljanja, ${day} u ${clock}` : `Dolazak od ${day}`,
     // the day's label ends with its own full stop
-    refusal: `Liga večeras ne igra. Novo kolo se otvara ${timed ? `s okupljanjem, ${day} u ${clock}.` : day}`,
+    refusal: `Liga večeras ne igra. Dolasci i kolo čekaju ${timed ? `okupljanje, ${day} u ${clock}.` : `sljedeću večer, ${day}`}`,
   };
 }

@@ -177,16 +177,20 @@ test("Novo kolo opens with tonight's Okupljanje; on a day the league doesn't pla
   assert.deepEqual(novoKoloNight("2026-12-14", null, new Date("2026-12-14T13:00:00.000Z")), {night: "2026-12-14", window: null, opens: null});
 });
 
-test("closed Novo kolo says when it opens: tonight's Okupljanje, or the league's next night", () => {
+test("Novo kolo before Okupljanje says when Dolazak and Kreiraj kolo open: tonight's Okupljanje, or the league's next night (DECISIONS 154)", () => {
   const tonight = novoKoloClosed("2026-12-16", new Date("2026-12-16T17:30:00.000Z"), true, true);
   assert.equal(tonight.title, "Okupljanje u\u00a018:30");
-  assert.equal(tonight.refusal, "Novo kolo se otvara s okupljanjem u 18:30.");
+  assert.equal(tonight.wait, "Dolazak od okupljanja u 18:30");
+  assert.equal(tonight.refusal, "Dolasci i kolo čekaju okupljanje u 18:30.");
   assert.match(tonight.text, /Pomakni okupljanje u Datumima\.$/);
   const later = novoKoloClosed("2026-12-16", new Date("2026-12-16T17:30:00.000Z"), false, true);
   assert.equal(later.eyebrow, "Liga večeras ne igra");
   assert.equal(later.title, "Okupljanje sri 16. 12. u\u00a018:30");
-  assert.equal(later.refusal, "Liga večeras ne igra. Novo kolo se otvara s okupljanjem, sri 16. 12. u 18:30.");
+  assert.equal(later.wait, "Dolazak od okupljanja, sri 16. 12. u 18:30");
+  assert.equal(later.note, "Liga večeras ne igra, ovo je njezina sljedeća večer. Dolaske potvrđuješ i kolo kreiraš od okupljanja.");
+  assert.equal(later.refusal, "Liga večeras ne igra. Dolasci i kolo čekaju okupljanje, sri 16. 12. u 18:30.");
   const untimed = novoKoloClosed("2026-12-16", new Date("2026-12-16T07:00:00.000Z"), false, false);
   assert.equal(untimed.title, "Sljedeća večer sri 16. 12.");
-  assert.equal(untimed.refusal, "Liga večeras ne igra. Novo kolo se otvara sri 16. 12.");
+  assert.equal(untimed.wait, "Dolazak od sri 16. 12.");
+  assert.equal(untimed.refusal, "Liga večeras ne igra. Dolasci i kolo čekaju sljedeću večer, sri 16. 12.");
 });

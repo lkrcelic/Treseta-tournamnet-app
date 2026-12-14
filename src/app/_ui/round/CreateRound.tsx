@@ -9,7 +9,7 @@ import {updateCachedLeague} from "@/app/_hooks/useLeagues";
 import {LeagueArrivals, LeagueArrivalView} from "@/app/_interfaces/leagueArrival";
 import {leagueClock, leagueNightString} from "@/app/_lib/dates";
 import {novoKoloClosed} from "@/app/_lib/leagueArrival";
-import {TransitionLink} from "@/app/_lib/viewTransitions";
+import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {CreateRoundDraft, MAX_ROUNDS, MAX_WINDOW} from "@/app/_lib/createRoundDraft";
 import {onBeforeLogout} from "@/app/_utils/beforeLogout";
 import {FIRST_SMOKING_TABLES, smokingSummary} from "@/app/_lib/ui/smoking";
@@ -25,7 +25,7 @@ import {newRoundsLabel, publishedLabel, PublishedTonight, tonightRoundsDefault, 
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
 import {tablesFor} from "@/app/_lib/ui/tables";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {buttonBase, Card, EmptyState, ErrorNote, InfoNote, LoadingRows, OutlineButton, PrimaryButton, SearchInput, SectionLabel, Segmented, SolidButton, Stepper, SwitchRow, TeamLabel} from "@/app/_ui/sp";
+import {Card, EmptyState, ErrorNote, InfoNote, LoadingRows, OutlineButton, PrimaryButton, SearchInput, SectionLabel, Segmented, SolidButton, Stepper, SwitchRow, TeamLabel} from "@/app/_ui/sp";
 import useConferences from "@/app/_hooks/useConferences";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import EditCalendarRoundedIcon from "@mui/icons-material/EditCalendarRounded";
@@ -92,7 +92,16 @@ export function useCreateRound(
     onDraftWaiting,
     published = null,
     place = null,
-  }: {waiting?: WaitingDraft | null; onDraftWaiting?: () => void; published?: PublishedTonight | null; place?: CreatePlace | null} = {}
+    onOpenDates,
+  }: {
+    waiting?: WaitingDraft | null;
+    onDraftWaiting?: () => void;
+    published?: PublishedTonight | null;
+    place?: CreatePlace | null;
+    // Otvori Datume in the dialog Kreiraj kolo opens before the Okupljanje (the desktop's Upravljanje ligom switches to its
+    // Datumi; without it a link to ?view=dates)
+    onOpenDates?: () => void;
+  } = {}
 ) {
   const slot = place?.slot ?? null;
   // the admin's saves for this league (and place) go one after another
@@ -105,6 +114,8 @@ export function useCreateRound(
   // pair every conference on its own, so teams only meet teams of their conference; off until the admin turns it on
   const [withinConferences, setWithinConferences] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  // the dialog Kreiraj kolo opens before the night's Okupljanje (DECISIONS 154)
+  const [waitOpen, setWaitOpen] = useState(false);
   // null: nothing changed tonight
   const [draft, setDraft] = useState<CreateRoundDraft | null>(null);
   const [draftStatus, setDraftStatus] = useState<"loading" | "loadError" | "ready">("loading");
@@ -287,11 +298,13 @@ export function useCreateRound(
 
   // tonight's list on a night for selected teams (null: every team plays tonight)
   const list = useMemo(() => tonightList(arrivals), [arrivals]);
-  // Novo kolo opens with the night's Okupljanje (DECISIONS 153): until then it shows the night it waits for (on a day the
-  // league doesn't play, its next night in Datumi, with that night's list) and nothing on it can be changed
+  // Dolazak and Kreiraj kolo open with the night's Okupljanje (DECISIONS 153, 154): until then Novo kolo shows the night
+  // it waits for (on a day the league doesn't play, its next night in Datumi, with that night's list), whose list and
+  // settings change as usual
   const lock: NovoKoloLockView | null = arrivals?.opens
     ? {night: arrivals.night, opens: new Date(arrivals.opens), tonight: arrivals.night === leagueNightString(), timed: arrivals.window != null}
     : null;
+  const closed = lock ? novoKoloClosed(lock.night, lock.opens, lock.tonight, lock.timed) : null;
   // A team plays when it is here, also an inactive one; a team off
   // tonight's list neither (nightTeams)
   const isOn = (t: LeagueTeam) => playsTonight(t, arrivals?.teams[t.id], list);
@@ -323,8 +336,8 @@ export function useCreateRound(
     if (lock || (toHere && (!inList(t)))) return;
     switchArrivals([t.id], toHere);
   };
-  // Dodaj (on) and Makni on tonight's list
-  const setOnList = (t: LeagueTeam, on: boolean) => !lock && switchList(t.id, on);
+  // Dodaj (on) and Makni on the night's list, also before the Okupljanje
+  const setOnList = (t: LeagueTeam, on: boolean) => switchList(t.id, on);
   // when the phones can say Tu smo themselves, and the place's teams on a two-place night
   const placeNote = place ? ` Popis su samo ekipe raspoređene na lokaciju ${place.name}.` : "";
   const opens = arrivals?.window ? leagueClock(new Date(arrivals.window.opens)) : null;
@@ -340,7 +353,9 @@ export function useCreateRound(
     : {value: String(counts.all), label: place ? `Ekipa · ${place.name}` : plural(counts.all, "Ekipa u ligi", "Ekipe u ligi", "Ekipa u ligi")};
 
   const create = async ({window = windowSize, allowRepeats = false}: {window?: number; allowRepeats?: boolean} = {}) => {
-    if (leagueId == null || playing < 2 || creating || waiting || lock) return;
+    // before the Okupljanje a dialog says when (DECISIONS 154)
+    if (lock) return setWaitOpen(true);
+    if (leagueId == null || playing < 2 || creating || waiting) return;
     setCreating(true);
     setCreateError(null);
     setRepeats(null);
@@ -365,6 +380,7 @@ export function useCreateRound(
     change({window_size: expandedWindow});
     create({window: expandedWindow});
   };
+  const waitDialog = closed && waitOpen && <NovoKoloWaitDialog closed={closed} leagueId={leagueId} onOpenDates={onOpenDates} onClose={() => setWaitOpen(false)} />;
   const repeatsDialog = repeats && (
     <RepeatsDialog
       repeats={repeats}
@@ -437,7 +453,8 @@ export function useCreateRound(
     <DraftWaitingNote waiting={waiting} flat={showPlan} />
   ) : (
     // its shadow would show below the plan, which covers only the view
-    <PrimaryButton onClick={() => create()} disabled={playing < 2} loading={creating} sx={showPlan ? {boxShadow: "none"} : undefined}>
+    // before the Okupljanje it opens the dialog that says when (DECISIONS 154)
+    <PrimaryButton onClick={() => create()} disabled={!lock && playing < 2} loading={creating} sx={showPlan ? {boxShadow: "none"} : undefined}>
       {creating ? "Kreiram kolo…" : `Kreiraj ${published ? newRoundsLabel(published.next, rounds) : "kolo"}${place ? ` · ${place.name}` : ""} · ${count(playing, NOUN.ekipa)}`}
     </PrimaryButton>
   );
@@ -530,8 +547,12 @@ export function useCreateRound(
     conferenceOf: conferences.of,
     // the place of tonight's two-place night (null: one place)
     place,
-    // Novo kolo before the night's Okupljanje (null: open), and the night it is for (null: not loaded yet)
+    // Novo kolo before the night's Okupljanje (null: open): its note, the title of a disabled Potvrdi dolazak and the
+    // dialog Kreiraj kolo opens; and the night it is for (null: not loaded yet)
     lock,
+    waitNote: closed && <NovoKoloWaitNote closed={closed} />,
+    arrivalWait: closed?.wait,
+    waitDialog,
     night: arrivals?.night ?? null,
   };
 }
@@ -559,7 +580,7 @@ export function CreateRoundView({
 }: {
   leagueId: number;
   teams: CreateRoundTeams;
-  // Upravljanje ligom's Datumi (Otvori Datume while Novo kolo waits for the night's Okupljanje)
+  // Upravljanje ligom's Datumi (Otvori Datume in the dialog Kreiraj kolo opens before the night's Okupljanje)
   onOpenDates?: () => void;
   // one place of tonight's two-place night
   place?: CreatePlace | null;
@@ -573,7 +594,7 @@ export function CreateRoundView({
   // tonight's rounds already published: the new ones go on after them
   published?: PublishedTonight | null;
 }) {
-  const cr = useCreateRound(leagueId, teams, onCreated, tonightRoundsDefault(defaultRounds, published), defaultSmokingTables, {waiting, onDraftWaiting, published, place});
+  const cr = useCreateRound(leagueId, teams, onCreated, tonightRoundsDefault(defaultRounds, published), defaultSmokingTables, {waiting, onDraftWaiting, published, place, onOpenDates});
   if (cr.blocked) {
     return (
       <Card component="section" aria-label="Novo kolo" sx={{flex: 1, minHeight: 0, overflow: "hidden", borderRadius: "24px"}}>
@@ -581,9 +602,9 @@ export function CreateRoundView({
       </Card>
     );
   }
-  // under the plan, or while Novo kolo waits for the night's Okupljanje (DECISIONS 153), the view can't be reached by
-  // Tab, a click or a screen reader (React 18 has no inert prop, hence the spread)
-  const hidden = cr.planOpen || cr.lock ? ({inert: ""} as object) : {};
+  // under the plan the view can't be reached by Tab, a click or a screen reader (React 18 has no inert prop, hence the
+  // spread)
+  const hidden = cr.planOpen ? ({inert: ""} as object) : {};
   const filters = [
     {key: "all" as ArrivalFilter, label: "Sve", count: cr.counts.all},
     {key: "here" as ArrivalFilter, label: "Tu", count: cr.counts.here},
@@ -595,7 +616,6 @@ export function CreateRoundView({
   return (
     <Box sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "16px", position: "relative"}}>
       {cr.planOpen && <SmokingPlanOverlay leagueId={leagueId} onClose={cr.closePlan} slot={place?.slot ?? null} />}
-      {cr.lock && <NovoKoloLock lock={cr.lock} leagueId={leagueId} listed={cr.list ? cr.counts.listed : null} onOpenDates={onOpenDates} />}
       <Box {...hidden} component="section" aria-label="Večeras" sx={{flex: "none", display: "flex", gap: "12px"}}>
         <ArrivalTile icon={<CheckCircleRoundedIcon />} value={cr.counts.here} label="Tu" tone={tint.green[12]} ink={color.green} />
         <ArrivalTile icon={<RadioButtonUncheckedRoundedIcon />} value={cr.counts.notConfirmed} label="Nije potvrdilo" ink={color.muted} />
@@ -607,6 +627,7 @@ export function CreateRoundView({
         <Box {...hidden} sx={{minHeight: 0, display: "flex", flexDirection: "column", gap: "16px"}}>
           {/* the options scroll and the create action stays in view (a big league has a row of table chips per 8 tables) */}
           <Box sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "16px", overflowY: "auto"}}>
+            {cr.waitNote}
             {cr.published && <PublishedNote published={cr.published} />}
             <Box component="section" aria-labelledby="cr-options" sx={{flex: "none", display: "flex", flexDirection: "column", gap: "8px"}}>
               <SectionLabel id="cr-options">Postavke</SectionLabel>
@@ -627,6 +648,7 @@ export function CreateRoundView({
           </Box>
         </Box>
         {cr.repeatsDialog}
+        {cr.waitDialog}
         <Card {...hidden} component="section" aria-label="Ekipe večeras" sx={{minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px"}}>
           <Box sx={{flex: "none", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px", p: "14px", borderBottom: `1px solid ${tint.navy[10]}`}}>
             <Segmented<ArrivalFilter> items={filters} value={cr.filter} onChange={cr.setFilter} label="Prikaz ekipa" variant="soft" asTabs={false} />
@@ -690,6 +712,7 @@ export function CreateRoundView({
                           state={status.state}
                           team={t.name}
                           onSet={(toHere) => cr.setHere(t, toHere)}
+                          disabledTitle={cr.arrivalWait}
                         />
                       )}
                     </Box>
@@ -708,94 +731,68 @@ export function CreateRoundView({
 // tonight's (else the league doesn't play tonight); timed: the night has an Okupljanje (else it opens on its day)
 export type NovoKoloLockView = {night: string; opens: Date; tonight: boolean; timed: boolean};
 
-// Over the whole of Novo kolo until the night's Okupljanje (the user, 14.12.: "preko cijelog ekrana tekst ... kada kreće
-// okupljanje, a ovo od iza disabled"): when it opens, and Datumi, where the Okupljanje moves or tonight's night is added.
-// The view under it is faded and inert. listed: on a night for selected teams, how many teams are on its list.
-// onOpenDates: the desktop's Upravljanje ligom switches to its Datumi view (the phone goes to ?view=dates).
-export function NovoKoloLock({
-  lock,
-  leagueId,
-  listed,
-  phone = false,
-  onOpenDates,
-}: {
-  lock: NovoKoloLockView;
-  leagueId: number;
-  listed: number | null;
-  phone?: boolean;
-  onOpenDates?: () => void;
-}) {
-  const closed = novoKoloClosed(lock.night, lock.opens, lock.tonight, lock.timed);
-  const datesSx = {
-    ...buttonBase,
-    mt: "6px",
-    height: 48,
-    px: "20px",
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "8px",
-    borderRadius: "14px",
-    border: `1.5px solid ${tint.navy[25]}`,
-    color: color.navy,
-    fontSize: 16,
-    fontWeight: 600,
-    textDecoration: "none",
-    "& svg": {fontSize: 20},
-  };
+type NovoKoloText = ReturnType<typeof novoKoloClosed>;
+
+// Over Novo kolo's options (the desktop's and the phone's) until the night's Okupljanje (DECISIONS 154): when Dolazak and
+// Kreiraj kolo open; the night's list and the settings change as usual
+export function NovoKoloWaitNote({closed}: {closed: NovoKoloText}) {
   return (
-    <Box
-      sx={{
-        position: "absolute",
-        zIndex: 3,
-        top: 0,
-        bottom: 0,
-        // over the phone's gutters too
-        left: phone ? "-20px" : 0,
-        right: phone ? "-20px" : 0,
-        display: "flex",
-        alignItems: phone ? "flex-start" : "center",
-        justifyContent: "center",
-        p: phone ? "24px 20px" : "24px",
-        background: tint.white[70],
-        borderRadius: phone ? 0 : "24px",
-      }}
-    >
-      <Box
-        component="section"
-        role="status"
-        aria-label="Novo kolo je zaključano"
-        sx={{width: "100%", maxWidth: 460, display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", p: phone ? "24px 20px" : "32px 28px", borderRadius: "24px", background: color.white, boxShadow: shadow.dialog, textAlign: "center"}}
-      >
-        <Box aria-hidden sx={{width: 56, height: 56, borderRadius: "50%", background: color.cream, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 30}}}>
-          <LockClockRoundedIcon />
-        </Box>
-        <Box component="span" sx={{fontSize: 13, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted}}>
-          {closed.eyebrow}
-        </Box>
-        <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: phone ? 28 : 32, fontWeight: 800, lineHeight: 1.1, letterSpacing: "-.01em"}}>
+    <Box role="status" aria-label="Okupljanje" sx={{flex: "none", display: "flex", alignItems: "flex-start", gap: "10px", p: "16px", borderRadius: "20px", background: color.cream, "& > svg": {fontSize: 24, color: color.navy, flex: "none"}}}>
+      <LockClockRoundedIcon aria-hidden />
+      <Box sx={{display: "flex", flexDirection: "column", gap: "4px", minWidth: 0}}>
+        <Box component="span" sx={{fontSize: 16, fontWeight: 700}}>
           {closed.title}
         </Box>
-        {listed != null && (
-          <Box component="span" sx={{fontSize: 15, fontWeight: 700, color: color.ink}}>
-            Večer samo za odabrane · {plural(listed, "igra", "igraju", "igra")} {count(listed, NOUN.ekipa)} s popisa
-          </Box>
-        )}
-        <Box component="p" sx={{m: 0, fontSize: 15, lineHeight: 1.5, color: color.ink2}}>
-          {closed.text}
+        <Box component="span" sx={{fontSize: 14, lineHeight: 1.45, color: color.ink2}}>
+          {closed.note}
         </Box>
-        {onOpenDates ? (
-          <Box component="button" type="button" onClick={onOpenDates} sx={datesSx}>
-            <CalendarMonthRoundedIcon aria-hidden />
-            Otvori Datume
-          </Box>
-        ) : (
-          <Box component={TransitionLink} href={`/league/${leagueId}/manage?view=dates`} sx={datesSx}>
-            <CalendarMonthRoundedIcon aria-hidden />
-            Otvori Datume
-          </Box>
-        )}
       </Box>
     </Box>
+  );
+}
+
+// Kreiraj kolo before the night's Okupljanje (the user, 14.12.: "kad kliknem kreiraj kolo ... To se ne smije moći. I onda
+// mi ponudi gumbe otvori datume i ... odustani", DECISIONS 154): when it can be made, and Datumi, where the Okupljanje
+// moves or tonight's night is added. onOpenDates: the desktop's Upravljanje ligom switches to its Datumi view (the phone
+// goes to ?view=dates).
+function NovoKoloWaitDialog({closed, leagueId, onOpenDates, onClose}: {closed: NovoKoloText; leagueId: number; onOpenDates?: () => void; onClose: () => void}) {
+  const titleId = useId();
+  const router = useTransitionRouter();
+  const openDates = () => {
+    onClose();
+    if (onOpenDates) onOpenDates();
+    else router.push(`/league/${leagueId}/manage?view=dates`);
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      aria-labelledby={titleId}
+      slotProps={{backdrop: {sx: {background: tint.scrim[32]}}}}
+      PaperProps={{sx: {width: 440, maxWidth: "calc(100% - 32px)", m: "16px", borderRadius: "24px", p: "24px", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", textAlign: "center", boxShadow: shadow.dialog}}}
+    >
+      <Box aria-hidden sx={{width: 52, height: 52, borderRadius: "50%", background: color.cream, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 28}}}>
+        <LockClockRoundedIcon />
+      </Box>
+      <Box component="span" sx={{fontSize: 13, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted}}>
+        {closed.eyebrow}
+      </Box>
+      <Box component="h2" id={titleId} sx={{m: 0, fontFamily: font.display, fontSize: 26, fontWeight: 800, lineHeight: 1.1}}>
+        {closed.title}
+      </Box>
+      <Box component="p" sx={{m: 0, fontSize: 15, lineHeight: 1.5, color: color.ink2}}>
+        {closed.text}
+      </Box>
+      <Box sx={{alignSelf: "stretch", display: "flex", gap: "10px", flexWrap: "wrap", mt: "8px"}}>
+        <OutlineButton height={52} onClick={onClose} sx={{flex: "1 1 120px", fontSize: 16, border: `1.5px solid ${tint.navy[25]}`}}>
+          Odustani
+        </OutlineButton>
+        <SolidButton height={52} onClick={openDates} sx={{flex: "1 1 160px", fontSize: 16, "& svg": {fontSize: 20}}}>
+          <CalendarMonthRoundedIcon aria-hidden />
+          Otvori Datume
+        </SolidButton>
+      </Box>
+    </Dialog>
   );
 }
 

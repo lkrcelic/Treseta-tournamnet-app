@@ -62,8 +62,9 @@ export async function novoKoloOf(leagueId: number, now = new Date(), db: Db = pr
   return novoKoloNight(tonight, planned, now);
 }
 
-// The admin's Potvrdi dolazak, Otišli, Vrati ekipu, Dodaj, Makni and Kreiraj kolo wait for Novo kolo to open (DECISIONS
-// 153), saying when it does. The API routes ask it (the e2e seed confirms teams through the services at any hour).
+// The admin's Potvrdi dolazak, Otišli, Vrati ekipu and Kreiraj kolo wait for the night's Okupljanje (DECISIONS 153, 154),
+// saying when it is; Dodaj and Makni don't. The API routes ask it (the e2e seed confirms teams through the services at
+// any hour).
 export async function assertNovoKoloOpen(leagueId: number, now = new Date(), db: Db = prisma): Promise<void> {
   const nk = await novoKoloOf(leagueId, now, db);
   if (!nk.opens) return;
@@ -352,7 +353,8 @@ export async function changeNightList(leagueId: number, teamIds: number[], on: b
   await prisma.$transaction(async (tx) => {
     // Objavi takes it too, so a Skica is published with the list before the change or after it
     await lockArrivals(tx, leagueId);
-    const night = nightValue(leagueNightString(now));
+    // Novo kolo's night: before the Okupljanje on a day the league doesn't play, its next night (DECISIONS 154)
+    const night = nightValue((await novoKoloOf(leagueId, now, tx)).night);
     const row = await tx.leagueNight.findUnique({where: {league_id_night: {league_id: leagueId, night}}, select: {selected_only: true}});
     if (!row?.selected_only) throw new InvalidResultError(NO_LIST_ERROR);
     const inLeague = await tx.leagueTeam.count({where: {league_id: leagueId, team_id: {in: ids}}});
