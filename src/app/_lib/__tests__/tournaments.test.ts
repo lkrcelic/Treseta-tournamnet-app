@@ -12,6 +12,7 @@ import {
   isComingUp,
   feeLabel,
   formatLabel,
+  formatRow,
   koloOnPublish,
   koloSteps,
   koloTimes,
@@ -19,6 +20,7 @@ import {
   opponentsOf,
   prizeSummary,
   rankTeams,
+  repechageRow,
   rulesLabel,
   rulesChips,
   typicalGameMinutes,
@@ -472,6 +474,21 @@ test("the words of the tournament screens", () => {
   assert.deepEqual(dateTile("2026-10-31"), {weekday: "SUB", day: "31", month: "LIS"});
   assert.deepEqual(dateTile("2027-03-13"), {weekday: "SUB", day: "13", month: "OŽU"});
   assert.equal(dateTile("2026-02-31"), null);
+});
+
+test("the tournament's page says its format: a Švicarac as before, Švicarac + playoff with its playoff and its repasaž's price", () => {
+  const swiss = {rounds: 9, matches_per_round: 2, format: "SWISS", playoff_size: null, repechage: false, repechage_fee: 0};
+  assert.deepEqual(formatRow(swiss), {title: "9 kola", sub: "Igra se u parovima · jedan poredak"});
+  assert.equal(repechageRow(swiss), null);
+  const playoff = {...swiss, format: "SWISS_PLAYOFF", playoff_size: 16, repechage: true, repechage_fee: 10};
+  assert.deepEqual(formatRow(playoff), {title: "9 kola švicarca + playoff 16", sub: "Od 2. kola ispadaju zadnji · repasaž za ispale"});
+  assert.deepEqual(repechageRow(playoff), {title: "Repasaž 10 € po ekipi", sub: "Kupuje se na turniru, kod organizatora"});
+  assert.equal(formatRow({...playoff, rounds: 5, matches_per_round: 1}).title, "5 kola švicarca + playoff 16 · 1 partija po kolu");
+  assert.equal(repechageRow({...playoff, repechage_fee: 0})?.title, "Repasaž bez plaćanja");
+  // without a repasaž nobody drops: the first 8 go on, and there is nothing to buy
+  const noRepechage = {...playoff, playoff_size: 8, repechage: false, repechage_fee: 0};
+  assert.deepEqual(formatRow(noRepechage), {title: "9 kola švicarca + playoff 8", sub: "Nakon švicarca prvih 8 ide u playoff"});
+  assert.equal(repechageRow(noRepechage), null);
 });
 
 test("the prizes' summary: the total of amounts in euros, else the prizes", () => {

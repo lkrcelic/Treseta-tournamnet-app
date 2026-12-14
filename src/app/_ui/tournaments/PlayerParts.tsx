@@ -5,7 +5,7 @@ import {MyMatch, MyResult, TournamentCard, TournamentDetail, TournamentEntryView
 import useAuthStore from "@/app/_store/authStore";
 import useGuestSheet from "@/app/_store/guestSheetStore";
 import {isSafeUrl, nightLabel} from "@/app/_lib/nights";
-import {daysUntilLabel, feeLabel, formatLabel, liveProgressLabel, prizeSummary, rulesLabel, rulesChips} from "@/app/_lib/tournaments";
+import {daysUntilLabel, feeLabel, formatLabel, formatRow, liveProgressLabel, prizeSummary, repechageRow, rulesChips, rulesLabel} from "@/app/_lib/tournaments";
 import {teamInitial} from "@/app/_lib/ui/profiles";
 import {formatChange} from "@/app/_lib/ui/ratings";
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
@@ -21,7 +21,9 @@ import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import EventRoundedIcon from "@mui/icons-material/EventRounded";
 import EventSeatRoundedIcon from "@mui/icons-material/EventSeatRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
+import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import GridViewRoundedIcon from "@mui/icons-material/GridViewRounded";
+import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import HistoryRoundedIcon from "@mui/icons-material/HistoryRounded";
 import HourglassTopRoundedIcon from "@mui/icons-material/HourglassTopRounded";
 import HowToRegRoundedIcon from "@mui/icons-material/HowToRegRounded";
@@ -261,6 +263,8 @@ const circleLink = {...buttonBase, flex: "none", width: 44, height: 44, borderRa
 // the rules
 export function InfoCard({t, hidePlace = false}: {t: TournamentDetail; hidePlace?: boolean}) {
   const fee = feeLabel(t.entry_fee);
+  const format = formatRow(t);
+  const repechage = repechageRow(t);
   const map = t.location.url && isSafeUrl(t.location.url) ? t.location.url : null;
   const rules = t.rules_url && isSafeUrl(t.rules_url) ? t.rules_url : null;
   return (
@@ -280,8 +284,9 @@ export function InfoCard({t, hidePlace = false}: {t: TournamentDetail; hidePlace
           }
         />
       )}
-      <InfoRow icon={<GridViewRoundedIcon />} title={formatLabel(t.rounds, t.matches_per_round)} sub="Igra se u parovima · jedan poredak" />
+      <InfoRow icon={t.format === "SWISS_PLAYOFF" ? <AccountTreeRoundedIcon /> : <GridViewRoundedIcon />} title={format.title} sub={format.sub} />
       <InfoRow icon={fee.free ? <SentimentSatisfiedRoundedIcon /> : <PaymentsRoundedIcon />} title={fee.title} sub={fee.sub} />
+      {repechage && <InfoRow icon={<ReplayRoundedIcon />} title={repechage.title} sub={repechage.sub} />}
       <InfoRow
         icon={<MenuBookRoundedIcon />}
         title="Pravila igre"

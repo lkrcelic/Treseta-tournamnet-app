@@ -534,6 +534,25 @@ export function formatLabel(rounds: number, matchesPerRound: number): string {
   return matchesPerRound === 1 ? `${kola} · 1 partija po kolu` : kola;
 }
 
+// The format's row on the tournament's page (DECISIONS 159): a Švicarac as before; Švicarac + playoff "9 kola švicarca +
+// playoff 16", and how the Swiss leads to the playoff
+export function formatRow(t: {rounds: number; matches_per_round: number; format: string; playoff_size: number | null; repechage: boolean}): {title: string; sub: string} {
+  if (t.format !== "SWISS_PLAYOFF" || !t.playoff_size) return {title: formatLabel(t.rounds, t.matches_per_round), sub: "Igra se u parovima · jedan poredak"};
+  const swiss = `${count(t.rounds, NOUN.kolo)} švicarca + playoff ${t.playoff_size}`;
+  return {
+    title: t.matches_per_round === 1 ? `${swiss} · 1 partija po kolu` : swiss,
+    sub: t.repechage ? "Od 2. kola ispadaju zadnji · repasaž za ispale" : `Nakon švicarca prvih ${t.playoff_size} ide u playoff`,
+  };
+}
+
+// The repasaž's row (DECISIONS 159): its price, bought from the organizer on the day; none without a repasaž
+export function repechageRow(t: {format: string; repechage: boolean; repechage_fee: number}): {title: string; sub: string} | null {
+  if (t.format !== "SWISS_PLAYOFF" || !t.repechage) return null;
+  return t.repechage_fee > 0
+    ? {title: `Repasaž ${t.repechage_fee} € po ekipi`, sub: "Kupuje se na turniru, kod organizatora"}
+    : {title: "Repasaž bez plaćanja", sub: "Ekipa koja ispadne nastavlja u Repasažu"};
+}
+
 // The entry fee's row: "Kotizacija 40 € po ekipi" (paid on the day; per team since 14.12.2026, DECISIONS 156), or no
 // fee: "Bez stresa, bez obveza"
 export function feeLabel(entryFee: number): {title: string; sub: string; free: boolean} {
