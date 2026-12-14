@@ -396,7 +396,7 @@ export async function addHand(roundId: number, target: HandTarget, hand: AdminHa
     // a table that hasn't started gets its first match here (refused when the round is over)
     const ongoing =
       (await prisma.ongoingMatch.findFirst({where: {round_id: roundId}, orderBy: {id: "desc"}, select: {id: true}})) ??
-      (await createOngoingMatch({round_id: roundId, score_threshold: MATCH_THRESHOLD}));
+      (await createOngoingMatch({round_id: roundId}));
     const result = adminHandToResult(hand, ongoing.id);
     // an admin's hand is never refused for being late: they enter what was played, Vrijeme partije or not
     await createResult(result, (r) => r, {admin: true});

@@ -44,8 +44,8 @@ export const OngoingMatchExtendedResponseValidation = OngoingMatchResponseValida
     server_now: z.string().optional(),
 });
 
+// Only the table: a match is always played to DEFAULT_MATCH_THRESHOLD, so a score_threshold in the body is dropped (issue 140)
 export const CreateOngoingMatchRequestValidation = z.object({
-    score_threshold: z.number().int(),
     round_id: z.number().int(),
 });
 

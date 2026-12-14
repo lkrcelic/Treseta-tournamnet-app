@@ -4,7 +4,6 @@ import {prisma} from "@/app/_lib/prisma";
 import {makeKoloDraft, publishKolo} from "@/app/_lib/service/tournament/kola";
 import {createOngoingMatch} from "@/app/_lib/service/ongoingMatch/create";
 import {createResult} from "@/app/_lib/service/ongoingResult/create";
-import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import {leagueNight} from "@/app/_lib/dates";
 
@@ -55,7 +54,7 @@ test("a tournament to 51: its tables, a match started at one (whatever the phone
 
   const played = tables.find((r) => r !== bye)!;
   // the phone still sends 41
-  const match = await createOngoingMatch({round_id: played.id, score_threshold: MATCH_THRESHOLD});
+  const match = await createOngoingMatch({round_id: played.id});
   assert.equal(match.score_threshold, 51);
   // 45 : 0 is not the end of a match to 51
   await createResult({match_id: match.id, team1_game_points: 45, team2_game_points: 0, custom: true});

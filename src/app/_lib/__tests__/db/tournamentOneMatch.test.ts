@@ -5,7 +5,6 @@ import {makeKoloDraft, publishKolo} from "@/app/_lib/service/tournament/kola";
 import {dropDrafts} from "@/app/_lib/service/tournament/tournaments";
 import {createOngoingMatch} from "@/app/_lib/service/ongoingMatch/create";
 import {finishOngoingMatch} from "@/app/_lib/service/match/finishOngoingMatch";
-import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 import {leagueNight} from "@/app/_lib/dates";
 
 // A tournament of one match per Kolo against a real Postgres: its table closes after the first match (no second one
@@ -62,7 +61,7 @@ test("one match per Kolo: 1 : 0 closes the table, no second match opens, nor can
   const [table] = await tables(id, 1);
   assert.equal(table.matches_per_round, 1);
 
-  const match = await createOngoingMatch({round_id: table.id, score_threshold: MATCH_THRESHOLD});
+  const match = await createOngoingMatch({round_id: table.id});
   const outcome = await play(match.id);
   assert.deepEqual(outcome, {roundId: table.id, roundFinished: true, nextOngoingMatchId: null});
 
@@ -70,7 +69,7 @@ test("one match per Kolo: 1 : 0 closes the table, no second match opens, nor can
   assert.deepEqual([closed.team1_wins, closed.team2_wins, closed.open], [1, 0, false]);
   assert.equal(await prisma.ongoingMatch.count({where: {round_id: table.id}}), 0);
   assert.equal(await prisma.match.count({where: {round_id: table.id}}), 1);
-  await assert.rejects(createOngoingMatch({round_id: table.id, score_threshold: MATCH_THRESHOLD}), /već/);
+  await assert.rejects(createOngoingMatch({round_id: table.id}), /već/);
 });
 
 test("a table stuck on a second match (before the fix) closes with the match it played", async () => {
@@ -80,7 +79,7 @@ test("a table stuck on a second match (before the fix) closes with the match it 
   const [table] = await tables(id, 1);
 
   // what production holds: 1 : 0 stored, the round still open, a second match opened
-  const first = await createOngoingMatch({round_id: table.id, score_threshold: MATCH_THRESHOLD});
+  const first = await createOngoingMatch({round_id: table.id});
   await prisma.ongoingResult.create({data: {match_id: first.id, team1_game_points: 41, team2_game_points: 20, custom: true}});
   await prisma.ongoingMatch.update({where: {id: first.id}, data: {player_pair1_score: 41, player_pair2_score: 20}});
   await prisma.round.update({where: {id: table.id}, data: {matches_per_round: 2}});
@@ -111,7 +110,7 @@ test("switched from two matches to one while it is played: the next Kolo's table
   });
 
   // Kolo 1 keeps its two matches
-  const m1 = await createOngoingMatch({round_id: kolo1.id, score_threshold: MATCH_THRESHOLD});
+  const m1 = await createOngoingMatch({round_id: kolo1.id});
   const after1 = await play(m1.id);
   assert.equal(after1.roundFinished, false);
   assert.equal((await play(after1.nextOngoingMatchId!)).roundFinished, true);
@@ -121,6 +120,6 @@ test("switched from two matches to one while it is played: the next Kolo's table
   await publishKolo(id, 2);
   const [kolo2] = await tables(id, 2);
   assert.equal(kolo2.matches_per_round, 1);
-  const m2 = await createOngoingMatch({round_id: kolo2.id, score_threshold: MATCH_THRESHOLD});
+  const m2 = await createOngoingMatch({round_id: kolo2.id});
   assert.deepEqual(await play(m2.id), {roundId: kolo2.id, roundFinished: true, nextOngoingMatchId: null});
 });

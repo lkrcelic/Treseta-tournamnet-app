@@ -2,7 +2,6 @@
 
 import {createOngoingMatchAPI} from "@/app/_fetchers/ongoingMatch/create";
 import {getOpenRoundByPlayerIdAPI, OpenScope} from "@/app/_fetchers/round/getOpenByPlayerId";
-import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {useCallback, useState} from "react";
 
@@ -27,7 +26,7 @@ export default function useStartGame({replace = false, scope = "any"}: {replace?
         else router.push(`/round/lineup/${roundId}`);
         return;
       }
-      const id = ongoingMatchId ?? (await createOngoingMatchAPI({round_id: roundId, score_threshold: MATCH_THRESHOLD})).id;
+      const id = ongoingMatchId ?? (await createOngoingMatchAPI({round_id: roundId})).id;
       const target = `/ongoing-match/${id}`;
       // already there (the desktop menu opened from the scoreboard): nothing will take over, so stop the spinner
       if (window.location.pathname === target) {

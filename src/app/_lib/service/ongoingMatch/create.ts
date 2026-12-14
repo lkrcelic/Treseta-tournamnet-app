@@ -39,9 +39,9 @@ export async function createOngoingMatch(createRequest: CreateOngoingMatchReques
         const now = new Date();
         const ongoingMatch = await tx.ongoingMatch.create({
             // Vrijeme partije: the match's own clock, from the table's minutes (its league's, unless the table has its own).
-            // The target is the table's (41, or a tournament's 51), not what the phone sent
+            // The target is the table's (41, or a tournament's 51), never the client's (Bela's issue 140)
             data: {
-                ...createRequest,
+                round_id: createRequest.round_id,
                 score_threshold: round.score_threshold,
                 match_date: now,
                 start_time: now,

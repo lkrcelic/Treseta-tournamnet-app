@@ -6,7 +6,7 @@ import {createOngoingMatch} from "@/app/_lib/service/ongoingMatch/create";
 import {createResult} from "@/app/_lib/service/ongoingResult/create";
 import {updateOngoingResult} from "@/app/_lib/service/ongoingResult/update";
 import {finishOngoingMatch} from "@/app/_lib/service/match/finishOngoingMatch";
-import {MATCH_THRESHOLD, NO_HAND_ZVANJA} from "@/app/_lib/game/scoring";
+import {NO_HAND_ZVANJA} from "@/app/_lib/game/scoring";
 import {leagueNight} from "@/app/_lib/dates";
 
 // A tournament "na prolaz" against a real Postgres: its Kolo's tables take it, a player's custom hand is refused there
@@ -50,7 +50,7 @@ test("na prolaz: the table takes it, custom only from an admin, no s ovim dosta,
   const [table] = await prisma.round.findMany({where: {tournamentRounds: {some: {tournament_id: tournamentId}}}, select: {id: true, match_end: true}});
   assert.equal(table.match_end, "NA_PROLAZ");
 
-  const match = await createOngoingMatch({round_id: table.id, score_threshold: MATCH_THRESHOLD});
+  const match = await createOngoingMatch({round_id: table.id});
   const deadline = async () => (await prisma.ongoingMatch.findUniqueOrThrow({where: {id: match.id}})).ends_at!.getTime();
   const start = await deadline();
 

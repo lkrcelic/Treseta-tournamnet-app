@@ -2,7 +2,6 @@
 
 import {createOngoingMatchAPI} from "@/app/_fetchers/ongoingMatch/create";
 import {getLineupAPI, saveLineupAPI} from "@/app/_fetchers/round/lineup";
-import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import AdminBadge from "@/app/_ui/admin/AdminBadge";
 import {sameLineup} from "@/app/_lib/lineup";
@@ -109,7 +108,7 @@ export default function LineupPage() {
         else router.replace(tableHref(padScope, id));
         return;
       }
-      const match = await createOngoingMatchAPI({round_id: id, score_threshold: MATCH_THRESHOLD});
+      const match = await createOngoingMatchAPI({round_id: id});
       // replace: back from the scoreboard goes Home, not to this screen
       router.replace(`/ongoing-match/${match.id}`);
     } catch (e) {
