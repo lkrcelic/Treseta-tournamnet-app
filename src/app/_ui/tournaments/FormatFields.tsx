@@ -14,6 +14,7 @@ import {
 } from "@/app/_lib/tournamentFormat";
 import {count, NOUN} from "@/app/_lib/ui/text";
 import {PREVIEW_TEAMS_MAX, previewTeams} from "@/app/_lib/ui/formatDraft";
+import {chanceLabel, repechagePlayoffChances} from "@/app/_lib/repechageChances";
 import {color, font, shadow} from "@/app/_styles/tokens";
 import {buttonBase, Field, Segmented, Stepper, TextInput} from "@/app/_ui/sp";
 import {tabular} from "@/app/_ui/sp/base";
@@ -27,7 +28,7 @@ import RemoveRoundedIcon from "@mui/icons-material/RemoveRounded";
 import ReplayRoundedIcon from "@mui/icons-material/ReplayRounded";
 import ScheduleRoundedIcon from "@mui/icons-material/ScheduleRounded";
 import {Box} from "@mui/material";
-import React, {useState} from "react";
+import React, {useMemo, useState} from "react";
 import type {FormErrors, TournamentDraft} from "./TournamentForm";
 
 // Format turnira in Novi turnir and Podaci (DECISIONS 157 and 158, the canvas page Format turnira, FA1 and FA2): the format
@@ -369,7 +370,13 @@ export function FormatPreview({d}: {d: TournamentDraft}) {
   const [picked, setTeams] = useState<number | null>(null);
   const teams = previewTeams(d.maxTeams, picked);
   const rounds = Number(d.rounds);
-  if (d.format !== "SWISS_PLAYOFF" || !Number.isInteger(rounds) || rounds < 2) return null;
+  const shown = d.format === "SWISS_PLAYOFF" && Number.isInteger(rounds) && rounds >= 2;
+  // the chance for the playoff of a team that drops out after a Kolo and buys the repasaž (DECISIONS 161)
+  const chances = useMemo(
+    () => (shown && d.repechage ? repechagePlayoffChances(teams, rounds, d.playoffSize, d.matches) : []),
+    [shown, d.repechage, teams, rounds, d.playoffSize, d.matches]
+  );
+  if (!shown) return null;
   const size = d.playoffSize;
   const split = d.repechage ? playoffSplit(size) : {fromA: size, fromB: 0};
   const {rows, left} = eliminationSchedule(teams, rounds, size);
@@ -423,45 +430,59 @@ export function FormatPreview({d}: {d: TournamentDraft}) {
         </Box>
       </Box>
       {d.repechage ? (
-        <Box role="table" aria-label="Glavna po kolima" sx={{display: "flex", flexDirection: "column", gap: "6px"}}>
-          <Box role="row" sx={{display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 700, color: color.muted}}>
-            <Box component="span" role="columnheader">
-              Glavna · igra u kolu
-            </Box>
-            <Box component="span" role="columnheader">
-              ispada
-            </Box>
-          </Box>
-          {[...rows.map((r) => ({key: `Kolo ${r.kolo}`, n: r.playing, drops: r.drops})), {key: "Kraj", n: left, drops: 0}].map((r) => (
-            <Box key={r.key} role="row" sx={{display: "grid", gridTemplateColumns: "56px minmax(0,1fr) 34px", alignItems: "center", gap: "8px"}}>
-              <Box component="span" role="rowheader" sx={{fontSize: 13.5, fontWeight: r.key === "Kraj" ? 700 : 600}}>
-                {r.key}
+        <>
+          <Box role="table" aria-label="Glavna po kolima" sx={{display: "flex", flexDirection: "column", gap: "6px"}}>
+            <Box role="row" sx={{display: "flex", justifyContent: "space-between", fontSize: 12.5, fontWeight: 700, color: color.muted}}>
+              <Box component="span" role="columnheader">
+                Glavna · igra u kolu
               </Box>
-              <Box role="cell" sx={{height: 22, borderRadius: "6px", background: color.paper2}}>
-                <Box
-                  sx={{
-                    height: "100%",
-                    width: `${Math.max(8, (r.n / teams) * 100)}%`,
-                    borderRadius: "6px",
-                    background: r.key === "Kraj" ? color.green : color.navy,
-                    color: color.white,
-                    fontSize: 12,
-                    fontWeight: 700,
-                    display: "flex",
-                    alignItems: "center",
-                    pl: "8px",
-                    ...tabular,
-                  }}
-                >
-                  {r.n}
+              <Box component="span" sx={{display: "flex", gap: "8px"}}>
+                <Box component="span" role="columnheader" sx={{width: 34, textAlign: "right"}}>
+                  ispada
+                </Box>
+                <Box component="span" role="columnheader" sx={{width: 62, textAlign: "right"}}>
+                  u playoff
                 </Box>
               </Box>
-              <Box component="span" role="cell" sx={{textAlign: "right", fontSize: 13.5, fontWeight: 700, color: color.red, ...tabular}}>
-                {r.drops ? `−${r.drops}` : ""}
-              </Box>
             </Box>
-          ))}
-        </Box>
+            {[...rows.map((r) => ({key: `Kolo ${r.kolo}`, n: r.playing, drops: r.drops, chance: chances[r.kolo - 1] ?? null})), {key: "Kraj", n: left, drops: 0, chance: null}].map((r) => (
+              <Box key={r.key} role="row" sx={{display: "grid", gridTemplateColumns: "56px minmax(0,1fr) 34px 62px", alignItems: "center", gap: "8px"}}>
+                <Box component="span" role="rowheader" sx={{fontSize: 13.5, fontWeight: r.key === "Kraj" ? 700 : 600}}>
+                  {r.key}
+                </Box>
+                <Box role="cell" sx={{height: 22, borderRadius: "6px", background: color.paper2}}>
+                  <Box
+                    sx={{
+                      height: "100%",
+                      width: `${Math.max(8, (r.n / teams) * 100)}%`,
+                      borderRadius: "6px",
+                      background: r.key === "Kraj" ? color.green : color.navy,
+                      color: color.white,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      display: "flex",
+                      alignItems: "center",
+                      pl: "8px",
+                      ...tabular,
+                    }}
+                  >
+                    {r.n}
+                  </Box>
+                </Box>
+                <Box component="span" role="cell" sx={{textAlign: "right", fontSize: 13.5, fontWeight: 700, color: color.red, ...tabular}}>
+                  {r.drops ? `−${r.drops}` : ""}
+                </Box>
+                <Box component="span" role="cell" sx={{textAlign: "right", fontSize: 13.5, fontWeight: 700, color: color.green, ...tabular}}>
+                  {r.chance === null ? "" : chanceLabel(r.chance)}
+                </Box>
+              </Box>
+            ))}
+          </Box>
+          <Box component="p" sx={{m: "-6px 0 0", fontSize: 12.5, lineHeight: 1.4, color: color.muted}}>
+            U playoff: procjena šanse da ekipa koja ispadne nakon tog kola i plati repasaž uđe u playoff, ako repasaž kupi pola
+            ispalih, a sve su ekipe jednako jake.
+          </Box>
+        </>
       ) : (
         <Box component="p" sx={{m: 0, fontSize: 14, lineHeight: 1.45, color: color.ink2}}>
           Nitko ne ispada. Nakon {count(rounds, NOUN.kolo)} prvih {size} po poretku ide u playoff.

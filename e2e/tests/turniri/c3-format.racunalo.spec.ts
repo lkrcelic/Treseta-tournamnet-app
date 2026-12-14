@@ -2,7 +2,8 @@
 // Švicarac + playoff, playoff 8 with a repasaž and its price, the games of each playoff round; Prijave Cijeli turnir and
 // Automatska kola go grey where the format doesn't allow them; a trip to Švicarac and back keeps the playoff; a
 // playoff bigger than Najveći broj ekipa is refused at that field; Trajanje turnira and Kako će teći follow the fields;
-// the tournament is stored with its format, and Podaci shows it and saves a change of the games. Once Kolo 1 is out
+// with a repasaž each Kolo that drops teams shows the estimated chance for the playoff of a team that drops then and
+// buys (DECISIONS 161); the tournament is stored with its format, and Podaci shows it and saves a change of the games. Once Kolo 1 is out
 // the format, the playoff's size and the repasaž are locked and the games still change.
 import {day, expect, makeReady, pickTeams, publishNextKolo, removeTournament, test} from "../../helpers/c3";
 
@@ -104,23 +105,40 @@ test("Novi turnir sa Švicarac + playoff: playoff 8 s repasažom, partije po run
   await expect(duration.getByText(/^Početak 10:00, kraj oko \d{1,2}:\d{2}$/)).toBeVisible();
 
   // Kako će teći for Najveći broj ekipa, 24: nobody drops after Kolo 1, then 22 drop in even numbers, the bigger first,
-  // so that a quarter of the playoff (2) is left in Glavna after Kolo 6
+  // so that a quarter of the playoff (2) is left in Glavna after Kolo 6. Every Kolo that drops teams has a chance for
+  // the playoff of a team that drops then and buys (DECISIONS 161); Kolo 1 and Kraj have none.
   await expect(preview.getByRole("textbox", {name: "Ekipa na turniru"})).toHaveValue("24");
   const rows = preview.getByRole("table", {name: "Glavna po kolima"}).getByRole("row");
-  const expected = [
-    ["Kolo 1", "24", ""],
-    ["Kolo 2", "24", "−6"],
-    ["Kolo 3", "18", "−4"],
-    ["Kolo 4", "14", "−4"],
-    ["Kolo 5", "10", "−4"],
-    ["Kolo 6", "6", "−4"],
-    ["Kraj", "2", ""],
+  await expect(rows.first().getByRole("columnheader")).toHaveText(["Glavna · igra u kolu", "ispada", "u playoff"]);
+  const chance = /^(\d{1,3}|<1|>99) %$/;
+  const expected: [string, string, string, string | RegExp][] = [
+    ["Kolo 1", "24", "", ""],
+    ["Kolo 2", "24", "−6", chance],
+    ["Kolo 3", "18", "−4", chance],
+    ["Kolo 4", "14", "−4", chance],
+    ["Kolo 5", "10", "−4", chance],
+    ["Kolo 6", "6", "−4", chance],
+    ["Kraj", "2", "", ""],
   ];
   await expect(rows).toHaveCount(expected.length + 1);
-  for (const [i, [kolo, playing, drops]] of expected.entries()) {
+  for (const [i, [kolo, playing, drops, odds]] of expected.entries()) {
     await expect(rows.nth(i + 1).getByRole("rowheader")).toHaveText(kolo);
-    await expect(rows.nth(i + 1).getByRole("cell")).toHaveText([playing, drops]);
+    await expect(rows.nth(i + 1).getByRole("cell")).toHaveText([playing, drops, odds]);
   }
+  // a team that drops later carries more points into Repasaž, so its chance is better
+  const percent = async (row: number) => Number((await rows.nth(row).getByRole("cell").nth(2).textContent())!.replace(/[^\d]/g, ""));
+  expect(await percent(6)).toBeGreaterThan(await percent(2));
+  // the column follows Ekipa na turniru: with 48 teams twice as many buy for the same 6 places of Repasaž, so a team
+  // that drops after Kolo 2 has a smaller chance; back to 24 gives the same number again (fixed seed)
+  const teams = preview.getByRole("textbox", {name: "Ekipa na turniru"});
+  const at24 = await percent(2);
+  await teams.fill("48");
+  await expect(rows.nth(2).getByRole("cell").nth(1)).toHaveText("−10");
+  expect(await percent(2)).toBeLessThan(at24);
+  await teams.fill("24");
+  await expect(rows.nth(2).getByRole("cell").nth(1)).toHaveText("−6");
+  expect(await percent(2)).toBe(at24);
+  await expect(preview.getByText(/^U playoff: procjena šanse da ekipa koja ispadne nakon tog kola i plati repasaž uđe u playoff, ako repasaž kupi pola ispalih/)).toBeVisible();
   await expect(preview.getByText("2 iz Glavne", {exact: true})).toBeVisible();
   await expect(preview.getByText("6 iz Repasaža", {exact: true})).toBeVisible();
   await expect(preview.getByText(/^Iz Glavne ispada 22 ekipe, .* \(15 € po ekipi\)/)).toBeVisible();
