@@ -421,6 +421,10 @@ export function StandingsRows({
             <StandingsLine r={r} withPlayed={withPlayed} showMovement={showMovement} href={rowHref?.(r)} keepClear={keepClear} />
           </React.Fragment>
         ))}
+        {/* a line below every row: the teams under it aren't shown (§11 B3) */}
+        {lines.filter((m) => m.at >= rows.length).map((m) => (
+          <LineMark key={m.label} mark={m} component="li" />
+        ))}
       </Box>
     </>
   );
@@ -713,6 +717,9 @@ export function StandingsGrid({
             </React.Fragment>
           );
         })}
+        {lines.filter((m) => m.at >= rows.length).map((m) => (
+          <LineMark key={m.label} mark={m} component="tr" colSpan={columns.length + 4 + (showMovement ? 1 : 0)} />
+        ))}
       </Box>
     </Box>
   );

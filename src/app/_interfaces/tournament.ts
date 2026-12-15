@@ -440,6 +440,11 @@ export type TournamentStageTeam = {
   from: number | null;
   repechage: "off" | "open" | "locked";
   seed: number | null;
+  // dropped or gone: the Kolo it went out after is over (before, a team under the line of the Kolo being played is
+  // only dropping by the standings now)
+  final: boolean;
+  // dropped: its place in Glavna when it dropped (Ispali iz Glavne, FP3); null otherwise
+  place?: number | null;
 };
 
 export type TournamentStage = {

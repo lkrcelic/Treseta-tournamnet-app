@@ -3,7 +3,7 @@ import {after, before, describe, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
 import {leagueDateString} from "@/app/_lib/dates";
 import {BYE_TEAM_ID, isByeTeam} from "@/app/_lib/bye";
-import {createTournament, getAdminTournament, STAGED_ROUNDS_LOCKED, updateTournament} from "@/app/_lib/service/tournament/tournaments";
+import {createTournament, getAdminTournament, getTournamentDetail, getTournamentResults, STAGED_ROUNDS_LOCKED, updateTournament} from "@/app/_lib/service/tournament/tournaments";
 import {addKolo, afterTableClosed, deleteKolo, ensureNextKoloDraft, makeKoloDraft, publishKolo, setRepechage, STAGED_DELETE_LAST, STAGED_ROUNDS_FIXED, StaleDraftError} from "@/app/_lib/service/tournament/kola";
 import {adminAddTeam} from "@/app/_lib/service/tournament/entries";
 import {adminSetActive, arrivalAction, excludeTeam, restoreTeam, STAGED_NO_JOINING, STAGED_NO_LEAVING, STAGED_PLAYOFF_STARTED} from "@/app/_lib/service/tournament/day";
@@ -14,7 +14,7 @@ import {addCompetitionTable, editTablePair, PLAYOFF_PAIRS_FIXED} from "@/app/_li
 import {deleteHand, updateHand} from "@/app/_lib/service/admin/hands";
 import {createOngoingMatch} from "@/app/_lib/service/ongoingMatch/create";
 import {finishOngoingMatch} from "@/app/_lib/service/match/finishOngoingMatch";
-import {TournamentRequest} from "@/app/_interfaces/tournament";
+import {TournamentRequest, TournamentResults} from "@/app/_interfaces/tournament";
 import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 import {GAME_MINUTES_DEFAULT} from "@/app/_lib/gameTime";
 
@@ -287,6 +287,28 @@ describe("A: 12 teams, 4 Kolos, playoff 4 with a repasaž", () => {
     for (const x of dropped2) assert.equal((await entry(c, x)).eliminated_kolo, 2);
     for (const x of glavna2) assert.equal((await entry(c, x)).eliminated_kolo, null);
     await assert.rejects(setRepechage(c.id, paid[0], false, organizer), /Repasaž je zaključan/);
+  });
+
+  test("while it is played the players see no team out of Glavna without a repasaž, their own excepted, and the organizer all; a team out is no team joining late", async () => {
+    // DECISIONS 170, §11 B3
+    const unpaid = dropped2.filter((x) => !paid.includes(x));
+    assert.ok(unpaid.length > 0 && paid.length > 0);
+    const ids = (r: TournamentResults) => sorted(r.standings.map((x) => x.team_id));
+    const glavnaPlayer = await getTournamentResults(c.id, viewer(c, glavna2[0]));
+    assert.deepEqual(ids(glavnaPlayer), sorted([...glavna2, ...paid]));
+    assert.ok(!glavnaPlayer.stage!.teams.some((x) => unpaid.includes(x.team_id)));
+    assert.ok(!glavnaPlayer.stage!.glavna.some((x) => unpaid.includes(x.team_id)));
+    assert.deepEqual(ids(await getTournamentResults(c.id, null)), sorted([...glavna2, ...paid]));
+    // an unpaid team's player keeps its own team
+    const own = await getTournamentResults(c.id, viewer(c, unpaid[0]));
+    assert.deepEqual(ids(own), sorted([...glavna2, ...paid, unpaid[0]]));
+    assert.ok(own.stage!.teams.some((x) => x.team_id === unpaid[0] && x.stage === "dropped"));
+    assert.ok(!own.stage!.teams.some((x) => unpaid.slice(1).includes(x.team_id)));
+    // whoever runs it sees every team
+    assert.deepEqual(ids(await getTournamentResults(c.id, {id: organizer, player_role: "ORGANIZER"})), sorted(c.teams));
+    // out of Glavna with Kolo 3 out and no table in it: not "Uskačete sljedeće kolo" (Švicarac + playoff takes nobody in)
+    assert.equal((await getTournamentDetail(c.id, viewer(c, unpaid[0]))).me?.plays_from, null);
+    assert.equal((await getTournamentDetail(c.id, viewer(c, glavna2[0]))).me?.plays_from, null);
   });
 
   test("Obriši kolo 3 (published, not played): the drops after Kolo 2 are counted again and the repasaži open; made and published again", async () => {

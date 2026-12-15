@@ -3,7 +3,10 @@ import {test} from "node:test";
 import {TournamentStage, TournamentStageKolo, TournamentStageTeam, TournamentStandingsItem} from "@/app/_interfaces/tournament";
 import {
   gamesLabel,
+  droppedCard,
   glavnaLine,
+  homeOpenPill,
+  homePills,
   koloLine,
   koloOf,
   koloPillOf,
@@ -16,6 +19,10 @@ import {
   stageKolaText,
   stagePills,
   stageRuleText,
+  stagedEndTitle,
+  stagedNext,
+  stagedTeamDone,
+  stageTableLabel,
   teamStageLine,
   unpaidTeam,
 } from "@/app/_lib/ui/tournamentStageUi";
@@ -36,7 +43,17 @@ const kolo = (over: Partial<TournamentStageKolo>): TournamentStageKolo => ({
   third_best_of: null,
   ...over,
 });
-const team = (over: Partial<TournamentStageTeam>): TournamentStageTeam => ({team_id: 1, stage: "glavna", after: null, from: null, repechage: "off", seed: null, ...over});
+// a team out (dropped, gone) is out for good unless the test says its Kolo is still played (final: false)
+const team = (over: Partial<TournamentStageTeam>): TournamentStageTeam => ({
+  team_id: 1,
+  stage: "glavna",
+  after: null,
+  from: null,
+  repechage: "off",
+  seed: null,
+  ...over,
+  final: over.final ?? (over.stage === "dropped" || over.stage === "gone"),
+});
 
 test("a match's games: one game, or the wins it takes", () => {
   assert.equal(gamesLabel(1), "1 partija");
@@ -160,6 +177,11 @@ test("Glavna's red line sits above the teams that drop, counts the Kolo's drops 
   assert.deepEqual(glavnaLine(STAGE), {at: 8, label: "Ispali nakon Kola 3 · 4 ekipe", note: "Nakon Kola 4 ispada 4. Nakon Kola 5 ispada 2.", tone: "red"});
   const lastDone = {...STAGE, dropping_after: 5, drop_line: 10, kolos: STAGE.kolos.map((k) => (k.number === 5 ? {...k, dropped: true} : k))};
   assert.deepEqual(glavnaLine(lastDone), {at: 10, label: "Ispali nakon Kola 5 · 2 ekipe", tone: "red"});
+  // a player's Glavna, the teams under the line hidden (none of them paid, §11 B3): the line still closes the list and
+  // counts all 4 (DECISIONS 170)
+  assert.deepEqual(glavnaLine({...STAGE, glavna: STAGE.glavna.slice(0, 8)}), {at: 8, label: "Ispali nakon Kola 3 · 4 ekipe", note: "Nakon Kola 4 ispada 4. Nakon Kola 5 ispada 2.", tone: "red"});
+  // nobody dropping after the Kolo: no line, also with the line at the end of the list
+  assert.equal(glavnaLine({...STAGE, glavna: STAGE.glavna.slice(0, 8), kolos: STAGE.kolos.map((k) => (k.number === 3 ? {...k, drops: null} : k))}), null);
   // without a repasaž nobody drops: the navy line under the teams that go to the playoff
   assert.deepEqual(glavnaLine({...STAGE, repechage: false, drop_line: null, from_glavna: 8}), {at: 8, label: "U playoff idu prvih 8", tone: "navy"});
   assert.equal(glavnaLine({...STAGE, repechage: false, drop_line: null, from_glavna: 12}), null);
@@ -212,4 +234,119 @@ test("Kolo 3 je gotovo: its drops, the repasaži switched on for Kolo 4, and eve
   assert.equal(repechageSummary(STAGE, 4), null);
   assert.equal(repechageSummary(STAGE, 6), null);
   assert.equal(repechageSummary({...STAGE, repechage: false}, 3), null);
+});
+
+// ---------- the players (FP1–FP5, DECISIONS 170) ----------
+
+test("Početna's pills: Glavna and Repasaž, then the published Kolos by name; Poredak alone without a repasaž", () => {
+  assert.deepEqual(homePills(STAGE, [1, 2, 3], 3), [
+    {key: 0, label: "Glavna"},
+    {key: -1, label: "Repasaž"},
+    {key: 1, label: "Kolo 1", live: false},
+    {key: 2, label: "Kolo 2", live: false},
+    {key: 3, label: "Kolo 3", live: true},
+  ]);
+  assert.deepEqual(homePills({...STAGE, repechage: false}, [6], null), [
+    {key: 0, label: "Poredak"},
+    {key: 6, label: "1/4 finala", live: false},
+  ]);
+});
+
+test("Početna opens the standings the team is in during the Swiss, and the playoff's round once it is out (§11 B2)", () => {
+  // Glavna's team, a team in Repasaž, one out of Glavna (it looks at Repasaž, where paying takes it), a visitor
+  assert.equal(homeOpenPill(STAGE, [1, 2, 3], 3, 1), 0);
+  assert.equal(homeOpenPill(STAGE, [1, 2, 3], 3, 3), -1);
+  assert.equal(homeOpenPill(STAGE, [1, 2, 3], 3, 2), -1);
+  assert.equal(homeOpenPill(STAGE, [1, 2, 3], 3, null), 0);
+  // under the line of the Kolo still played: it still plays in Glavna, so Glavna
+  const dropping = {...STAGE, teams: STAGE.teams.map((x) => (x.team_id === 2 ? {...x, final: false} : x))};
+  assert.equal(homeOpenPill(dropping, [1, 2, 3], 3, 2), 0);
+  // without a repasaž there is only Poredak
+  assert.equal(homeOpenPill({...STAGE, repechage: false}, [1, 2, 3], 3, 2), 0);
+  // the playoff: the round being played, else the latest
+  assert.equal(homeOpenPill(STAGE, [1, 2, 3, 4, 5, 6, 7], 7, 1), 7);
+  assert.equal(homeOpenPill(STAGE, [1, 2, 3, 4, 5, 6, 7], null, 3), 7);
+});
+
+test("the blue card's line: the Kolo of the Swiss Kolos with Glavna or Repasaž, a playoff table its name and games", () => {
+  assert.equal(stageTableLabel(STAGE, 5, 1, null), "Kolo 5/5 · Glavna");
+  // in Repasaž from Kolo 4: Kolo 3 was still Glavna's
+  assert.equal(stageTableLabel(STAGE, 4, 3, null), "Kolo 4/5 · Repasaž");
+  assert.equal(stageTableLabel(STAGE, 3, 3, null), "Kolo 3/5 · Glavna");
+  assert.equal(stageTableLabel({...STAGE, repechage: false}, 2, 1, null), "Kolo 2/5");
+  assert.equal(stageTableLabel(STAGE, 6, 1, {name: "1/4 finala", best_of: 3}), "1/4 finala · do 2 pobjede");
+  assert.equal(stageTableLabel(STAGE, 8, 1, {name: "Za 3. mjesto", best_of: 1}), "Za 3. mjesto · 1 partija");
+});
+
+test("Ispali iz Glavne: the place it dropped from, its wins and difference, the price; after the last Kolo only Repasaž's standings; none once the playoff is out", () => {
+  // team 2 dropped after Kolo 3 from the 10th place of Glavna (the server counts it); team 5 after Kolo 2, from standings
+  // of a later Kolo: no place
+  const dropped = {...STAGE, teams: STAGE.teams.map((x) => (x.team_id === 2 ? {...x, place: 10} : x))};
+  assert.deepEqual(droppedCard(dropped, 2, {wins: 2, point_difference: -77}), {
+    after: 3,
+    sub: "10. mjesto nakon Kola 3 · 2 pobjede, −77",
+    fee: "10 € po ekipi",
+    note: "Platite organizatoru i igrate dalje u Repasažu, s pobjedama i razlikom iz Glavne. Možete i kasnije, prije bilo kojeg kola.",
+  });
+  // dropped after an earlier Kolo than Glavna's standings are of: no place
+  assert.equal(droppedCard(dropped, 5, {wins: 1, point_difference: 12})!.sub, "Nakon Kola 2 · 1 pobjeda, +12");
+  // after the last Swiss Kolo
+  const lastKolo = {...dropped, teams: [team({team_id: 2, stage: "dropped", after: 5, repechage: "open"})], dropping_after: 5};
+  assert.equal(droppedCard(lastKolo, 2, null)!.note, "Platite organizatoru prije playoffa i ulazite u poredak Repasaža za playoff, s pobjedama i razlikom iz Glavne.");
+  // in Glavna, in Repasaž, with the playoff out, a free repasaž
+  assert.equal(droppedCard(dropped, 1, null), null);
+  assert.equal(droppedCard(dropped, 3, null), null);
+  assert.equal(droppedCard({...dropped, playoff_started: true}, 2, null), null);
+  assert.equal(droppedCard({...dropped, repechage_fee: 0}, 2, null)!.fee, "besplatan");
+  // under the line while the Kolo is still played: only dropping by the standings now, no card yet (DECISIONS 170)
+  assert.equal(droppedCard({...dropped, teams: dropped.teams.map((x) => (x.team_id === 2 ? {...x, final: false} : x))}, 2, null), null);
+});
+
+test("Kraj turnira in the playoff: not in it, lost a match (not the 1/2 finala, whose losers play for 3rd), or the last round over", () => {
+  const playoff = {...STAGE, playoff_started: true, teams: [team({team_id: 1, seed: 1}), team({team_id: 2, seed: 8}), team({team_id: 3, stage: "repasaz", from: 4})]};
+  const t = (a: number, b: number, w1: number, w2: number, open = false) => ({team1_id: a, team2_id: b, team1_wins: w1, team2_wins: w2, open, playoff: {name: "1/4 finala", best_of: 3}});
+  const k = (number: number, tables: ReturnType<typeof t>[]) => ({number, published: true, tables});
+  // 1/4 finala: 1 beat 2; team 3 never made the playoff
+  const quarter = [k(6, [t(1, 2, 2, 1)])];
+  assert.equal(stagedTeamDone(playoff, quarter, 1), false);
+  assert.equal(stagedTeamDone(playoff, quarter, 2), true);
+  assert.equal(stagedTeamDone(playoff, quarter, 3), true);
+  // a match still played is not over
+  assert.equal(stagedTeamDone(playoff, [k(6, [t(1, 2, 1, 1, true)])], 2), false);
+  // lost the 1/2 finala: plays for 3rd place; the last round over: done
+  assert.equal(stagedTeamDone(playoff, [...quarter, k(7, [t(1, 4, 0, 2)])], 1), false);
+  assert.equal(stagedTeamDone(playoff, [...quarter, k(7, [t(1, 4, 0, 2)]), k(8, [t(5, 4, 2, 0), t(1, 6, 2, 1)])], 1), true);
+  // before the playoff nobody is done here (the Swiss Kolos have their own end)
+  assert.equal(stagedTeamDone(STAGE, quarter, 3), false);
+});
+
+test("between the tables: the next Swiss Kolo with its standings, Playoff uskoro until it is out, a 1/2 finala's loser plays Za 3. mjesto", () => {
+  assert.deepEqual(stagedNext(STAGE, [], 3, 4), {kolo: "Kolo 4/5 · Repasaž", big: "Kolo 4 uskoro"});
+  assert.deepEqual(stagedNext(STAGE, [], 1, 6), {
+    kolo: "1/4 finala",
+    big: "Playoff uskoro",
+    line: "Playoff se slaže iz Glavne i Repasaža. Ako ste u njemu, ovdje vidite svoj stol.",
+  });
+  const started = {...STAGE, playoff_started: true};
+  const t = (a: number, b: number, w1: number, w2: number, name: string) => ({team1_id: a, team2_id: b, team1_wins: w1, team2_wins: w2, open: false, playoff: {name, best_of: 3}});
+  const semis = [{number: 6, published: true, tables: [t(1, 2, 2, 0, "1/4 finala")]}, {number: 7, published: true, tables: [t(1, 4, 1, 2, "1/2 finala")]}];
+  assert.deepEqual(stagedNext(started, semis, 4, 8), {kolo: "Finale", big: "Finale uskoro"});
+  assert.deepEqual(stagedNext(started, semis, 1, 8), {kolo: "Za 3. mjesto", big: "Za 3. mjesto uskoro"});
+  assert.equal(stagedNext(null, [], 1, 2), null);
+});
+
+test("Kraj turnira says the final place, or how far the team came in the playoff", () => {
+  const t = (a: number, b: number, w1: number, w2: number, name: string) => ({team1_id: a, team2_id: b, team1_wins: w1, team2_wins: w2, open: false, playoff: {name, best_of: 3}});
+  const kolos = [
+    {number: 6, published: true, tables: [t(1, 2, 2, 0, "1/4 finala"), t(4, 5, 2, 1, "1/4 finala")]},
+    {number: 7, published: true, tables: [t(1, 4, 1, 2, "1/2 finala")]},
+    {number: 8, published: true, tables: [t(4, 6, 2, 1, "Finale"), t(1, 7, 0, 2, "Za 3. mjesto")]},
+  ];
+  assert.equal(stagedEndTitle(STAGE, kolos, 2), "Ispali u 1/4 finala");
+  assert.equal(stagedEndTitle(STAGE, kolos, 4), "1. mjesto");
+  assert.equal(stagedEndTitle(STAGE, kolos, 6), "2. mjesto");
+  assert.equal(stagedEndTitle(STAGE, kolos, 1), "4. mjesto");
+  assert.equal(stagedEndTitle(STAGE, kolos, 3), "Niste u playoffu");
+  // once the final standings are in they decide
+  assert.equal(stagedEndTitle({...STAGE, final_places: [4, 6, 7, 1, 5, 2, 3]}, kolos, 5), "5. mjesto");
 });

@@ -82,6 +82,9 @@ export type StageTeamInfo = {
   repechage: "off" | "open" | "locked";
   // the playoff's seed (1 the best), null outside it or before it is made
   seed: number | null;
+  // dropped or gone: the Kolo it went out after is played to the end, so it is out (while that Kolo is played a team
+  // under the line is only dropping by the standings now, and still plays); false for the rest
+  final: boolean;
 };
 
 export type StageView = {
@@ -170,12 +173,14 @@ export function stageView(t: StageTournament & {matches_per_round: number}, entr
   const seedMap = size > 0 ? seedsOfFirstRound(playoffTables(t.rounds + 1), size) : new Map<number, number>();
 
   const byId = new Map(entries.map((e) => [e.teamId, e]));
+  // a Kolo is over once played to the end, or once a later one is out
+  const koloOver = (k: number) => published > k || !!state.kolos.find((x) => x.kolo === k)?.done;
   const teams: StageTeamInfo[] = entries.map((e) => {
     const s = teamStage(state, e, published);
-    const info = {teamId: e.teamId, repechage: repechageSwitch(s), seed: seedMap.get(e.teamId) ?? null};
+    const info = {teamId: e.teamId, repechage: repechageSwitch(s), seed: seedMap.get(e.teamId) ?? null, final: false};
     if (s == null) return {...info, stage: null, after: null, from: null};
-    if (s.kind === "gone") return {...info, stage: "gone", after: e.outAfter, from: null};
-    if (s.kind === "dropped") return {...info, stage: "dropped", after: s.after, from: null};
+    if (s.kind === "gone") return {...info, stage: "gone", after: e.outAfter, from: null, final: e.outAfter == null || koloOver(e.outAfter)};
+    if (s.kind === "dropped") return {...info, stage: "dropped", after: s.after, from: null, final: s.final || koloOver(s.after)};
     if (s.kind === "repasaz") return {...info, stage: "repasaz", after: null, from: s.from};
     return {...info, stage: "glavna", after: null, from: null};
   });
@@ -230,4 +235,35 @@ function nextSeatsOf(t: StageTournament, state: StageState, published: number, c
   const k = koloStage(t, next);
   if (k.kind === "swiss") return state.next ? [...state.next.glavna, ...state.next.repasaz] : null;
   return k.round === 0 ? playoffSeeds(t, state) : null;
+}
+
+// §11 B3: while the tournament is played, the players' standings leave out the teams out of it without a repasaž
+// (dropped, or gone from Glavna) once the Kolo they went out after is over; a team under the line of the Kolo being
+// played still plays and stays (DECISIONS 170). Once the final standings are in, every team has its place again (§11 D)
+export function hiddenFromPlayers(v: Pick<StageView, "teams" | "finalPlaces">): Set<number> {
+  if (v.finalPlaces) return new Set();
+  return new Set(v.teams.filter((x) => (x.stage === "dropped" || x.stage === "gone") && x.final).map((x) => x.teamId));
+}
+
+// The stage as the players get it (§11 B3): Glavna without those teams (the viewer's own team stays) and the line
+// moved with it, so it may close the list ("Ispali nakon Kola 2 · 4 ekipe" with nobody under it), and `teams` without
+// them. A dropped team's place in Glavna when it dropped (Ispali iz Glavne, FP3) is counted before they go.
+export function stageForPlayers(v: Pick<StageView, "teams" | "finalPlaces" | "glavna" | "dropLine">, own: number | null): Pick<StageView, "glavna" | "dropLine" | "teams"> {
+  const hidden = hiddenFromPlayers(v);
+  if (own != null) hidden.delete(own);
+  const kept = (id: number) => !hidden.has(id);
+  return {
+    glavna: v.glavna.filter((r) => kept(r.id)),
+    dropLine: v.dropLine == null ? null : v.glavna.slice(0, v.dropLine).filter((r) => kept(r.id)).length,
+    teams: v.teams.filter((x) => kept(x.teamId)),
+  };
+}
+
+// A dropped team's place in Glavna when it dropped: its row among the standings the line was drawn on (null when
+// they are of a later Kolo, or it didn't drop)
+export function droppedPlace(v: Pick<StageView, "glavna" | "droppingAfter" | "teams">, teamId: number): number | null {
+  const x = v.teams.find((t) => t.teamId === teamId);
+  if (x?.stage !== "dropped" || x.after !== v.droppingAfter) return null;
+  const i = v.glavna.findIndex((r) => r.id === teamId);
+  return i >= 0 ? i + 1 : null;
 }

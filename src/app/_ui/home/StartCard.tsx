@@ -18,7 +18,9 @@ import {Box} from "@mui/material";
 // 136): the small STOL chip with the smoking mark inside it, the Kolo without a score, a small cream chevron at the
 // row's end (the card opens the table), each team with its initials and a 27 px title; while the table opens, a spinner
 // takes the chevron's place, so nothing moves. The computer keeps the card it had (dots, the score, cream circle, 42 px).
-export function StartCard({table, starting, onStart, errorId}: {table: OpenTable; starting: boolean; onStart: () => void; errorId?: string}) {
+// koloText: the Kolo in words where the numbers don't say it (Švicarac + playoff: "Kolo 5/9 · Glavna", "1/4 finala · do 2
+// pobjede", FP1, FP4)
+export function StartCard({table, starting, onStart, errorId, koloText}: {table: OpenTable; starting: boolean; onStart: () => void; errorId?: string; koloText?: string | null}) {
   const live = table.score != null;
   const desk = useIsDesktop();
   return (
@@ -77,10 +79,10 @@ export function StartCard({table, starting, onStart, errorId}: {table: OpenTable
               )}
             </Box>
             {table.smoking && desk && <SmokingMark variant="onNavy" />}
-            {((live && desk) || table.kolo) && (
+            {((live && desk) || table.kolo || koloText) && (
               <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>
                 {/* the computer adds the running match's points; the phone has the Kolo only (the user, 8. 12.) */}
-                {[table.kolo ? koloLabel(table.kolo) : null, desk ? startCardScore(table) : null].filter(Boolean).join(" · ")}
+                {[koloText ?? (table.kolo ? koloLabel(table.kolo) : null), desk ? startCardScore(table) : null].filter(Boolean).join(" · ")}
               </Box>
             )}
             {!desk && (

@@ -103,8 +103,10 @@ export function glavnaLine(stage: Pick<TournamentStage, "repechage" | "glavna" |
     return n > 0 && n < stage.glavna.length ? {at: n, label: playoffLabel(n), tone: "navy"} : null;
   }
   const after = stage.dropping_after;
-  if (stage.drop_line == null || after == null || stage.drop_line >= stage.glavna.length) return null;
+  // the line may close the list: a player's Glavna leaves out the teams under it that didn't pay (§11 B3)
+  if (stage.drop_line == null || after == null || stage.drop_line > stage.glavna.length) return null;
   const drops = stage.kolos[after - 1]?.drops ?? stage.glavna.length - stage.drop_line;
+  if (!drops) return null;
   // the Kolo played to the end: they are out, whatever a correction may still change ("Ispali", no "Po trenutnom")
   const dropped = !!stage.kolos[after - 1]?.dropped;
   const later = stage.kolos.filter((k) => !k.playoff && k.number > after && (k.drops ?? 0) > 0);
@@ -167,4 +169,124 @@ export function repechageSummary(stage: Pick<TournamentStage, "repechage" | "swi
     paid: stage.teams.filter((x) => x.stage === "repasaz" && x.from === published + 1).length,
     unpaid: stage.teams.filter(unpaidTeam).length,
   };
+}
+
+// ---------- the players (FP1–FP5, DECISIONS 170) ----------
+
+// Početna's pills (FP1–FP4): Glavna and Repasaž (Poredak without a repasaž), then the published Kolos by their name
+// (Kolo 1 … 1/4 finala, Finale). Keys: 0 Glavna or Poredak, -1 Repasaž, n Kolo n.
+export const GLAVNA_PILL = 0;
+export const REPASAZ_PILL = -1;
+
+export function homePills(stage: Pick<TournamentStage, "repechage" | "kolos">, published: number[], live: number | null): {key: number; label: string; live?: boolean}[] {
+  return [
+    {key: GLAVNA_PILL, label: stage.repechage ? "Glavna" : "Poredak"},
+    ...(stage.repechage ? [{key: REPASAZ_PILL, label: "Repasaž"}] : []),
+    ...published.map((n) => ({key: n, label: stage.kolos[n - 1]?.name ?? `Kolo ${n}`, live: n === live})),
+  ];
+}
+
+// Which pill opens (§11 B2): in the Swiss Kolos the standings the team is in (Repasaž for a team in it or out of
+// Glavna once its Kolo is over, else Glavna); once the playoff is out its round being played, else its latest
+export function homeOpenPill(stage: Pick<TournamentStage, "repechage" | "kolos" | "teams">, published: number[], live: number | null, teamId: number | null): number {
+  const last = published[published.length - 1];
+  if (last != null && stage.kolos[last - 1]?.playoff) return live != null && published.includes(live) ? live : last;
+  const x = teamId == null ? undefined : stage.teams.find((t) => t.team_id === teamId);
+  return stage.repechage && (x?.stage === "repasaz" || (x?.stage === "dropped" && x.final)) ? REPASAZ_PILL : GLAVNA_PILL;
+}
+
+// The blue card's line beside STOL n (FP1, FP2, FP4): "Kolo 5/9 · Glavna", "Kolo 6/9 · Repasaž", a playoff table's name
+// and games ("1/4 finala · do 2 pobjede", "Za 3. mjesto · 1 partija"); without a repasaž "Kolo 5/9"
+export function stageTableLabel(
+  stage: Pick<TournamentStage, "repechage" | "swiss_kolos" | "teams">,
+  kolo: number,
+  teamId: number,
+  playoff: {name: string; best_of: number} | null | undefined,
+): string {
+  if (playoff) return `${playoff.name} · ${gamesLabel(playoff.best_of)}`;
+  const base = `Kolo ${kolo}/${stage.swiss_kolos}`;
+  if (!stage.repechage) return base;
+  const x = stage.teams.find((t) => t.team_id === teamId);
+  return `${base} · ${x?.stage === "repasaz" && x.from != null && x.from <= kolo ? "Repasaž" : "Glavna"}`;
+}
+
+// "Ispali iz Glavne" (FP3): the card of a team out of Glavna that hasn't paid for Repasaž, until the playoff is out:
+// its place in Glavna when it dropped (the server's `place`, none when the standings are of a later Kolo), its wins and
+// point difference (totals). The note says the price and what paying gives; after the last Swiss Kolo it only enters Repasaž's
+// standings for the playoff.
+export function droppedCard(
+  stage: Pick<TournamentStage, "repechage" | "repechage_fee" | "swiss_kolos" | "teams" | "playoff_started">,
+  teamId: number,
+  totals: {wins: number; point_difference: number} | null,
+): {after: number; sub: string; fee: string; note: string} | null {
+  const x = stage.teams.find((t) => t.team_id === teamId);
+  // a team under the line of the Kolo still played is only dropping by the standings now: no card until it is over
+  if (!stage.repechage || stage.playoff_started || x?.stage !== "dropped" || !x.final || x.after == null) return null;
+  const place = x.place ?? 0;
+  const record = totals ? `${count(totals.wins, NOUN.pobjeda)}, ${signed(totals.point_difference)}` : null;
+  const sub = [place > 0 ? `${place}. mjesto nakon Kola ${x.after}` : `Nakon Kola ${x.after}`, record].filter(Boolean).join(" · ");
+  const last = x.after >= stage.swiss_kolos;
+  const note = last
+    ? "Platite organizatoru prije playoffa i ulazite u poredak Repasaža za playoff, s pobjedama i razlikom iz Glavne."
+    : "Platite organizatoru i igrate dalje u Repasažu, s pobjedama i razlikom iz Glavne. Možete i kasnije, prije bilo kojeg kola.";
+  return {after: x.after, sub, fee: stage.repechage_fee > 0 ? `${stage.repechage_fee} € po ekipi` : "besplatan", note};
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
+
+// The team has nothing left to play (Kraj turnira) once the playoff is out: it isn't in it, lost a match in it (the
+// 1/2 finala's losers still play for 3rd place), or its table of the last round is over
+export function stagedTeamDone(stage: Pick<TournamentStage, "playoff_started" | "kolo_count" | "kolos" | "teams">, kolos: PlayoffKolo[], teamId: number): boolean {
+  if (!stage.playoff_started) return false;
+  const x = stage.teams.find((t) => t.team_id === teamId);
+  if (!x || x.seed == null) return true;
+  const last = lastMatch(stage, kolos, teamId);
+  if (!last || !last.over) return false;
+  if (last.kolo >= stage.kolo_count) return true;
+  // the 1/2 finala's loser plays for 3rd place when the last round has that match
+  const semi = last.kolo === stage.kolo_count - 1 && stage.kolos[stage.kolo_count - 1]?.third_best_of != null;
+  return !last.won && !semi;
+}
+
+type PlayoffKolo = {number: number; published: boolean; tables: {team1_id: number; team2_id: number; team1_wins: number; team2_wins: number; open: boolean; playoff?: {name: string; best_of: number} | null}[]};
+
+// the team's latest playoff match: its Kolo, its name, whether it is over and won
+function lastMatch(stage: Pick<TournamentStage, "kolos">, kolos: PlayoffKolo[], teamId: number) {
+  const mine = kolos
+    .filter((k) => k.published && stage.kolos[k.number - 1]?.playoff)
+    .flatMap((k) => k.tables.filter((t) => t.team1_id === teamId || t.team2_id === teamId).map((t) => ({kolo: k.number, t})))
+    .sort((a, b) => b.kolo - a.kolo)[0];
+  if (!mine) return null;
+  const [w, l] = mine.t.team1_id === teamId ? [mine.t.team1_wins, mine.t.team2_wins] : [mine.t.team2_wins, mine.t.team1_wins];
+  return {kolo: mine.kolo, name: mine.t.playoff?.name ?? stage.kolos[mine.kolo - 1]?.name ?? "", over: !mine.t.open, won: w > l};
+}
+
+// Between the team's tables (Turnir · čekanje stola): what the card says of the Kolo to come. A Swiss Kolo "Kolo 3/4 ·
+// Repasaž"; the playoff before it is out "Playoff uskoro" (who is in it is known once the organizer publishes it, after
+// the late repasaže); in the playoff its next round, for a 1/2 finala's loser "Za 3. mjesto". null without stages.
+export function stagedNext(
+  stage: Pick<TournamentStage, "repechage" | "swiss_kolos" | "teams" | "kolos" | "playoff_started"> | null | undefined,
+  kolos: PlayoffKolo[],
+  teamId: number,
+  next: number,
+): {kolo: string; big: string; line?: string} | null {
+  const k = stage?.kolos[next - 1];
+  if (!stage || !k) return null;
+  if (!k.playoff) return {kolo: stageTableLabel(stage, next, teamId, null), big: `Kolo ${next} uskoro`};
+  if (!stage.playoff_started) return {kolo: k.name, big: "Playoff uskoro", line: "Playoff se slaže iz Glavne i Repasaža. Ako ste u njemu, ovdje vidite svoj stol."};
+  const last = lastMatch(stage, kolos, teamId);
+  const name = k.third_best_of != null && last && last.over && !last.won ? "Za 3. mjesto" : k.name;
+  return {kolo: name, big: `${name} uskoro`};
+}
+
+// Kraj turnira's title for a team of Švicarac + playoff (§11 D): its final place once the final is played, else how far
+// it came: "Ispali u 1/4 finala", the last round's places, "Niste u playoffu"
+export function stagedEndTitle(stage: Pick<TournamentStage, "kolos" | "teams" | "final_places">, kolos: PlayoffKolo[], teamId: number): string {
+  const place = stage.final_places?.indexOf(teamId) ?? -1;
+  if (place >= 0) return `${place + 1}. mjesto`;
+  const last = lastMatch(stage, kolos, teamId);
+  if (!last) return "Niste u playoffu";
+  if (last.name === "Finale") return last.won ? "1. mjesto" : "2. mjesto";
+  if (last.name === "Za 3. mjesto") return last.won ? "3. mjesto" : "4. mjesto";
+  return `Ispali u ${last.name}`;
 }

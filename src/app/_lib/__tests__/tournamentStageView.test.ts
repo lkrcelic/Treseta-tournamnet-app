@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {playoffDefaults} from "@/app/_lib/tournamentFormat";
 import {StageEntry} from "@/app/_lib/tournamentStages";
-import {stageEntriesOf, StageTableRow, stageView} from "@/app/_lib/tournamentStageView";
+import {droppedPlace, hiddenFromPlayers, stageEntriesOf, stageForPlayers, StageTableRow, stageView} from "@/app/_lib/tournamentStageView";
 
 // Švicarac + playoff as the organizer's and the players' screens show it (DECISIONS 169): the Kolos' names and how many
 // drop after each, the line in Glavna, the line in Repasaž, Prijave's line under a team and its Repasaž switch, the
@@ -85,6 +85,12 @@ test("Kolo 2 still played: 4 are dropping (ispada 4), the line sits above them, 
   assert.deepEqual(v.unpaid, []);
   // Kolo 3 can't be made yet, so there are no seats a draft could miss
   assert.equal(v.nextSeats, null);
+  // the 4 under the line still play: not out yet, so the players see all 12 and the line above the 4 (DECISIONS 170)
+  assert.ok(v.teams.every((x) => !x.final));
+  assert.equal(hiddenFromPlayers(v).size, 0);
+  const seen = stageForPlayers(v, v.glavna[0].id);
+  assert.equal(seen.glavna.length, 12);
+  assert.equal(seen.dropLine, 8);
 });
 
 test("Kolo 2 played to the end: the 4 below the line dropped (ispalo 4), their switch opens, and they are listed without a repasaž", () => {
@@ -113,7 +119,7 @@ test("a team that paid plays Repasaž from Kolo 3: switch open until Kolo 3 is p
   const dropped = base.unpaid.map((u) => u.teamId);
   const es = ids.map((id) => entry(id, id === paid ? {repechageFrom: 3} : {}));
   const before = stageView(T, es, [...k1, ...k2], 2, 12);
-  assert.deepEqual(before.teams.find((x) => x.teamId === paid), {teamId: paid, stage: "repasaz", after: null, from: 3, repechage: "open", seed: null});
+  assert.deepEqual(before.teams.find((x) => x.teamId === paid), {teamId: paid, stage: "repasaz", after: null, from: 3, repechage: "open", seed: null, final: false});
   assert.ok(!before.unpaid.some((u) => u.teamId === paid));
   assert.deepEqual(before.repasaz.map((r) => r.id), [paid]);
   // Kolo 3 seats Glavna's 8 and the one that paid: a draft made before the payment is stale
@@ -132,7 +138,7 @@ test("a team that went home is Otišli after its last Kolo, never in Ispali bez 
   // team 1 left after Kolo 2 (Odlazimo) from the top of Glavna: it is one of Kolo 2's drops, wherever it stands, and the
   // line stays above the last three, not above team 1
   const v = stageView(T, ids.map((id) => entry(id, id === 1 ? {outAfter: 2} : {})), [...k1, ...k2], 2, 12);
-  assert.deepEqual(v.teams.find((x) => x.teamId === 1), {teamId: 1, stage: "gone", after: 2, from: null, repechage: "off", seed: null});
+  assert.deepEqual(v.teams.find((x) => x.teamId === 1), {teamId: 1, stage: "gone", after: 2, from: null, repechage: "off", seed: null, final: true});
   assert.ok(!v.unpaid.some((u) => u.teamId === 1));
   assert.equal(v.unpaid.length, 3);
   assert.ok(v.glavna.findIndex((r) => r.id === 1) < 3);
@@ -167,4 +173,42 @@ test("the final not played yet: no final standings", () => {
   const semis = [playoff(5, 1, 1, 4, 2, 1), playoff(5, 2, 2, 3, 0, 2)];
   const last = [playoff(6, 1, 1, 3, 1, 1, 3, true), playoff(6, 2, 4, 2, 1, 0, 1)];
   assert.equal(stageView(T, es, [...k1, ...k2, ...semis, ...last], 6, 12).finalPlaces, null);
+});
+
+test("§11 B3: while it is played the players don't see the teams out without a repasaž; once the final standings are in, every team", () => {
+  // after Kolo 2: the 4 below the line dropped, one of them paid; team 1 went home after Kolo 2
+  const k2v = stageView(T, ids.map((id) => entry(id)), [...k1, ...k2], 2, 12);
+  const below = k2v.glavna.slice(k2v.dropLine!).map((r) => r.id);
+  const paid = below[0];
+  const es = ids.map((id) => entry(id, id === paid ? {repechageFrom: 3} : id === 1 ? {outAfter: 2} : {}));
+  const v = stageView(T, es, [...k1, ...k2], 2, 12);
+  assert.deepEqual(sortIds(Array.from(hiddenFromPlayers(v))), sortIds([1, ...below.filter((x) => x !== paid && x !== 1)]));
+  assert.ok(!hiddenFromPlayers(v).has(paid));
+  // the final standings: nobody hidden
+  assert.equal(hiddenFromPlayers({teams: v.teams, finalPlaces: ids}).size, 0);
+});
+
+test("the players' Glavna: the unpaid out of it are gone and the line closes the list; the viewer's own team stays under it with its place", () => {
+  const all = stageView(T, ids.map((id) => entry(id)), [...k1, ...k2], 2, 12);
+  const below = all.glavna.slice(all.dropLine!).map((r) => r.id);
+  const paid = below[1];
+  const v = stageView(T, ids.map((id) => entry(id, id === paid ? {repechageFrom: 3} : {})), [...k1, ...k2], 2, 12);
+  // a player of a Glavna team: the 8 above the line, then the payer (in Glavna for Kolo 2); the line above the payer
+  const seen = stageForPlayers(v, all.glavna[0].id);
+  assert.deepEqual(seen.glavna.map((r) => r.id), [...all.glavna.slice(0, 8).map((r) => r.id), paid]);
+  assert.equal(seen.dropLine, 8);
+  assert.ok(!seen.teams.some((x) => below.includes(x.teamId) && x.teamId !== paid));
+  // the viewer's team out without paying, the last of Glavna: it alone of the three under the line
+  const mine = below.filter((x) => x !== paid).slice(-1)[0];
+  const own = stageForPlayers(v, mine);
+  assert.deepEqual(own.glavna.slice(8).map((r) => r.id).sort(), [paid, mine].sort());
+  assert.equal(own.dropLine, 8);
+  // its place when it dropped counts every team (12th of 12), not only those left in the list (10th)
+  assert.equal(droppedPlace(v, mine), 12);
+  assert.equal(droppedPlace(v, all.glavna[0].id), null);
+  assert.equal(droppedPlace(v, paid), null);
+  // nobody under the line paid: a Glavna player's list ends with the line (glavnaLine draws it there)
+  const none = stageForPlayers(all, all.glavna[0].id);
+  assert.deepEqual(none.glavna.map((r) => r.id), all.glavna.slice(0, 8).map((r) => r.id));
+  assert.equal(none.dropLine, 8);
 });

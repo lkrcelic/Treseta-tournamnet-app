@@ -1,6 +1,6 @@
 "use client";
 
-import {desktopTableRow, tableFigures, TableRow} from "@/app/_lib/ui/tables";
+import {desktopTableRow, tableFigures, tableHeading, TableRow} from "@/app/_lib/ui/tables";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {buttonBase, Card, Eyebrow, InitialsAvatar, LiveDot, LiveLabel, LivePill, rowFocus, tabular, TeamLabel} from "@/app/_ui/sp";
 import {teamInitial} from "@/app/_lib/ui/profiles";
@@ -109,7 +109,7 @@ export function PhoneRoundTables({
           const notStarted = !t.started && !t.done && !t.bye;
           // a table skipped or not come to says so (Preskočen, Nedolazak), not Završeno 0 : 0
           const status = t.bye ? "Slobodna runda" : t.mark ? t.mark : t.done ? "Završeno" : notStarted && !draft ? "Nije počelo" : null;
-          const label = `Stol ${t.table}${t.smoking ? ", pušački" : ""}: ${t.teamA} ${t.winsA}, ${t.teamB} ${t.winsB}${t.live ? `, uživo${t.pointsA != null ? ` ${t.pointsA} : ${t.pointsB}` : ""}` : status ? `, ${status.toLowerCase()}` : ""}${t.done && !t.mark && t.diffA != null ? `, razlika ${formatChange(t.diffA)} : ${formatChange(t.diffB)}` : ""}`;
+          const label = `${tableHeading(t)}${t.smoking ? ", pušački" : ""}: ${t.teamA} ${t.winsA}, ${t.teamB} ${t.winsB}${t.live ? `, uživo${t.pointsA != null ? ` ${t.pointsA} : ${t.pointsB}` : ""}` : status ? `, ${status.toLowerCase()}` : ""}${t.done && !t.mark && !t.games && t.diffA != null ? `, razlika ${formatChange(t.diffA)} : ${formatChange(t.diffB)}` : ""}`;
           const layer = {
             position: "absolute",
             inset: 0,
@@ -146,7 +146,7 @@ export function PhoneRoundTables({
                 <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", height: 28}}>
                   <Box component="span" sx={{display: "flex", alignItems: "center", gap: "6px", fontSize: 13, fontWeight: 600, color: color.muted}}>
                     {/* the bye is a table like any other (DECISIONS 106) */}
-                    {caption ? caption(t) : `Stol ${t.table}`}
+                    {caption ? caption(t) : tableHeading(t)}
                     {t.smoking && !t.bye && <SmokingMark />}
                   </Box>
                   <Box component="span" aria-hidden sx={{display: "flex", alignItems: "center", gap: "8px"}}>

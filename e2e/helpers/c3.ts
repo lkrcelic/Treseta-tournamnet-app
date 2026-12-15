@@ -79,8 +79,8 @@ function nowDays(): Date[] {
 // tournaments or of tonight's league tables (so no other table, question or Tu smo reaches their phones), none is
 // banned, all of a team's players are active and one of them opens the app without an onboarding sheet. Always the same
 // teams for the same world, in id order; `exclude` keeps teams (and their players) out, `size` takes only teams of that
-// many players (Tko igra picks a team of two by itself).
-export async function freeTeams(db: Db, n: number, {exclude = [], size}: {exclude?: number[]; size?: number} = {}): Promise<Team[]> {
+// many players (Tko igra picks a team of two by itself); `among` only these teams (e.g. the teams in no league).
+export async function freeTeams(db: Db, n: number, {exclude = [], size, among}: {exclude?: number[]; size?: number; among?: number[]} = {}): Promise<Team[]> {
   const days = nowDays();
   const busyTeams = new Set<number>(exclude);
   const entries = await db.tournamentTeam.findMany({
@@ -100,7 +100,7 @@ export async function freeTeams(db: Db, n: number, {exclude = [], size}: {exclud
   const onboarded = new Set((await db.player.findMany({where: ONBOARDED, select: {id: true}})).map((p) => p.id));
 
   const teams = await db.team.findMany({
-    where: {team_id: {gt: 0}},
+    where: {team_id: among ? {in: among.filter((id) => id > 0)} : {gt: 0}},
     orderBy: {team_id: "asc"},
     include: {teamPlayers: {include: {player: true}, orderBy: {player_id: "asc"}}},
   });
@@ -352,8 +352,8 @@ export {escape};
 export type Entry = Team;
 
 // Bela's pickTeams: n free teams of two, each with a player whose phone opens any page (Treseta's freeTeams)
-export async function pickTeams(db: Db, n: number, _o: {phones?: number; notIn?: number[]} = {}): Promise<Entry[]> {
-  return freeTeams(db, n, {size: 2});
+export async function pickTeams(db: Db, n: number, o: {phones?: number; notIn?: number[]; among?: number[]} = {}): Promise<Entry[]> {
+  return freeTeams(db, n, {size: 2, among: o.among});
 }
 
 // Označi dolazak

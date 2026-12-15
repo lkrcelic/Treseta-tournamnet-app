@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {count, displayDate, initials, loadMoreLabel, matchesQuery, NOUN, plural, weekdayDate} from "../ui/text";
 import {highlightParam, rankTone, splitPodium, standingsTeamHref, statsLine, statsParts, toStandingsRows} from "../ui/standings";
-import {desktopTableRow, draftTableRows, filterTables, gamesCaption, koloProgress, liveCount, splitColumns, tableColumns, tableCount, tableFigures, tablesFor, toTableRows} from "../ui/tables";
+import {desktopTableRow, draftTableRows, filterTables, gamesCaption, koloProgress, liveCount, splitColumns, tableColumns, tableCount, tableFigures, tableHeading, tablesFor, toTableRows} from "../ui/tables";
 import {BYE_TEAM_ID, teamLabel} from "../bye";
 
 test("initials from full names, usernames and empty values", () => {
@@ -341,4 +341,15 @@ test("a tournament table that ended unplayed (Preskočen, Nedolazak) carries its
   assert.equal(live.mark, null);
   // a league table has no state
   assert.equal(toTableRows([{...base, id: 6, table_number: 6}])[0].mark, null);
+});
+
+test("a playoff table's head on the phone: the game being played, and in the last round which match it is (FP4, FP5)", () => {
+  const [closed, live] = toTableRows(rounds.map((r) => ({...r, playoff: {slot: 1, name: "1/4 finala", best_of: 3}})));
+  assert.equal(tableHeading(live), "Stol 2 · 2. partija");
+  assert.equal(tableHeading(closed), "Stol 1");
+  // Finale and Za 3. mjesto in one Kolo: each table says which, with its games
+  const last = toTableRows(rounds.slice(0, 2).map((r) => ({...r, playoff: r.table_number === 1 ? {slot: 1, name: "Finale", best_of: 5} : {slot: 2, name: "Za 3. mjesto", best_of: 1}})));
+  assert.deepEqual(last.map(tableHeading), ["Stol 1 · Finale · do 3 pobjede", "Stol 2 · Za 3. mjesto · 1 partija"]);
+  // a Swiss table: the number alone
+  assert.equal(tableHeading(toTableRows(rounds)[1]), "Stol 2");
 });

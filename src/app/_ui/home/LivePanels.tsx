@@ -9,9 +9,12 @@ import type {MyLeague} from "@/app/_interfaces/burza";
 import {standingsTeamHref, toStandingsRows, type StandingsRow} from "@/app/_lib/ui/standings";
 import {toTableRows, type TableRow} from "@/app/_lib/ui/tables";
 import {kolaLabel, mineFirst, openPill, placeKola, placeMark, swipeTo, tableCue} from "@/app/_lib/ui/livePanel";
+import {glavnaLine, homeOpenPill, homePills, koloTitle, repasazLine, REPASAZ_PILL, type StageLineMark} from "@/app/_lib/ui/tournamentStageUi";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {Card, EmptyState, ErrorNote, InitialsAvatar, LoadingRows, PillTabs, tabPanelProps, TeamLabel} from "@/app/_ui/sp";
+import {Card, EmptyState, ErrorNote, FitText, InitialsAvatar, LoadingRows, PillTabs, tabPanelProps, TeamLabel} from "@/app/_ui/sp";
+import ArrowDownwardRoundedIcon from "@mui/icons-material/ArrowDownwardRounded";
+import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import {PhoneRoundTables, type TableTarget} from "@/app/league/[leagueId]/daily-standings/ui/RoundTables";
 import {Box} from "@mui/material";
@@ -83,10 +86,13 @@ export function TournamentLivePanel({results, openTable}: {results: ReturnType<t
   const game = useStartGame({scope: "tournament"});
   const kolos = (r?.kolos ?? []).filter((k) => k.published);
   const [picked, setPicked] = useState<number | null>(null);
-  const tab = picked ?? openPill(kolos.map((k) => k.number), (n) => n === r?.live_kolo, 0);
   const myTeam = r?.my_team_id ?? null;
+  // Švicarac + playoff (FP1–FP4): Glavna and Repasaž, the Kolos by their names, and the standings the team is in first
+  const stage = r?.stage ?? null;
+  const numbers = kolos.map((k) => k.number);
+  const tab = picked ?? (stage ? homeOpenPill(stage, numbers, r?.live_kolo ?? null, myTeam) : openPill(numbers, (n) => n === r?.live_kolo, 0));
 
-  const items = [{key: 0, label: "Poredak"}, ...kolos.map((k) => ({key: k.number, label: `Kolo ${k.number}`, live: k.number === r?.live_kolo}))];
+  const items = stage ? homePills(stage, numbers, r?.live_kolo ?? null) : [{key: 0, label: "Poredak"}, ...kolos.map((k) => ({key: k.number, label: `Kolo ${k.number}`, live: k.number === r?.live_kolo}))];
   const swipeProps = useSwipe(items, tab, setPicked);
   const kolo = kolos.find((k) => k.number === tab);
   const rows: TableRow[] = kolo ? mineFirst(toTableRows(kolo.tables).map((t) => ({...t, mine: myTeam != null && (t.teamAId === myTeam || t.teamBId === myTeam)}))) : [];
@@ -94,17 +100,28 @@ export function TournamentLivePanel({results, openTable}: {results: ReturnType<t
     const cue = tableCue(openTable, t);
     return cue ? {cue, onClick: game.start, quiet: true} : {href: `/turniri/${r?.id}/stol/${t.id}`};
   };
+  const standings = () => {
+    if (stage && tab === REPASAZ_PILL) {
+      const line = repasazLine(stage);
+      return <Standings label="Repasaž" rows={toStandingsRows(stage.repasaz, {highlightTeamId: myTeam})} error={error} onRetry={reload} lines={line ? [line] : []} empty="U Repasažu još nema ekipa." />;
+    }
+    if (stage) {
+      const line = glavnaLine(stage);
+      return <Standings label={stage.repechage ? "Glavna" : "Poredak turnira"} rows={toStandingsRows(stage.glavna, {highlightTeamId: myTeam})} error={error} onRetry={reload} lines={line ? [line] : []} />;
+    }
+    return <Standings label="Poredak turnira" rows={r ? toStandingsRows(r.standings, {highlightTeamId: myTeam}) : null} error={error} onRetry={reload} />;
+  };
 
   return (
     <Box component="section" aria-label="Turnir" sx={{flex: "none", display: "flex", flexDirection: "column", gap: "12px", mt: "4px"}}>
       <PillTabs<number> items={items} value={tab} onChange={setPicked} label="Poredak i kola" idPrefix="pocetna-turnir" size="small" />
       <Box {...tabPanelProps("pocetna-turnir", tab)} {...swipeProps} sx={{display: "flex", flexDirection: "column", gap: "10px"}}>
-        {tab === 0 || !kolo ? (
-          <Standings label="Poredak turnira" rows={r ? toStandingsRows(r.standings, {highlightTeamId: myTeam}) : null} error={error} onRetry={reload} />
+        {!kolo ? (
+          standings()
         ) : (
           <>
             {game.error && <ErrorNote>{game.error}</ErrorNote>}
-            <PhoneRoundTables title={`Kolo ${tab}`} heading={false} still rows={rows} tableTarget={target} teamHref={(tid) => `/teams/${tid}`} />
+            <PhoneRoundTables title={koloTitle(stage, tab)} heading={false} still rows={rows} tableTarget={target} teamHref={(tid) => `/teams/${tid}`} />
           </>
         )}
       </Box>
@@ -141,7 +158,25 @@ function useSwipe(items: {key: number}[], tab: number, open: (k: number) => void
 // colours, or as trophies on Ukupni poredak: trophies), the team's photo or initials, its name, the point
 // difference and the points; no column labels. "Vaše mjesto" floats on top while the list scrolls: the player's
 // team's line in cream with the navy bar.
-function Standings({label, rows, error, onRetry, trophies = false}: {label: string; rows: StandingsRow[] | null; error: string | null; onRetry: () => void; trophies?: boolean}) {
+function Standings({
+  label,
+  rows,
+  error,
+  onRetry,
+  trophies = false,
+  lines = [],
+  empty = "Poredak će biti ovdje od prvog kola.",
+}: {
+  label: string;
+  rows: StandingsRow[] | null;
+  error: string | null;
+  onRetry: () => void;
+  trophies?: boolean;
+  // Švicarac + playoff (FP1, FP2): a line before row `at`, Glavna's red one above the teams that drop, Repasaž's navy
+  // one under those that go to the playoff
+  lines?: StageLineMark[];
+  empty?: string;
+}) {
   if (!rows) {
     return error ? (
       <ErrorNote onRetry={onRetry}>{error}</ErrorNote>
@@ -154,7 +189,7 @@ function Standings({label, rows, error, onRetry, trophies = false}: {label: stri
   if (rows.length === 0) {
     return (
       <Card>
-        <EmptyState>Poredak će biti ovdje od prvog kola.</EmptyState>
+        <EmptyState>{empty}</EmptyState>
       </Card>
     );
   }
@@ -172,16 +207,51 @@ function Standings({label, rows, error, onRetry, trophies = false}: {label: stri
         </Box>
       )}
       <Card component="ol" aria-label={label} sx={{p: 0, m: 0, listStyle: "none", overflow: "hidden"}}>
-        {rows.map((r) => {
+        {rows.map((r, i) => {
           const mark = placeMark(r.rank, played, trophies);
           return (
-            <Box component="li" key={r.key} sx={{"& + &": {borderTop: `1px solid ${tint.navy[8]}`}}}>
-              <Line r={r} own={false} medal={mark === "medal"} trophy={mark === "trophy"} />
-            </Box>
+            <React.Fragment key={r.key}>
+              {lines.filter((m) => m.at === i).map((m) => (
+                <StageLine key={m.label} mark={m} />
+              ))}
+              <Box component="li" sx={{"& + &": {borderTop: `1px solid ${tint.navy[8]}`}}}>
+                <Line r={r} own={false} medal={mark === "medal"} trophy={mark === "trophy"} />
+              </Box>
+            </React.Fragment>
           );
         })}
+        {/* a line below every row: the teams under it aren't shown (§11 B3) */}
+        {lines.filter((m) => m.at >= rows.length).map((m) => (
+          <StageLine key={m.label} mark={m} />
+        ))}
       </Card>
     </>
+  );
+}
+
+// A line across the standings (FP1, FP2): the words on the left ("↓ Ispadaju nakon Kola 5"), the count on the right
+// ("6 ekipa"); red above the teams that drop, navy under those that go to the playoff
+function StageLine({mark}: {mark: StageLineMark}) {
+  const [words, right] = mark.label.split(" · ");
+  const ink = mark.tone === "red" ? color.red : color.navy;
+  return (
+    <Box
+      component="li"
+      role="separator"
+      aria-label={mark.label}
+      data-line={mark.tone}
+      sx={{height: 34, display: "flex", alignItems: "center", gap: "6px", px: "16px", background: mark.tone === "red" ? tint.red[6] : color.paper2, borderTop: `1px solid ${tint.navy[8]}`, color: ink, "& svg": {fontSize: 15}}}
+    >
+      {mark.tone === "red" ? <ArrowDownwardRoundedIcon aria-hidden /> : <ArrowUpwardRoundedIcon aria-hidden />}
+      <Box component="span" sx={{flex: 1, minWidth: 0, fontSize: 12, fontWeight: 800, letterSpacing: ".06em", textTransform: "uppercase", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"}}>
+        {words}
+      </Box>
+      {right && (
+        <Box component="span" sx={{flex: "none", fontSize: 12.5, fontWeight: 600, color: color.muted}}>
+          {right}
+        </Box>
+      )}
+    </Box>
   );
 }
 

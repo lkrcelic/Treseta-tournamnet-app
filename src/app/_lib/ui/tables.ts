@@ -44,6 +44,9 @@ export type TableRow = {
   // a playoff table of Švicarac + playoff (DECISIONS 168): its wins are its games won, and once over it shows no
   // difference (FD3)
   games?: boolean;
+  // a playoff Kolo with two kinds of tables (Finale and Za 3. mjesto, FP5): the table's name and games, "Finale · do 3
+  // pobjede"
+  match?: string;
 };
 
 export type TableFilter = "all" | "live" | "done";
@@ -75,6 +78,8 @@ const UNPLAYED = new Set(["skipped", "no_show"]);
 // conferenceOf: the league's conferences, for the dots (left out: no dots)
 export function toTableRows(rounds: RoundLike[], myTeamNames: string[] = [], conferenceOf?: ConferenceOf): TableRow[] {
   const mine = new Set(myTeamNames);
+  // Finale and Za 3. mjesto are two tables of one Kolo: each says which it is
+  const names = new Set(rounds.map((r) => playoffOf(r)?.name).filter(Boolean));
   return rounds
     .map((r, i) => {
       const live = !!r.active;
@@ -108,11 +113,25 @@ export function toTableRows(rounds: RoundLike[], myTeamNames: string[] = [], con
         smoking: !!r.smoking_table,
         mark: r.state && UNPLAYED.has(r.state.kind) ? r.state.label : null,
         ...(r.playoff != null && {games: true}),
+        ...(names.size > 1 && playoffOf(r) && {match: matchLabel(playoffOf(r)!)}),
         ...(r.team1 && "photo_url" in r.team1 && {photoA: r.team1.photo_url ?? null}),
         ...(r.team2 && "photo_url" in r.team2 && {photoB: r.team2.photo_url ?? null}),
       };
     })
     .sort((a, b) => a.table - b.table);
+}
+
+const playoffOf = (r: RoundLike) => (r.playoff && typeof r.playoff === "object" ? (r.playoff as {name?: string; best_of?: number}) : null);
+const matchLabel = (p: {name?: string; best_of?: number}) => {
+  const n = p.best_of ?? 1;
+  return `${p.name ?? ""} · ${n <= 1 ? "1 partija" : `do ${Math.floor(n / 2) + 1} pobjede`}`;
+};
+
+// A table card's head on the phone (FP4, FP5): "Stol 2", a playoff table being played "Stol 2 · 2. partija", one of
+// two kinds of the Kolo's tables "Stol 1 · Finale · do 3 pobjede"
+export function tableHeading(t: Pick<TableRow, "table" | "games" | "live" | "winsA" | "winsB" | "match">): string {
+  const extra = t.match ?? (t.games && t.live ? `${t.winsA + t.winsB + 1}. partija` : null);
+  return extra ? `Stol ${t.table} · ${extra}` : `Stol ${t.table}`;
 }
 
 // A round still in Skica as table rows (its Uredi stolove, desktop and phone): nothing is played before a round is

@@ -95,10 +95,14 @@ async function tables() {
     SELECT r.id FROM "Round" r LEFT JOIN "Match" m ON m.round_id = r.id
     WHERE r.open = false AND r.status = 'PUBLISHED' AND r.attendance IS DISTINCT FROM 'SKIPPED'
     GROUP BY r.id
-    HAVING count(m.id) <> r.matches_per_round
+    HAVING (NOT r.majority AND count(m.id) <> r.matches_per_round)
+        -- a playoff table (DECISIONS 168) closes at the majority of its games: one team has it, and no game after it (its
+        -- last game is the winner's)
+        OR (r.majority AND (greatest(r.team1_wins, r.team2_wins) <> r.matches_per_round / 2 + 1 OR count(m.id) > r.matches_per_round))
+        OR (r.majority AND (array_agg(m.winner_side ORDER BY m.id DESC))[1] IS DISTINCT FROM (CASE WHEN r.team1_wins > r.team2_wins THEN 1 ELSE 2 END))
         OR r.team1_wins <> count(m.id) FILTER (WHERE m.winner_side = 1)
         OR r.team2_wins <> count(m.id) FILTER (WHERE m.winner_side = 2)`;
-  record("zatvoren stol: broj mečeva = partija po kolu, pobjede = mečevi koje je dobio (winner_side)", wins.map((r) => r.id));
+  record("zatvoren stol: broj mečeva = partija po kolu (playoff: do većine), pobjede = mečevi koje je dobio (winner_side)", wins.map((r) => r.id));
 
   const twice = await prisma.$queryRaw<{team: number; round_date: Date; round_number: number}[]>`
     WITH seats AS (

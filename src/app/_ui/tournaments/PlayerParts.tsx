@@ -558,14 +558,18 @@ export function NextTournamentCard({t, arrival, invite = false}: {t: TournamentC
 // next Kolo with a cream chevron at the row's end (the card opens the tournament), the team and an opponent still to be
 // drawn, and "Kolo 2 uskoro" in 27 px like every table card; a line under it only when the team isn't simply waiting
 // for the next Kolo. The same card on Početna and on Turniri.
-export function TodayCard({t}: {t: TournamentCard}) {
+// next: Švicarac + playoff's words for the Kolo to come (stagedNext: "Kolo 3/4 · Repasaž", "Playoff uskoro", "Za 3.
+// mjesto uskoro"), from Početna, which has the tournament's results
+export function TodayCard({t, next: staged = null}: {t: TournamentCard; next?: {kolo: string; big: string; line?: string} | null}) {
   const next = Math.min(t.me?.plays_from ?? (t.live_kolo ? t.live_kolo + 1 : t.completed_kolos + 1), t.kolo_count);
-  const line = todayLine(t);
+  const line = staged?.line ?? todayLine(t);
+  const koloText = staged?.kolo ?? `Kolo ${next}/${t.kolo_count}`;
+  const big = staged?.big ?? `Kolo ${next} uskoro`;
   return (
     <Box
       component={TransitionLink}
       href={tournamentHref(t.id)}
-      aria-label={`${t.name}: Kolo ${next} uskoro`}
+      aria-label={`${t.name}: ${big}`}
       sx={{flex: "none", minHeight: 194, boxSizing: "border-box", borderRadius: "24px", background: color.navy, color: color.white, p: "20px 20px 22px 22px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "14px", boxShadow: shadow.hero, textDecoration: "none"}}
     >
       <Box sx={{display: "flex", alignItems: "flex-start"}}>
@@ -576,7 +580,7 @@ export function TodayCard({t}: {t: TournamentCard}) {
               STOL ?
             </Box>
             <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>
-              Kolo {next}/{t.kolo_count}
+              {koloText}
             </Box>
             <ChevronRightRoundedIcon aria-hidden sx={{ml: "auto", flex: "none", fontSize: 22, color: color.cream}} />
           </Box>
@@ -600,7 +604,7 @@ export function TodayCard({t}: {t: TournamentCard}) {
       </Box>
       <Box sx={{display: "flex", flexDirection: "column", gap: "8px"}}>
         <Box component="span" sx={{fontFamily: font.display, fontSize: 27, fontWeight: 800, lineHeight: 1.02, whiteSpace: "nowrap"}}>
-          Kolo {next} uskoro
+          {big}
         </Box>
         {line && (
           <Box component="span" sx={{fontSize: 14, lineHeight: 1.4, color: color.cream}}>

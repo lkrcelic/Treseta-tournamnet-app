@@ -820,8 +820,10 @@ test("Uživo and Nadolazeći: the lists behind Početna's rows and their pages",
   assert.deepEqual(liveTournaments(list).map((t) => t.id), [4, 3, 2, 1]);
   // coming up: the soonest first, the viewer's first on the same day
   assert.deepEqual(upcomingTournaments(list, today).map((t) => t.id), [8, 7, 6]);
-  assert.equal(liveProgressLabel({live_kolo: 3, completed_kolos: 2, rounds: 7}), "Kolo 3 od 7");
-  assert.equal(liveProgressLabel({live_kolo: null, completed_kolos: 2, rounds: 7}), "Nakon 2 od 7 kola");
+  assert.equal(liveProgressLabel({live_kolo: 3, completed_kolos: 2, kolo_count: 7}), "Kolo 3 od 7");
+  assert.equal(liveProgressLabel({live_kolo: null, completed_kolos: 2, kolo_count: 7}), "Nakon 2 od 7 kola");
+  // Švicarac + playoff: 2 Swiss Kolos and a playoff of 4 are 4 Kolos; its 1/2 finala is Kolo 3 of 4, not of 2
+  assert.equal(liveProgressLabel({live_kolo: 3, completed_kolos: 2, kolo_count: 4}), "Kolo 3 od 4");
   assert.equal(liveDayLabel(today, today), "Danas");
   assert.equal(liveDayLabel("2026-11-12", today), "Jučer");
   assert.equal(liveDayLabel("2026-11-08", today), "08.11.2026");
@@ -843,7 +845,7 @@ test("the Turniri card shows a tournament being played only to a team still wait
   const {turniriTopTournament, waitsForKolo} = await import("@/app/_lib/tournaments");
   const today = "2026-12-08";
   const me = {status: "REGISTERED" as const, active: true, excluded: null as unknown};
-  const live = {id: 1, phase: "active" as const, date: today, rounds: 5, live_kolo: 2 as number | null, completed_kolos: 1, me: me as typeof me | null};
+  const live = {id: 1, phase: "active" as const, date: today, kolo_count: 5, live_kolo: 2 as number | null, completed_kolos: 1, me: me as typeof me | null};
   const next = {...live, id: 2, phase: "upcoming" as const, date: "2026-12-15", live_kolo: null, completed_kolos: 0, me: null};
   // a team in it, between its tables: the card
   assert.equal(turniriTopTournament([next, live], today)?.id, 1);
@@ -854,6 +856,9 @@ test("the Turniri card shows a tournament being played only to a team still wait
   // done: the last Kolo is out (its table no longer open) or every Kolo is done
   assert.equal(turniriTopTournament([{...live, live_kolo: 5, completed_kolos: 4}, next], today)?.id, 2);
   assert.equal(waitsForKolo({...live, live_kolo: null, completed_kolos: 5}), false);
+  // Švicarac + playoff (2 Swiss Kolos, playoff of 4: 4 Kolos): a team in the 1/2 finala, Kolo 3, still waits for the
+  // Finale
+  assert.equal(waitsForKolo({...live, kolo_count: 4, live_kolo: 3, completed_kolos: 2}), true);
   // a guest, or a team on the waiting list, and nothing coming up: no card
   assert.equal(turniriTopTournament([{...live, me: null}], today), null);
   assert.equal(turniriTopTournament([{...live, me: {...me, status: "WAITING" as const}}], today), null);

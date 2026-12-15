@@ -27,7 +27,7 @@ import {dayClosed, windowOf} from "./day";
 import {LoadedEntry, LoadedPlayer, LoadedTable, Snapshot, tableStarted, toResult} from "./load";
 import {formatSettingsOf, THIRD_PLACE} from "@/app/_lib/tournamentFormat";
 import {koloCount, koloName, koloStage, StageRow} from "@/app/_lib/tournamentStages";
-import {stageEntriesOf, StageView, stageView} from "@/app/_lib/tournamentStageView";
+import {droppedPlace, hiddenFromPlayers, stageEntriesOf, stageForPlayers, StageView, stageView} from "@/app/_lib/tournamentStageView";
 import {isStaged, stageTournamentOf} from "./stages";
 import {TournamentStage, TournamentStandingsItem as StandingsRow} from "@/app/_interfaces/tournament";
 
@@ -103,6 +103,9 @@ export function entryView(s: Snapshot, e: LoadedEntry, viewer: Viewer | null): T
 // The Kolo a team that joined during the tournament plays from: the next one, once the Kolo being played is over
 function playsFrom(s: Snapshot, e: LoadedEntry): number | null {
   if (!s.tournament.started_at || e.status !== "REGISTERED" || !e.active || e.excluded_at) return null;
+  // Švicarac + playoff takes nobody in after the start (STAGED_NO_JOINING): a team without a table in the last Kolo is
+  // out of Glavna or of the playoff, not joining
+  if (isStaged(s.tournament)) return null;
   const seatedInLast = s.tables.some((t) => t.status === "PUBLISHED" && t.kolo === lastOut(s) && (t.team1_id === e.team_id || t.team2_id === e.team_id));
   return seatedInLast ? null : lastOut(s) + 1;
 }
@@ -340,9 +343,11 @@ export function stageOf(s: Snapshot): StageView | null {
   return view;
 }
 
-// The stage as the API gives it; the teams that dropped without a repasaž only to whoever runs the tournament
-function stageApi(s: Snapshot, v: StageView): TournamentStage {
+// The stage as the API gives it; the teams that dropped without a repasaž only to whoever runs the tournament (§11 B3:
+// the players see their own team, not the others)
+function stageApi(s: Snapshot, v: StageView, own: number | null): TournamentStage {
   const row = (r: StageRow) => standingsItem(s, {team_id: r.id, name: r.name, totals: r.totals});
+  const seen = s.admin ? v : stageForPlayers(v, own);
   return {
     kolo_count: v.koloCount,
     swiss_kolos: v.swissKolos,
@@ -360,15 +365,15 @@ function stageApi(s: Snapshot, v: StageView): TournamentStage {
       best_of: k.bestOf,
       third_best_of: k.thirdBestOf,
     })),
-    glavna: v.glavna.map(row),
-    drop_line: v.dropLine,
+    glavna: seen.glavna.map(row),
+    drop_line: seen.dropLine,
     dropping_after: v.droppingAfter,
     repasaz: v.repasaz.map(row),
     playoff_line: v.playoffLine,
     from_glavna: v.fromGlavna,
     swiss_over: v.swissOver,
     playoff_started: v.published > v.swissKolos,
-    teams: v.teams.map((x) => ({team_id: x.teamId, stage: x.stage, after: x.after, from: x.from, repechage: x.repechage, seed: x.seed})),
+    teams: seen.teams.map((x) => ({team_id: x.teamId, stage: x.stage, after: x.after, from: x.from, repechage: x.repechage, seed: x.seed, final: x.final, place: droppedPlace(v, x.teamId)})),
     unpaid: s.admin ? v.unpaid.map((u) => ({team_id: u.teamId, team_name: s.teams.get(u.teamId)?.name ?? "", after: u.after, wins: u.row?.totals.wins ?? 0})) : [],
     final_places: v.finalPlaces,
   };
@@ -378,8 +383,12 @@ export function resultsView(s: Snapshot, viewer: Viewer | null): TournamentResul
   const t = s.tournament;
   const mine = myEntryOf(s, viewer);
   const stage = stageOf(s);
-  // Švicarac + playoff once the final is played: the final standings' order (§11 D)
-  const standings: StandingsRow[] = finalOrder(s).map((r) => standingsItem(s, r));
+  // Švicarac + playoff once the final is played: the final standings' order (§11 D); while it is played the players
+  // don't see the teams out of it without a repasaž (§11 B3), their own team excepted
+  const hidden = stage && !s.admin ? hiddenFromPlayers(stage) : null;
+  const standings: StandingsRow[] = finalOrder(s)
+    .filter((r) => !hidden?.has(r.team_id) || r.team_id === mine?.team_id)
+    .map((r) => standingsItem(s, r));
   const now = new Date();
   const kolos: KoloView[] = s.kolos.map((k) => {
     const tables = s.tables.filter((x) => x.kolo === k.number);
@@ -399,7 +408,7 @@ export function resultsView(s: Snapshot, viewer: Viewer | null): TournamentResul
     date: isoDay(t.date),
     rounds: t.rounds,
     kolo_count: koloCount(t),
-    stage: stage ? stageApi(s, stage) : null,
+    stage: stage ? stageApi(s, stage, mine?.team_id ?? null) : null,
     matches_per_round: t.matches_per_round,
     phase: s.phase,
     completed_kolos: s.completed,

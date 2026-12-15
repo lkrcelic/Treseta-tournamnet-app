@@ -13,6 +13,7 @@ import {nightLabel, nightTimeLabel} from "@/app/_lib/nights";
 import {ONE_LINE_STEPS, TWO_LINE_STEPS} from "@/app/_lib/ui/fitText";
 import {blueTitle, endCard, isTableShape, lastTournamentTable, leagueCanLeave, leagueCardState, leagueLeaveSheet, leaguePlaceRow, leaveUnder, nextKoloOf, tournamentCanLeave, tournamentCardState, tournamentPlaceRow, type BlueKind, type BlueState, type EndRecord, type PlaceRow} from "@/app/_lib/ui/blueCard";
 import {tableKolo} from "@/app/_lib/ui/livePanel";
+import {droppedCard, stagedEndTitle, stagedNext, stagedTeamDone, stageTableLabel} from "@/app/_lib/ui/tournamentStageUi";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {mapLinkProps} from "@/app/_ui/gathering/Gathering";
@@ -304,7 +305,7 @@ function TableShape({
   title?: string;
   line?: string;
   big: string;
-  note?: string;
+  note?: React.ReactNode;
   fade: boolean;
 }) {
   return (
@@ -695,7 +696,13 @@ function TournamentTeamCard({
   const game = useStartGame({scope: "tournament"});
 
   const atTable = openTable != null && openTable.tournamentId === t.id;
-  const last = results ? lastTournamentTable<KoloTable>(results.kolos, results.my_team_id ?? me.team_id, isByeTeam) : null;
+  const teamId = results?.my_team_id ?? me.team_id;
+  const last = results ? lastTournamentTable<KoloTable>(results.kolos, teamId, isByeTeam) : null;
+  // Švicarac + playoff (FP1–FP4, DECISIONS 170): the team is done once the playoff is out and it has nothing left in it,
+  // not after the Swiss Kolos; out of Glavna without a repasaž it has the card Ispali iz Glavne
+  const stage = results?.stage ?? null;
+  const glavnaRow = stage?.glavna.find((r) => r.team_id === teamId) ?? results?.standings.find((r) => r.team_id === teamId) ?? null;
+  const dropped = stage ? droppedCard(stage, teamId, glavnaRow && {wins: glavnaRow.wins, point_difference: glavnaRow.point_difference}) : null;
   const beforeDay = t.date > today;
   const closed = t.phase === "active" || t.day?.phase === "closed";
   const mine = {waiting: me.status === "WAITING", arrival: me.arrival != null, active: me.active, excluded: me.excluded != null, playsFrom: me.plays_from};
@@ -706,10 +713,11 @@ function TournamentTeamCard({
     dayPhase: t.day?.phase ?? "none",
     started: t.phase === "active",
     lastKoloMade: t.last_kolo_made,
-    last: last && {kolo: last.kolo, bye: last.bye, final: last.kolo >= t.rounds},
+    last: last && {kolo: last.kolo, bye: last.bye, final: stage && results ? stagedTeamDone(stage, results.kolos, teamId) : last.kolo >= t.rounds},
   });
   const {pressed, error, fade, act} = useCardAction(state, onChanged);
-  const leaveKind = leaveUnder(state, tournamentCanLeave(mine, closed));
+  // no Odlazimo in the playoff (§11 B1), nor out of Glavna (paying is the way back in)
+  const leaveKind = stage?.playoff_started || (dropped && state !== "table") ? null : leaveUnder(state, tournamentCanLeave(mine, closed));
   const leave = leaveKind && (
     <LeaveRow
       {...(leaveKind === "atTable" ? LEAVE_AT_TABLE : closed ? LEAVE_BETWEEN_TOURNAMENT : LEAVE_BEFORE_START)}
@@ -733,6 +741,7 @@ function TournamentTeamCard({
     const row = results?.standings.find((r) => r.team_id === (results.my_team_id ?? me.team_id)) ?? null;
     const record: EndRecord | null = row && {wins: row.wins, draws: row.draws, losses: row.losses, point_difference: row.point_difference};
     const end = endCard(record, results?.my_rating_change, t.rounds);
+    if (stage && results) end.title = stagedEndTitle(stage, results.kolos, teamId);
     return (
       <NightCard
         title="Kraj turnira"
@@ -752,17 +761,36 @@ function TournamentTeamCard({
 
   if (isTableShape(state)) {
     const published = results ? results.kolos.filter((k) => k.published).length : t.live_kolo ?? t.completed_kolos;
-    const kolo = (k: number) => koloLabel([k, t.rounds]);
+    const kolo = (k: number) => koloLabel([k, stage?.swiss_kolos ?? t.rounds]);
+    // the open table's Kolo in words: "Kolo 5/9 · Glavna", "1/4 finala · do 2 pobjede"
+    const openRow = openTable && results ? results.kolos.flatMap((k) => k.tables).find((x) => x.id === openTable.roundId) : null;
+    const koloText = stage && openTable?.roundNumber ? stageTableLabel(stage, openTable.roundNumber, teamId, openRow?.playoff) : null;
+    const next = stage && results ? stagedNext(stage, results.kolos, teamId, t.me?.plays_from ?? nextKoloOf(published, t.kolo_count)) : null;
     return (
       <>
         {state === "table" && openTable ? (
-          <StartCard table={{...openTable, kolo: tableKolo(openTable, t.rounds)}} starting={game.starting} onStart={game.start} />
+          <StartCard table={{...openTable, kolo: tableKolo(openTable, t.rounds)}} koloText={koloText} starting={game.starting} onStart={game.start} />
         ) : state === "excluded" ? (
           <TableShape label="Isključeni" chip={kolo(me.excluded?.kolo ?? Math.max(1, published)).toUpperCase()} title="Isključeni ste iz turnira" big="Isključeni" note={EXCLUDED_NOTE} fade={fade} />
+        ) : dropped ? (
+          // out of Glavna, not paid for Repasaž (FP3): the shape of Isključeni with the price
+          <TableShape
+            label="Ispali iz Glavne"
+            chip={`KOLO ${dropped.after}`}
+            title="Ispali ste iz Glavne"
+            line={dropped.sub}
+            note={
+              <>
+                Repasaž je <b>{dropped.fee}</b>. {dropped.note}
+              </>
+            }
+            big="Ispali iz Glavne"
+            fade={fade}
+          />
         ) : state === "next" ? (
           // between a tournament's Kolos the card the user picked over 01 A's Sljedeći stol (29.11., DECISIONS 117): Turniri's
           // day card, "Turnir · čekanje stola" (STOL ?, Kolo n/ukupno, Protivnik nakon ždrijeba, Kolo n uskoro)
-          <TodayCard t={t} />
+          <TodayCard t={t} next={next} />
         ) : state === "bye" && last ? (
           <TableShape {...WORDS.bye} chip="STOL ?" kolo={kolo(last.kolo)} fade={fade} />
         ) : state === "joining" ? (

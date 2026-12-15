@@ -14,10 +14,8 @@ import {nameOnCard} from "../../helpers/cardName";
 // free teams with a phone whose players are in no league: their Početna has only this tournament's card to show
 async function teamsInNoLeague(db: Db, n: number): Promise<Entry[]> {
   const leagueTeams = new Set((await db.leagueTeam.findMany({select: {team_id: true}})).map((t) => t.team_id));
-  const free = await pickTeams(db, 40, {phones: 40}).catch(() => pickTeams(db, 10, {phones: 10}));
-  const teams = free.filter((t) => !leagueTeams.has(t.id)).slice(0, n);
-  expect(teams.length, `${n} free teams in no league`).toBe(n);
-  return teams;
+  const among = (await db.team.findMany({select: {team_id: true}})).map((t) => t.team_id).filter((id) => !leagueTeams.has(id));
+  return pickTeams(db, n, {phones: n, among});
 }
 
 // a place of the seed's with a map link (Lokacije)
