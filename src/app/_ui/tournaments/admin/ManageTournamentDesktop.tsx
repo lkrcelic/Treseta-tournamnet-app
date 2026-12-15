@@ -165,7 +165,7 @@ export default function ManageTournamentDesktop({id}: {id: number}) {
             items={[
               // the teams in and, after a plus, the waiting ones ("16 + 2")
               {key: "prijave" as const, label: "Prijave", icon: <GroupsRoundedIcon />, count: t.waiting ? `${t.teams} + ${t.waiting}` : t.teams},
-              {key: "kola" as const, label: "Kola", icon: <EventNoteRoundedIcon />, count: t.rounds},
+              {key: "kola" as const, label: "Kola", icon: <EventNoteRoundedIcon />, count: t.kolo_count},
               {key: "poredak" as const, label: "Poredak", icon: <EmojiEventsRoundedIcon />},
               {key: "podaci" as const, label: "Podaci", icon: <TuneRoundedIcon />},
             ].filter((x) => t.phase !== "cancelled" || x.key === "prijave" || x.key === "podaci")}

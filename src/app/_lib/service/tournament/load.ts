@@ -40,6 +40,10 @@ export type LoadedEntry = {
   excluded_reason: "NO_SHOW" | "SKIPPED" | "ADMIN" | "LEFT" | null;
   // Otišla before Kolo 1, or Odlazimo (null once it is back)
   left_at: Date | null;
+  // Švicarac + playoff (DECISIONS 168): dropped out of Glavna after this Kolo (stored when the next one was published),
+  // and plays in Repasaž from this Kolo (Platili repasaž)
+  eliminated_kolo: number | null;
+  repechage_from: number | null;
 };
 
 export type LoadedTable = {
@@ -210,6 +214,8 @@ export async function loadSnapshots(ids: number[], viewer: Viewer | null, db: Db
         excluded_kolo: e.excluded_kolo,
         excluded_reason: e.excluded_reason,
         left_at: e.left_at,
+        eliminated_kolo: e.eliminated_kolo,
+        repechage_from: e.repechage_from,
       }));
 
       // Upravljanje turnirom: an admin on any tournament, an organizer on the one they made (ownership.ts)

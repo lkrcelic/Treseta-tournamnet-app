@@ -559,7 +559,7 @@ export function NextTournamentCard({t, arrival, invite = false}: {t: TournamentC
 // drawn, and "Kolo 2 uskoro" in 27 px like every table card; a line under it only when the team isn't simply waiting
 // for the next Kolo. The same card on Početna and on Turniri.
 export function TodayCard({t}: {t: TournamentCard}) {
-  const next = Math.min(t.me?.plays_from ?? (t.live_kolo ? t.live_kolo + 1 : t.completed_kolos + 1), t.rounds);
+  const next = Math.min(t.me?.plays_from ?? (t.live_kolo ? t.live_kolo + 1 : t.completed_kolos + 1), t.kolo_count);
   const line = todayLine(t);
   return (
     <Box
@@ -576,7 +576,7 @@ export function TodayCard({t}: {t: TournamentCard}) {
               STOL ?
             </Box>
             <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums"}}>
-              Kolo {next}/{t.rounds}
+              Kolo {next}/{t.kolo_count}
             </Box>
             <ChevronRightRoundedIcon aria-hidden sx={{ml: "auto", flex: "none", fontSize: 22, color: color.cream}} />
           </Box>

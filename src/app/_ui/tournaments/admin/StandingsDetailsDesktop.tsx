@@ -19,15 +19,20 @@ import {ExcludedStandings} from "./DayAdmin";
 import React, {useState} from "react";
 import {draftOf, draftPayload, TournamentFields, useTournamentForm} from "../TournamentForm";
 import {FormatPreview} from "../FormatFields";
+import {koloTitle, stageRuleText} from "@/app/_lib/ui/tournamentStageUi";
+import {stageStandings, StagePills, useStagePick} from "./StageParts";
 import {Confirm} from "./TournamentsDesktop";
 
 const grid = {flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0,1fr) 380px", [NARROW_DESKTOP]: {gridTemplateColumns: "minmax(0,1fr) 330px"}, gap: "20px"} as const;
 
 // Upravljanje turnirom · Poredak (C5): the league's standings table, counted after every game: points (a win 2, a
 // draw 1), then the difference; a red place is a team playing now
+// Švicarac + playoff (FD4): pills Glavna and Repasaž on the right of the title, each standings with its line.
 export function StandingsDesktop({t}: {t: AdminTournament}) {
   const router = useTransitionRouter();
-  const rows = toStandingsRows(t.results.standings);
+  const [pick, setPick] = useStagePick();
+  const staged = stageStandings(t.results, pick);
+  const rows = staged?.rows ?? toStandingsRows(t.results.standings);
   const after = t.completed_kolos;
   return (
     <Box sx={grid}>
@@ -36,15 +41,16 @@ export function StandingsDesktop({t}: {t: AdminTournament}) {
           <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 26, fontWeight: 800}}>
             Poredak
           </Box>
-          <Box component="span" sx={{fontSize: 15, color: color.ink2}}>
-            {t.phase === "upcoming" ? "Turnir još nije počeo" : t.phase === "finished" ? "Konačni poredak" : `Nakon ${after} od ${t.rounds} kola${t.live_kolo ? ` · Kolo ${t.live_kolo} uživo` : ""}`}
+          <Box component="span" sx={{flex: 1, minWidth: 0, fontSize: 15, color: color.ink2}}>
+            {t.phase === "upcoming" ? "Turnir još nije počeo" : t.phase === "finished" ? "Konačni poredak" : `Nakon ${after} od ${t.kolo_count} kola${t.live_kolo ? ` · ${koloTitle(t.results.stage, t.live_kolo)} uživo` : ""}`}
           </Box>
+          {staged && <StagePills stage={staged.stage} pick={pick} onPick={setPick} sx={{mx: 0, px: 0, alignSelf: "center"}} />}
         </Box>
         {rows.length === 0 ? (
-          <EmptyState>Poredak će biti ovdje kad počne prvo kolo.</EmptyState>
+          <EmptyState>{staged ? "U Repasažu još nema ekipa." : "Poredak će biti ovdje kad počne prvo kolo."}</EmptyState>
         ) : (
           <Box sx={{flex: 1, minHeight: 0, overflowY: "auto"}}>
-            <StandingsGrid rows={rows} caption={`Poredak turnira ${t.name}`} rowHref={standingsTeamHref} />
+            <StandingsGrid rows={rows} caption={`Poredak turnira ${t.name}${staged ? ` · ${pick === "repasaz" ? "Repasaž" : "Glavna"}` : ""}`} rowHref={standingsTeamHref} lines={staged?.lines} />
           </Box>
         )}
       </Card>
@@ -55,6 +61,7 @@ export function StandingsDesktop({t}: {t: AdminTournament}) {
           </Box>
           <Box component="p" sx={{m: 0, fontSize: 15, lineHeight: 1.5}}>
             Računa se sam nakon svake igre. {standingsOrderLabel(t.matches_per_round)}
+            {staged && t.playoff_size ? ` ${stageRuleText(staged.stage, t.playoff_size)}` : ""}
           </Box>
           <OutlineButton height={50} onClick={() => router.push(`/turniri/${t.id}/poredak`)} sx={{fontSize: 15, borderWidth: "1.5px"}}>
             <OpenInNewRoundedIcon sx={{fontSize: 20}} />

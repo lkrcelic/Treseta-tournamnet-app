@@ -29,6 +29,8 @@ import {koloRemovalWarns, koloSteps, removesResults, standingsOrderLabel} from "
 import {standingsTeamHref, toStandingsRows} from "@/app/_lib/ui/standings";
 import {koloProgress, TableRow} from "@/app/_lib/ui/tables";
 import {count, NOUN} from "@/app/_lib/ui/text";
+import {koloLine, koloOf, koloTitle, repechageNote, stageKolaText, stageRuleText} from "@/app/_lib/ui/tournamentStageUi";
+import {RepechageSwitch, repechageColumn, StageLine, stageStandings, StagePills, stageTeamsOf, unpaidIdsOf, useStagePick} from "./StageParts";
 import {replaceAddress, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {adminCardSx} from "@/app/_ui/admin/AdminParts";
@@ -47,6 +49,7 @@ import {
   InfoNote,
   LoadingRows,
   OutlineButton,
+  PillTabs,
   PrimaryButton,
   Screen,
   ScrollArea,
@@ -323,7 +326,7 @@ function StatusCard({t, onChanged, onOpen}: {t: AdminTournament; onChanged: (t: 
         <CardIcon>
           <EmojiEventsRoundedIcon />
         </CardIcon>
-        <CardText title="Turnir je završen" sub={`Nema otvorenih kola · ${t.completed_kolos} od ${t.rounds} odigrano${t.winner ? ` · pobjednici ${t.winner.team_name}` : ""}`} />
+        <CardText title="Turnir je završen" sub={`Nema otvorenih kola · ${t.completed_kolos} od ${t.kolo_count} odigrano${t.winner ? ` · pobjednici ${t.winner.team_name}` : ""}`} />
         <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 26}} />
       </Box>
     );
@@ -338,7 +341,7 @@ function StatusCard({t, onChanged, onOpen}: {t: AdminTournament; onChanged: (t: 
       <Box component="span" sx={{display: "flex", alignItems: "center", gap: "14px"}}>
         <CardIcon>{playing ? <PlayCircleRoundedIcon /> : <EditRoundedIcon />}</CardIcon>
         <CardText
-          title={playing ? `Kolo ${playing.number} u tijeku` : draft ? `Skica Kola ${draft.number}` : `Odigrano ${t.completed_kolos} od ${t.rounds} kola`}
+          title={playing ? `${koloTitle(t.results.stage, playing.number)} u tijeku` : draft ? `Skica ${koloOf(t.results.stage, draft.number)}` : `Odigrano ${t.completed_kolos} od ${t.kolo_count} kola`}
           sub={p ? `${p.done} od ${count(p.tables, NOUN.stol)} gotovo` : draft ? "Provjeri stolove pa objavi kolo." : "Kola"}
         />
         <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 26}} />
@@ -376,8 +379,16 @@ function EntriesTab({t, toWaiting, onChanged}: {t: AdminTournament; toWaiting: b
   // Dodaj ekipu: before the start time, and all through a tournament with Otvorene prijave, where the team comes
   // straight in (or onto the waiting list) and plays from the next Kolo (DECISIONS #88)
   const editable = (t.phase === "upcoming" && !(t.day?.phase === "closed")) || (t.phase === "active" && t.signups_open_now);
-  const {entries: list, waiting: waitingList, removed} = phonePrijave(t);
+  const {entries: all, waiting: waitingList, removed} = phonePrijave(t);
   const next = t.waiting_list[0];
+  // Švicarac + playoff (FD5): each team's stage under its name, the Repasaž switch, and Ispali bez repasaža
+  const stage = t.results.stage;
+  const stageTeams = stageTeamsOf(stage);
+  const unpaid = unpaidIdsOf(stage);
+  const repCol = repechageColumn(t);
+  const published = Math.max(0, ...t.results.kolos.filter((k) => k.published).map((k) => k.number));
+  const [show, setShow] = useState<"all" | "unpaid">("all");
+  const list = repCol && show === "unpaid" ? all.filter((e) => unpaid.has(e.team_id)) : all;
   const waitingRef = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
     if (toWaiting) waitingRef.current?.scrollIntoView({block: "start"});
@@ -415,6 +426,7 @@ function EntriesTab({t, toWaiting, onChanged}: {t: AdminTournament; toWaiting: b
             {/* Zabrana beside the name, as on every admin list of teams (DECISIONS 145) */}
             {e.ban && <TeamChipBadge chip={teamTag({ban: e.ban})!} />}
           </Box>
+          <StageLine x={stageTeams.get(e.team_id)} />
           {status ? (
             <Box sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px"}}>
               <ArrivalStatus status={status} />
@@ -433,6 +445,9 @@ function EntriesTab({t, toWaiting, onChanged}: {t: AdminTournament; toWaiting: b
             </Box>
           )}
         </Box>
+        {repCol && !waiting && (
+          <RepechageSwitch x={stageTeams.get(e.team_id)} team={e.team_name} busy={day.busy === `repechage-${e.team_id}`} onSet={(on) => day.run(`repechage-${e.team_id}`, e.team_id, {repechage: on})} />
+        )}
         {waiting && beforeStart(t) && (
           <Box
             component="button"
@@ -492,7 +507,9 @@ function EntriesTab({t, toWaiting, onChanged}: {t: AdminTournament; toWaiting: b
           <GroupAddRoundedIcon aria-hidden />
           Dodaj ekipu · ime ekipe
         </Box>
-      ) : done ? null : started ? (
+      ) : done ? null : repCol && stage && !stage.playoff_started && published > 0 ? (
+        <InfoNote icon={<InfoRoundedIcon />}>{repechageNote(stage, published + 1)}</InfoNote>
+      ) : started ? (
         <InfoNote icon={<InfoRoundedIcon />}>Turnir je krenuo: Otišli vadi ekipu iz ostalih kola (odigrana ostaju u poretku), a Vrati ekipu je vraća.</InfoNote>
       ) : (
         <InfoNote icon={<InfoRoundedIcon />}>Početak je prošao: prijave su zatvorene. Ekipi koja stigne kasnije stisni Potvrdi dolazak: igra od idućeg kola ako ima mjesta.</InfoNote>
@@ -501,6 +518,18 @@ function EntriesTab({t, toWaiting, onChanged}: {t: AdminTournament; toWaiting: b
         <InfoNote icon={<InfoRoundedIcon />}>Prijave su otvorene cijeli turnir: dodana ekipa odmah je u turniru (ili na listi čekanja) i igra od idućeg kola.</InfoNote>
       )}
       {(error || day.error) && !asking && <ErrorNote>{error ?? day.error}</ErrorNote>}
+      {repCol && (
+        <PillTabs<"all" | "unpaid">
+          items={[
+            {key: "all", label: `Sve ${all.length}`},
+            {key: "unpaid", label: `Ispali bez repasaža ${unpaid.size}`},
+          ]}
+          value={show}
+          onChange={setShow}
+          label="Prikaz ekipa"
+          size="small"
+        />
+      )}
       <Box sx={{display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px", px: "6px"}}>
         <SectionLabel sx={{px: 0}}>
           {t.phase === "cancelled" ? `Bile su prijavljene · ${list.length}` : onDay ? "Potvrdi dolazak ekipama bez mobitela" : "Prijavljene ekipe"}
@@ -511,7 +540,7 @@ function EntriesTab({t, toWaiting, onChanged}: {t: AdminTournament; toWaiting: b
       </Box>
       {list.length === 0 ? (
         <Card>
-          <EmptyState>Još nema prijavljenih ekipa.</EmptyState>
+          <EmptyState>{all.length > 0 ? "Sve ispale ekipe imaju repasaž." : "Još nema prijavljenih ekipa."}</EmptyState>
         </Card>
       ) : (
         <Box component="ul" aria-label="Prijavljene ekipe" sx={{flex: "none", listStyle: "none", m: 0, p: 0, background: color.white, borderRadius: "22px", overflow: "hidden", boxShadow: shadow.card}}>
@@ -665,7 +694,8 @@ function KolaTab({t, onOpen, onChanged}: {t: AdminTournament; onOpen: (kolo: num
   const [error, setError] = useState<string | null>(null);
   // which Kolo's bin was tapped (the sheet asks about it)
   const [asking, setAsking] = useState<number | null>(null);
-  const steps = koloSteps(t.rounds, t.results.kolos.map((k) => ({number: k.number, published: k.published, tables: k.tables.length, done: k.tables.filter((x) => !x.open).length, live: 0})));
+  const steps = koloSteps(t.kolo_count, t.results.kolos.map((k) => ({number: k.number, published: k.published, tables: k.tables.length, done: k.tables.filter((x) => !x.open).length, live: 0})));
+  const stage = t.results.stage;
   const next = t.next_kolo;
   // the Kolo to make by hand: Kolo 1 (whenever, from the confirmed teams; with fewer than two, why not), or a later one the app didn't
   // make by itself when its Kolo before was played
@@ -702,15 +732,15 @@ function KolaTab({t, onOpen, onChanged}: {t: AdminTournament; onOpen: (kolo: num
   return (
     <>
       <Box component="p" sx={{m: 0, px: "4px", fontSize: 14, lineHeight: 1.45, color: color.ink2}}>
-        Prvo kolo se slaže nasumično, ostala po poretku. Novo kolo se slaže kad svi stolovi završe.
+        {stage ? stageKolaText(stage) : "Prvo kolo se slaže nasumično, ostala po poretku. Novo kolo se slaže kad svi stolovi završe."}
       </Box>
       {toMake && t.phase !== "finished" && t.phase !== "cancelled" && (
         <Box sx={{...adminCardSx, gap: "10px"}}>
           <Box component="span" sx={{fontSize: 15, lineHeight: 1.45}}>
-            {toMake.reason ?? (toMake.number === 1 ? KOLO_1_TEXT : `Kolo ${toMake.number - 1} je odigrano.`)}
+            {toMake.reason ?? (toMake.number === 1 ? KOLO_1_TEXT : `${koloTitle(stage, toMake.number - 1)} je odigrano.`)}
           </Box>
           <PrimaryButton icon={<AutoAwesomeRoundedIcon />} loading={busy === "make"} disabled={!toMake.ready || busy != null} onClick={make} height={56}>
-            Složi Kolo {toMake.number}
+            Složi {stage ? koloTitle(stage, toMake.number) : `Kolo ${toMake.number}`}
           </PrimaryButton>
         </Box>
       )}
@@ -723,16 +753,20 @@ function KolaTab({t, onOpen, onChanged}: {t: AdminTournament; onOpen: (kolo: num
           const look = STEP_LOOK[s.step];
           // a published Kolo nobody plays at yet is Objavljeno; once a table plays, Uživo
           const label = s.step === "live" && !rows.some((r) => r.started && !r.bye) ? "Objavljeno" : look.label;
+          const title = koloTitle(stage, s.number);
+          // Švicarac + playoff: how many drop after it, or the playoff round's tables and games (FD1)
+          const extra = stage?.kolos[s.number - 1] ? koloLine(stage.kolos[s.number - 1], !view) : null;
           const line = (
             <>
-              <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", gap: "8px"}}>
+              <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: stage ? "column" : "row", alignItems: stage ? "flex-start" : "baseline", gap: stage ? "1px" : "8px"}}>
                 <Box component="span" sx={{fontSize: 16, fontWeight: 600, color: view ? color.ink : color.faint}}>
-                  Kolo {s.number}
+                  {title}
                 </Box>
-                {view && (
-                  <Box component="span" sx={{fontSize: 13, color: color.muted, ...tabular, ...ellipsis}}>
-                    {s.step === "live" ? `${p.done}/${p.tables} gotovo` : count(p.tables, NOUN.stol)}
-                    <ListDuration kolo={view} />
+                {(view || extra) && (
+                  <Box component="span" sx={{fontSize: 13, color: color.muted, maxWidth: "100%", ...tabular, ...ellipsis}}>
+                    {view && (s.step === "live" ? `${p.done}/${p.tables} gotovo` : count(p.tables, NOUN.stol))}
+                    {view && <ListDuration kolo={view} />}
+                    {extra && `${view ? " · " : ""}${extra}`}
                   </Box>
                 )}
               </Box>
@@ -747,7 +781,7 @@ function KolaTab({t, onOpen, onChanged}: {t: AdminTournament; onOpen: (kolo: num
             <Box
               component="button"
               type="button"
-              aria-label={`Obriši Kolo ${s.number}`}
+              aria-label={`Obriši ${title}`}
               onClick={() => {
                 setError(null);
                 setAsking(s.number);
@@ -765,7 +799,7 @@ function KolaTab({t, onOpen, onChanged}: {t: AdminTournament; onOpen: (kolo: num
                   component="button"
                   type="button"
                   onClick={() => onOpen(s.number)}
-                  aria-label={`Kolo ${s.number}, ${label.toLowerCase()}`}
+                  aria-label={`${title}, ${label.toLowerCase()}`}
                   sx={{...buttonBase, flex: 1, minWidth: 0, minHeight: 58, display: "flex", alignItems: "center", gap: "10px", pl: "16px", pr: bin ? "4px" : "10px", textAlign: "left", "&:active": {background: tint.navy[7]}}}
                 >
                   {line}
@@ -827,7 +861,9 @@ function KoloPhone({t, kolo, onBack, onChanged, reload}: {t: AdminTournament; ko
   const [repeats, setRepeats] = useState<KoloPair[]>([]);
   const removeRow = rows.find((r) => r.id === edits.confirmId) ?? null;
   const names = new Map(t.entries.map((e) => [e.team_id, e.team_name]));
-  const editable = t.phase !== "finished";
+  // a playoff round's tables are the bracket's places: no pair changed, no table added or removed (DECISIONS 168)
+  const playoff = !!t.results.stage?.kolos[kolo - 1]?.playoff;
+  const editable = t.phase !== "finished" && !playoff;
   // Pušački stolovi under the draft's tables (DECISIONS 127)
   const smoking = useKoloSmoking(t, draft ? view : null, onChanged);
 
@@ -874,7 +910,7 @@ function KoloPhone({t, kolo, onBack, onChanged, reload}: {t: AdminTournament; ko
       <TopBar
         onBack={onBack}
         eyebrow={draft ? `Turnir · Kolo ${kolo}` : `Turnir · ${t.name}`}
-        title={draft ? "Skica kola" : `Kolo ${kolo}`}
+        title={draft ? "Skica kola" : koloTitle(t.results.stage, kolo)}
         right={
           <Box sx={{display: "flex", gap: "8px"}}>
             {!draft && !editing && (
@@ -901,7 +937,7 @@ function KoloPhone({t, kolo, onBack, onChanged, reload}: {t: AdminTournament; ko
         {draft ? (
           <Box component="span" sx={{flex: "none", height: 32, display: "flex", alignItems: "center", gap: "6px", px: "10px", borderRadius: "10px", background: color.white, color: color.navy, fontSize: 14, fontWeight: 700, boxShadow: shadow.card, "& svg": {fontSize: 18}}}>
             <AutoAwesomeRoundedIcon aria-hidden />
-            {kolo === 1 ? "Nasumično" : `Po poretku nakon ${kolo - 1} kola`}
+            {kolo === 1 ? "Nasumično" : playoff ? "Iz kostura playoffa" : `Po poretku nakon ${kolo - 1} kola`}
           </Box>
         ) : (
           <Box component="span" sx={{flex: "none", height: 32, display: "flex", alignItems: "center", gap: "5px", px: "10px", borderRadius: "10px", background: p.done === p.tables ? tint.green[12] : tint.red[10], color: p.done === p.tables ? color.green : color.red, fontSize: 14, fontWeight: 700, "& svg": {fontSize: 18}}}>
@@ -919,7 +955,7 @@ function KoloPhone({t, kolo, onBack, onChanged, reload}: {t: AdminTournament; ko
         {(edits.actionError || error) && !removeRow && <ErrorNote>{edits.actionError ?? error}</ErrorNote>}
         {editing ? (
           <PhoneRoundTables
-            title={`Kolo ${kolo} · ${count(rows.length, NOUN.stol)}`}
+            title={`${koloTitle(t.results.stage, kolo)} · ${count(rows.length, NOUN.stol)}`}
             rows={rows}
             draft={draft}
             fresh={edits.freshTable}
@@ -934,13 +970,13 @@ function KoloPhone({t, kolo, onBack, onChanged, reload}: {t: AdminTournament; ko
           />
         ) : draft ? (
           <>
-            <DraftTableList rows={rows} label={`Skica Kola ${kolo}, stolovi`} />
+            <DraftTableList rows={rows} label={`Skica ${koloOf(t.results.stage, kolo)}, stolovi`} />
             {editable && smoking.card(true)}
           </>
         ) : (
           <>
             <TableStates t={t} kolo={view} onChanged={onChanged} />
-            <PhoneRoundTables title={`Kolo ${kolo}`} rows={rows} tableTarget={(r) => ({href: `/turniri/${t.id}/stol/${r.id}`})} />
+            <PhoneRoundTables title={koloTitle(t.results.stage, kolo)} rows={rows} tableTarget={(r) => ({href: `/turniri/${t.id}/stol/${r.id}`})} />
           </>
         )}
       </ScrollArea>
@@ -991,17 +1027,26 @@ function KoloPhone({t, kolo, onBack, onChanged, reload}: {t: AdminTournament; ko
 
 // ---------- Poredak (M8) ----------
 
+// Švicarac + playoff (FD2): pills Glavna and Repasaž, each standings with its line (the computer's note left out)
 function StandingsTab({t}: {t: AdminTournament}) {
   const router = useTransitionRouter();
-  const rows = toStandingsRows(t.results.standings);
+  const [pick, setPick] = useStagePick();
+  const staged = stageStandings(t.results, pick);
+  const rows = staged?.rows ?? toStandingsRows(t.results.standings);
+  const lines = staged?.lines.map((l) => ({...l, note: undefined}));
   return (
     <>
-      <Box component="span" sx={{px: "4px", fontSize: 14, color: color.ink2}}>
-        {t.phase === "upcoming" ? "Turnir još nije počeo" : t.phase === "finished" ? "Konačni poredak" : `Nakon ${t.completed_kolos} od ${t.rounds} kola${t.live_kolo ? ` · Kolo ${t.live_kolo} uživo` : ""}`}
+      <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px 12px", flexWrap: "wrap"}}>
+        {staged && <StagePills stage={staged.stage} pick={pick} onPick={setPick} sx={{mx: 0, px: 0, overflow: "visible"}} />}
+        <Box component="span" sx={{px: "4px", fontSize: 14, color: color.ink2}}>
+          {t.phase === "upcoming" ? "Turnir još nije počeo" : t.phase === "finished" ? "Konačni poredak" : `Nakon ${t.completed_kolos} od ${t.kolo_count} kola${t.live_kolo ? ` · ${koloTitle(t.results.stage, t.live_kolo)} uživo` : ""}`}
+        </Box>
       </Box>
-      <Card sx={{p: 0, overflow: "hidden"}}>{rows.length === 0 ? <EmptyState>Poredak će biti ovdje kad počne prvo kolo.</EmptyState> : <StandingsRows rows={rows} head rowHref={standingsTeamHref} />}</Card>
+      <Card sx={{p: 0, overflow: "hidden"}}>
+        {rows.length === 0 ? <EmptyState>{staged ? "U Repasažu još nema ekipa." : "Poredak će biti ovdje kad počne prvo kolo."}</EmptyState> : <StandingsRows rows={rows} head rowHref={standingsTeamHref} lines={lines} />}
+      </Card>
       <Box component="p" sx={{m: 0, px: "4px", fontSize: 13.5, lineHeight: 1.45, color: color.ink2}}>
-        {standingsOrderLabel(t.matches_per_round)} Crveni broj = ekipa trenutno igra.
+        {standingsOrderLabel(t.matches_per_round)} {staged && t.playoff_size ? `${stageRuleText(staged.stage, t.playoff_size)} ` : ""}Crveni broj = ekipa trenutno igra.
       </Box>
       <ExcludedStandings t={t} />
       <OutlineButton height={52} onClick={() => router.push(`/turniri/${t.id}/poredak`)} sx={{flex: "none", fontSize: 16, borderWidth: "1.5px", borderColor: tint.navy[25], background: color.white}}>

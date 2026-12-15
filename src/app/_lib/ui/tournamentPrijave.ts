@@ -93,13 +93,15 @@ export function prijavaLabel(row: PrijaveRow): {label: string; title: string} {
   return {label: row.waiting ? `Lista čekanja ${row.e.position ?? ""}.` : "Prijavljena", title: signed};
 }
 
-export type PrijaveFilter = "all" | "here" | "away" | "waiting" | "removed";
+export type PrijaveFilter = "all" | "here" | "away" | "waiting" | "removed" | "unpaid";
 
-// Sve: every team, Obrisane prijave below the rest; Tu / Nisu tu: the teams in and waiting by their Dolazak
-export function inPrijaveFilter(row: PrijaveRow, filter: PrijaveFilter): boolean {
+// Sve: every team, Obrisane prijave below the rest; Tu / Nisu tu: the teams in and waiting by their Dolazak; Ispali bez
+// repasaža (Švicarac + playoff, FD6): the teams out of Glavna whose repasaž can still be switched on (unpaid)
+export function inPrijaveFilter(row: PrijaveRow, filter: PrijaveFilter, unpaid: ReadonlySet<number> = new Set()): boolean {
   if (filter === "all") return true;
   if (filter === "removed") return row.kind === "removed";
   if (row.kind === "removed") return false;
+  if (filter === "unpaid") return unpaid.has(row.e.team_id);
   if (filter === "waiting") return row.waiting;
   const here = entryArrival(row.e).state === "here";
   return filter === "here" ? here : !here;

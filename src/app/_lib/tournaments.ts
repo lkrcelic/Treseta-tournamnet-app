@@ -270,6 +270,8 @@ export type KoloRemoval = {
   rounds: number;
   ends: boolean;
   resultsGo: boolean;
+  // Švicarac + playoff: the tournament keeps its Kolos (Broj kola is fixed), the Kolo is made again (DECISIONS 168)
+  keeps?: boolean;
 };
 
 export type KoloState = {number: number; published: boolean; played: boolean; done: boolean};
@@ -288,6 +290,16 @@ export function koloRemovalOf(rounds: number, n: number, kolos: KoloState[]): Ko
   const ends = left === n - 1 && Array.from({length: n - 1}, (_, i) => byNumber.get(i + 1)).every((k) => k != null && k.published && k.done);
   const resultsGo = kolos.some((k) => k.number >= n && k.played);
   return {number: n, step, alsoGo: made.filter((x) => x !== n), rounds: left, ends, resultsGo};
+}
+
+// Obriši kolo of Švicarac + playoff: only the last Kolo made, and the tournament keeps its Kolos, Broj kola (rounds)
+// with them (DECISIONS 168)
+export function stagedKoloRemovalOf(rounds: number, n: number, kolos: KoloState[]): KoloRemoval | null {
+  const last = Math.max(0, ...kolos.map((k) => k.number));
+  const mine = kolos.find((k) => k.number === n);
+  if (!mine || n !== last) return null;
+  const step = !mine.published ? "draft" : !mine.played ? "out" : mine.done ? "played" : "live";
+  return {number: n, step, alsoGo: [], rounds, ends: false, resultsGo: mine.played, keeps: true};
 }
 
 // Deleting this Kolo deletes results too: its own, or those of the made Kolos that go with it. The confirmation then

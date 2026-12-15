@@ -38,6 +38,7 @@ import {
   tournamentLastDay,
   tournamentPhase,
   koloRemovalOf,
+  stagedKoloRemovalOf,
   koloRemovalWarns,
   joinsAsPresent,
   signUpsCloseWithSwitch,
@@ -876,4 +877,19 @@ test("a place's field fits the columns: the first line up to 100 characters, the
   assert.equal(prizeTextError("a".repeat(100) + "\n" + "b".repeat(200), 1), null);
   assert.equal(prizeTextError("a".repeat(101), 2), "2. mjesto: prvi red može imati najviše 100 znakova.");
   assert.equal(prizeTextError("Pehar\n" + "b".repeat(201), 3), "3. mjesto: nagrade ispod prvog reda mogu imati najviše 200 znakova.");
+});
+
+test("Obriši kolo of Švicarac + playoff: only the last Kolo made, the tournament keeps its Kolos and makes it again", () => {
+  const kolo = (number: number, published: boolean, played: boolean, done: boolean) => ({number, published, played, done});
+  const played = [1, 2, 3].map((n) => kolo(n, true, true, true));
+  // Broj kola 3 (the Swiss Kolos): the first playoff round as a draft, out and untouched, being played, played. Broj kola
+  // stays 3, and no deletion ends the tournament
+  assert.deepEqual(stagedKoloRemovalOf(3, 4, [...played, kolo(4, false, false, false)]), {number: 4, step: "draft", alsoGo: [], rounds: 3, ends: false, resultsGo: false, keeps: true});
+  assert.deepEqual(stagedKoloRemovalOf(3, 4, [...played, kolo(4, true, false, false)]), {number: 4, step: "out", alsoGo: [], rounds: 3, ends: false, resultsGo: false, keeps: true});
+  assert.deepEqual(stagedKoloRemovalOf(3, 4, [...played, kolo(4, true, true, false)])?.step, "live");
+  assert.deepEqual(stagedKoloRemovalOf(3, 4, [...played, kolo(4, true, true, true)])?.resultsGo, true);
+  // a Kolo before the last made, one not made, and nothing made: nothing to delete
+  assert.equal(stagedKoloRemovalOf(3, 2, played), null);
+  assert.equal(stagedKoloRemovalOf(3, 4, played), null);
+  assert.equal(stagedKoloRemovalOf(3, 1, []), null);
 });

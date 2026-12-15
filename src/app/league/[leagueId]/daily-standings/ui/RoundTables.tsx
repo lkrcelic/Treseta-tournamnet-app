@@ -1,6 +1,6 @@
 "use client";
 
-import {tableFigures, TableRow} from "@/app/_lib/ui/tables";
+import {desktopTableRow, tableFigures, TableRow} from "@/app/_lib/ui/tables";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {buttonBase, Card, Eyebrow, InitialsAvatar, LiveDot, LiveLabel, LivePill, rowFocus, tabular, TeamLabel} from "@/app/_ui/sp";
 import {teamInitial} from "@/app/_lib/ui/profiles";
@@ -302,8 +302,8 @@ export function DesktopTableRow({
   draft?: boolean;
 }) {
   const font1 = dense ? 15 : 17;
-  const figures = tableFigures(t);
-  const label = `Stol ${t.table}${t.smoking ? ", pušački" : ""}: ${t.teamA} ${t.winsA} : ${t.winsB} ${t.teamB}${t.live ? `, uživo ${t.pointsA ?? 0} – ${t.pointsB ?? 0}` : t.done && t.diffA != null ? `, razlika ${formatChange(t.diffA)} : ${formatChange(t.diffB)}` : ""}`;
+  // a playoff table (FD3): its games big, under them partije or the game being played with its points
+  const {figures, caption, label} = desktopTableRow(t);
   if (confirm) {
     return (
       <Box
@@ -362,6 +362,11 @@ export function DesktopTableRow({
         {figures.aside && (
           <Box component="span" sx={{fontSize: 12, fontWeight: 600, color: color.muted, whiteSpace: "nowrap"}}>
             {figures.aside.join(figures.lead === "points" ? " : " : " · ")}
+          </Box>
+        )}
+        {caption && (
+          <Box component="span" sx={{fontSize: 12, fontWeight: 600, color: t.live ? color.red : color.muted, whiteSpace: "nowrap"}}>
+            {caption}
           </Box>
         )}
       </Box>

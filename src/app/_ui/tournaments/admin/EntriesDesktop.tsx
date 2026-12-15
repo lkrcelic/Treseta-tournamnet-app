@@ -43,6 +43,9 @@ import {Box} from "@mui/material";
 import React, {useEffect, useState} from "react";
 import {FillBar} from "../TournamentParts";
 import {AtStartCard, clockOf, dayOn, useMinutesLeft, useTeamDay} from "./DayAdmin";
+import {RepechageSwitch, repechageColumn, StageLine, stageTeamsOf, unpaidIdsOf} from "./StageParts";
+import {repechageNote, repechageSummary} from "@/app/_lib/ui/tournamentStageUi";
+import type {TournamentStageTeam} from "@/app/_interfaces/tournament";
 
 // Upravljanje turnirom · Prijave on the computer (Claude Design "Ekipe večeri" K3, DECISIONS 148): one table of the
 // teams in, the waiting list and Obrisane prijave, as Novo kolo's table in a league (DECISIONS 146). Ekipa · Igrači ·
@@ -56,6 +59,8 @@ import {AtStartCard, clockOf, dayOn, useMinutesLeft, useTeamDay} from "./DayAdmi
 type Props = {t: AdminTournament; onChanged: (t: AdminTournament) => void; initialFilter?: PrijaveFilter};
 
 const GRID = "minmax(0,1fr) minmax(0,1.3fr) 160px 150px 170px 84px";
+// with Švicarac + playoff's Repasaž column (FD6) on the right
+const GRID_REPASAZ = "minmax(0,1fr) minmax(0,1.2fr) 130px 150px 160px 40px 76px";
 
 export default function EntriesDesktop({t, onChanged, initialFilter = "all"}: Props) {
   // Vrati turnir is the admin's (16.11.2026), so an organizer isn't told to use it
@@ -70,7 +75,15 @@ export default function EntriesDesktop({t, onChanged, initialFilter = "all"}: Pr
 
   const rows = prijaveRows(t);
   const counts = prijaveCounts(rows);
-  const visible = rows.filter((r) => inPrijaveFilter(r, filter) && matchesRow(r, query));
+  // Švicarac + playoff (FD6): each team's stage, the Repasaž column and Ispali bez repasaža
+  const stage = t.results.stage;
+  const stageTeams = stageTeamsOf(stage);
+  const unpaid = unpaidIdsOf(stage);
+  const repCol = repechageColumn(t);
+  const grid = repCol ? GRID_REPASAZ : GRID;
+  const published = Math.max(0, ...t.results.kolos.filter((k) => k.published).map((k) => k.number));
+  const summary = stage && repCol ? repechageSummary(stage, published) : null;
+  const visible = rows.filter((r) => inPrijaveFilter(r, filter, unpaid) && matchesRow(r, query));
   const firstRemoved = visible.findIndex((r) => r.kind === "removed");
   const started = t.started_at != null;
   const done = t.phase === "finished" || t.phase === "cancelled";
@@ -97,6 +110,7 @@ export default function EntriesDesktop({t, onChanged, initialFilter = "all"}: Pr
     {key: "away" as PrijaveFilter, label: "Nisu tu", count: counts.away},
     {key: "waiting" as PrijaveFilter, label: "Lista čekanja", count: counts.waiting},
     {key: "removed" as PrijaveFilter, label: "Obrisane prijave", count: counts.removed},
+    ...(repCol ? [{key: "unpaid" as PrijaveFilter, label: "Ispali bez repasaža", count: unpaid.size, alert: unpaid.size > 0}] : []),
   ];
 
   return (
@@ -138,7 +152,7 @@ export default function EntriesDesktop({t, onChanged, initialFilter = "all"}: Pr
           {(error || day.error) && <ErrorNote sx={{m: "12px 14px 0"}}>{error ?? day.error}</ErrorNote>}
           <Box
             aria-hidden
-            sx={{flex: "none", height: 40, display: "grid", gridTemplateColumns: GRID, gap: "12px", alignItems: "center", px: "20px", background: color.paper2, borderBottom: `1px solid ${tint.navy[10]}`, fontSize: 12, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}
+            sx={{flex: "none", height: 40, display: "grid", gridTemplateColumns: grid, gap: "12px", alignItems: "center", px: "20px", background: color.paper2, borderBottom: `1px solid ${tint.navy[10]}`, fontSize: 12, fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}
           >
             <span>Ekipa</span>
             <span>Igrači</span>
@@ -146,6 +160,7 @@ export default function EntriesDesktop({t, onChanged, initialFilter = "all"}: Pr
             <span>Dolazak</span>
             <span>Akcija</span>
             <span />
+            {repCol && <Box component="span" sx={{textAlign: "right"}}>Repasaž</Box>}
           </Box>
           {visible.length === 0 ? (
             <EmptyState>{rows.length === 0 ? "Još nema prijavljenih ekipa." : query ? "Nijedna ekipa ne odgovara pretrazi." : "Nema ekipa u ovom prikazu."}</EmptyState>
@@ -167,6 +182,11 @@ export default function EntriesDesktop({t, onChanged, initialFilter = "all"}: Pr
                     <EntryRow
                       row={row}
                       t={t}
+                      grid={grid}
+                      stage={stageTeams.get(id)}
+                      repasaz={repCol && row.kind === "entry" && !row.waiting}
+                      onRepechage={(on) => day.run(`repechage-${id}`, id, {repechage: on})}
+                      repechageBusy={day.busy === `repechage-${id}`}
                       arrivals={arrivals && !done}
                       showArrival={arrivals}
                       placeholder={placeholder}
@@ -192,6 +212,8 @@ export default function EntriesDesktop({t, onChanged, initialFilter = "all"}: Pr
         <Box sx={{minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px"}}>
           {canAdd(t) && <AddTeamCard t={t} onAdded={onChanged} />}
           {dayOn(t) && <AtStartCard t={t} />}
+          {summary && <RepechageSummaryCard s={summary} />}
+          {repCol && stage && !stage.playoff_started && published > 0 && <InfoNote icon={<InfoRoundedIcon />}>{repechageNote(stage, published + 1)}</InfoNote>}
           <InfoNote icon={<InfoRoundedIcon />}>
             {t.phase === "cancelled" ? (
               mayRestore ? (
@@ -231,9 +253,41 @@ function Players({players, dim}: {players: EntryPlayer[]; dim: boolean}) {
   );
 }
 
+// Prijave's side card when a Swiss Kolo of Švicarac + playoff is played and its drops wait for their repasaži (FD6)
+function RepechageSummaryCard({s}: {s: {kolo: number; dropped: number; paid: number; unpaid: number}}) {
+  const line = (label: string, value: number, red = false) => (
+    <Box sx={{display: "flex", justifyContent: "space-between", gap: "12px", py: "10px", borderTop: `1px solid ${color.divider}`, fontSize: 14}}>
+      <span>{label}</span>
+      <Box component="span" sx={{fontWeight: 800, color: red && value > 0 ? color.red : color.ink}}>
+        {value}
+      </Box>
+    </Box>
+  );
+  return (
+    <Card component="section" aria-label={`Kolo ${s.kolo} je gotovo`} sx={{flex: "none", borderRadius: "24px", p: "20px 22px", display: "flex", flexDirection: "column", gap: "8px"}}>
+      <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 21, fontWeight: 800}}>
+        Kolo {s.kolo} je gotovo
+      </Box>
+      <Box component="p" sx={{m: "0 0 4px", fontSize: 14, lineHeight: 1.45, color: color.ink2}}>
+        Uključi repasaž ekipama koje plate, pa objavi Kolo {s.kolo + 1}. Ekipa kojoj uključiš repasaž igra već u Kolu {s.kolo + 1}.
+      </Box>
+      <Box>
+        {line(`Ispalo nakon Kola ${s.kolo}`, s.dropped)}
+        {line("Uključen repasaž", s.paid)}
+        {line("Ispali bez repasaža, ukupno", s.unpaid, true)}
+      </Box>
+    </Card>
+  );
+}
+
 function EntryRow({
   row,
   t,
+  grid,
+  stage,
+  repasaz,
+  onRepechage,
+  repechageBusy,
   arrivals,
   showArrival,
   placeholder,
@@ -249,6 +303,12 @@ function EntryRow({
 }: {
   row: PrijaveRow;
   t: AdminTournament;
+  grid: string;
+  // Švicarac + playoff: the team's stage (the line under its name) and, repasaz, its Repasaž switch
+  stage: TournamentStageTeam | undefined;
+  repasaz: boolean;
+  onRepechage: (on: boolean) => void;
+  repechageBusy: boolean;
   // Akcija works (from the day on, until the tournament is over); showArrival: Dolazak has a state
   arrivals: boolean;
   showArrival: boolean;
@@ -275,7 +335,7 @@ function EntryRow({
       aria-label={name}
       sx={{
         display: "grid",
-        gridTemplateColumns: GRID,
+        gridTemplateColumns: grid,
         gap: "0 12px",
         alignItems: "center",
         minHeight: 58,
@@ -284,12 +344,15 @@ function EntryRow({
         background: confirming ? tint.red[6] : removed || (row.kind === "entry" && row.waiting) ? color.paper2 : undefined,
       }}
     >
-      <Box component="span" sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0}}>
-        <Box component="span" sx={{fontSize: 15, fontWeight: 700, color: removed ? color.faint : undefined, ...ellipsis}}>
-          {name}
+      <Box component="span" sx={{display: "flex", flexDirection: "column", gap: "2px", minWidth: 0, py: "6px"}}>
+        <Box component="span" sx={{display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0}}>
+          <Box component="span" sx={{fontSize: 15, fontWeight: 700, color: removed ? color.faint : undefined, ...ellipsis}}>
+            {name}
+          </Box>
+          {/* Zabrana beside the name, as on every admin list of teams (DECISIONS 145) */}
+          {ban && <TeamChipBadge chip={teamTag({ban})!} />}
         </Box>
-        {/* Zabrana beside the name, as on every admin list of teams (DECISIONS 145) */}
-        {ban && <TeamChipBadge chip={teamTag({ban})!} />}
+        {!removed && <StageLine x={stage} />}
       </Box>
       <Players players={row.kind === "entry" ? row.e.players : row.r.players} dim={removed} />
       <Box component="span" title={prijava.title} sx={{fontSize: 13.5, fontWeight: 700, color: removed ? color.faint : row.waiting ? color.ink2 : color.ink, ...ellipsis}}>
@@ -342,6 +405,11 @@ function EntryRow({
           </Box>
         )}
       </Box>
+      {grid !== GRID && (
+        <Box component="span" sx={{display: "flex", justifyContent: "flex-end"}}>
+          {repasaz && <RepechageSwitch x={stage} team={name} busy={repechageBusy} onSet={onRepechage} />}
+        </Box>
+      )}
       {confirming && (
         <Box role="alert" sx={{gridColumn: "1 / -1", mx: "-20px", p: "14px 20px", background: tint.red[8], borderTop: `1px solid ${tint.red[20]}`, display: "flex", alignItems: "center", gap: "14px", "& > svg": {fontSize: 24, color: color.red, flex: "none"}}}>
           <WarningRoundedIcon />

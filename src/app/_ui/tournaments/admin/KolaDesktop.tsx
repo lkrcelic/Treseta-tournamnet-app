@@ -6,7 +6,7 @@ import {AdminTournament, KOLO_1_TEXT, KoloView} from "@/app/_interfaces/tourname
 import {isByeTeam} from "@/app/_lib/bye";
 import {KoloPair} from "@/app/_lib/matching/tournamentPairing";
 import {nightLabel} from "@/app/_lib/nights";
-import {KOLO_MAX, KoloRemoval, koloRemovalOf, koloRemovalWarns, koloSteps, koloOnPublish, removesResults, screenKolo, screenKoloStep, tableWasPlayed} from "@/app/_lib/tournaments";
+import {KOLO_MAX, KoloRemoval, koloRemovalOf, stagedKoloRemovalOf, koloRemovalWarns, koloSteps, koloOnPublish, removesResults, screenKolo, screenKoloStep, tableWasPlayed} from "@/app/_lib/tournaments";
 import {filterTables, TableFilter, tableColumns, tableCount, TableRow, toTableRows} from "@/app/_lib/ui/tables";
 import {toStandingsRows} from "@/app/_lib/ui/standings";
 import useElementHeight from "@/app/_hooks/useElementHeight";
@@ -14,6 +14,7 @@ import {count, NOUN} from "@/app/_lib/ui/text";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {ConfirmRemove, EditToggle, NewTableButton, PairDialog, RowActions, useTableEdits} from "@/app/league/[leagueId]/daily-standings/ui/RoundEditing";
+import {koloLine, koloOf, koloPillOf, koloTitle, nextKoloText} from "@/app/_lib/ui/tournamentStageUi";
 import {DesktopTableRow, TABLE_ROW_HEIGHT} from "@/app/league/[leagueId]/daily-standings/ui/RoundTables";
 import {buttonBase, Card, EmptyState, ErrorNote, IconCircleButton, InfoNote, LiveDot, NARROW_DESKTOP, OutlineButton, PrimaryButton, Segmented, Spinner, StandingsGrid} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
@@ -82,7 +83,8 @@ export function koloRows(view: KoloView): TableRow[] {
 // is cancelled)
 export function koloRemoval(t: AdminTournament, n: number): KoloRemoval | null {
   if (t.phase === "cancelled") return null;
-  return koloRemovalOf(
+  // Švicarac + playoff: only the last Kolo made (DECISIONS 168)
+  return (t.results.stage ? stagedKoloRemovalOf : koloRemovalOf)(
     t.rounds,
     n,
     t.results.kolos.map((k) => {
@@ -110,6 +112,8 @@ export function koloRemovalText(r: KoloRemoval): string {
   const after = r.alsoGo.length
     ? `${r.alsoGo.length === 1 ? `I Kolo ${r.alsoGo[0]} se briše` : `Brišu se i kola ${r.alsoGo.join(", ")}`}, jer su složena po rezultatima ovog. `
     : "";
+  // Švicarac + playoff keeps its Kolos: the deleted one is made again
+  if (r.keeps) return `${what}Kolo se zatim slaže ponovo, po rezultatima koji ostaju.`;
   // the plan is one Kolo shorter, so whatever was after it keeps its place a number lower
   const shift = r.number <= r.rounds ? "Kola iza njega pomiču se za jedan broj. " : "";
   return `${what}${after}${shift}Turnir će imati ${count(r.rounds, NOUN.kolo)}.${r.ends ? " Sva kola koja ostaju su odigrana, pa je turnir time završen." : ""}`;
@@ -119,7 +123,7 @@ export const koloRemovalTitle = (r: KoloRemoval) => (removesResults(r) ? `Obrisa
 export const koloRemovalAction = (r: KoloRemoval) => (removesResults(r) ? "Obriši s rezultatima" : "Obriši kolo");
 
 // Dodaj kolo: up to 20, not for a cancelled tournament
-export const canAddKolo = (t: AdminTournament) => t.phase !== "cancelled" && t.rounds < KOLO_MAX;
+export const canAddKolo = (t: AdminTournament) => t.phase !== "cancelled" && t.rounds < KOLO_MAX && !t.results.stage;
 
 // The teams a table can seat, in the shape the pair dialog takes
 export function tableTeams(t: AdminTournament): LeagueTeam[] {
@@ -128,7 +132,9 @@ export function tableTeams(t: AdminTournament): LeagueTeam[] {
 
 export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, reload}: Props) {
   const router = useTransitionRouter();
-  const steps = koloSteps(t.rounds, t.results.kolos.map((k) => ({number: k.number, published: k.published, tables: k.tables.length, done: k.tables.filter((x) => !x.open).length, live: 0})));
+  const steps = koloSteps(t.kolo_count, t.results.kolos.map((k) => ({number: k.number, published: k.published, tables: k.tables.length, done: k.tables.filter((x) => !x.open).length, live: 0})));
+  const stage = t.results.stage;
+  const name = (n: number) => koloTitle(stage, n);
   const view = t.results.kolos.find((k) => k.number === kolo) ?? null;
   const step = steps.find((s) => s.number === kolo)?.step ?? "waiting";
   const rows = view ? koloRows(view) : [];
@@ -202,7 +208,7 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
     removal &&
     run("delete", () => deleteKoloAPI(t.id, removal.number, removesResults(removal)), (next) => {
       setAskDelete(false);
-      if (kolo > next.rounds) onKolo(defaultKolo(next));
+      if (kolo > next.kolo_count) onKolo(defaultKolo(next));
     });
 
   const chip = (n: number, s: keyof typeof STEP_LOOK) => {
@@ -217,7 +223,7 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
         type="button"
         role="tab"
         aria-selected={on}
-        aria-label={`Kolo ${n}, ${look.label.toLowerCase()}`}
+        aria-label={`${name(n)}, ${look.label.toLowerCase()}`}
         onClick={() => onKolo(n)}
         disabled={off}
         sx={{
@@ -242,7 +248,7 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
       >
         {s === "played" && <CheckRoundedIcon aria-hidden />}
         {s === "draft" && <EditRoundedIcon aria-hidden />}
-        {n}
+        {koloPillOf(stage, n)}
         {s === "live" && <LiveDot size={7} />}
       </Box>
     );
@@ -258,14 +264,14 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
 
   return (
     <Box sx={{flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0,1fr) 380px", [NARROW_DESKTOP]: {gridTemplateColumns: "minmax(0,1fr) 330px"}, gap: "20px"}}>
-      <Card component="section" aria-label={`Kolo ${kolo}`} sx={{minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px"}}>
+      <Card component="section" aria-label={name(kolo)} sx={{minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px"}}>
         <Box sx={{flex: "none", display: "flex", alignItems: "center", gap: "14px", p: "16px 18px"}}>
           <Box sx={{flex: "1 0 150px", minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
             <Box component="span" sx={{fontSize: 13, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted}}>
               {nightLabel(t.date)} · {t.name}
             </Box>
             <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 28, fontWeight: 800, lineHeight: 1.05}}>
-              Kolo {kolo} od {t.rounds}
+              {stage ? name(kolo) : `Kolo ${kolo} od ${t.rounds}`}
             </Box>
           </Box>
           <Box role="tablist" aria-label="Kola turnira" sx={{flex: "0 1 auto", minWidth: 0, display: "flex", gap: "4px", p: "4px", borderRadius: "14px", background: color.lineFill, overflowX: "auto", scrollbarWidth: "none"}}>
@@ -280,7 +286,7 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
               )}
               {removal && (
                 <IconCircleButton
-                  label={`Obriši Kolo ${removal.number}`}
+                  label={`Obriši ${name(removal.number)}`}
                   size={40}
                   onClick={() => {
                     setError(null);
@@ -300,8 +306,9 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
             {statusTag}
             {/* the side card has the big timer (Kolo N traje); a finished tournament's side card hasn't, so it's here */}
             {t.phase === "finished" && <KoloTimerChip kolo={view} height={30} fontSize={13} />}
-            <Box component="span" sx={{flex: 1, minWidth: 0, fontSize: 14, color: color.muted, whiteSpace: "nowrap"}}>
+            <Box component="span" sx={{flex: 1, minWidth: 0, fontSize: 14, color: color.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"}}>
               {count(tableCount(rows), NOUN.stol)}
+              {stage?.kolos[kolo - 1] && koloLine(stage.kolos[kolo - 1], false) ? ` · ${koloLine(stage.kolos[kolo - 1], false)}` : ""}
             </Box>
             {view.published && !editing && (
               <Segmented<TableFilter>
@@ -325,7 +332,8 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
                 <FullscreenRoundedIcon />
               </IconCircleButton>
             )}
-            {t.phase !== "finished" && (
+            {/* a playoff round's tables are the bracket's places: nothing to edit (DECISIONS 168) */}
+            {t.phase !== "finished" && !stage?.kolos[kolo - 1]?.playoff && (
               <EditToggle
                 editing={editing}
                 onClick={() => {
@@ -342,14 +350,14 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
           <EmptyState>
             {kolo === 1
               ? "Kolo 1 se slaže nasumično kad zatvoriš prijave."
-              : `Kolo ${kolo} se slaže po poretku kad svi stolovi Kola ${kolo - 1} završe.`}
+              : `${name(kolo)} se slaže ${stage?.kolos[kolo - 1]?.playoff ? "" : "po poretku "}kad svi stolovi ${koloOf(stage, kolo - 1)} završe.`}
           </EmptyState>
         ) : visible.length === 0 ? (
           <EmptyState>Nema stolova za ovaj filter.</EmptyState>
         ) : (
           <Box
             component="ul"
-            aria-label={`Kolo ${kolo}: ${count(rows.length, NOUN.stol)}`}
+            aria-label={`${name(kolo)}: ${count(rows.length, NOUN.stol)}`}
             // two columns of tables, a hairline between them; under 1280 px wide one, so the names fit
             sx={{
               listStyle: "none",
@@ -406,7 +414,7 @@ export default function KolaDesktop({t, kolo, onKolo, full, onFull, onChanged, r
             target={edits.pair}
             rows={rows}
             teams={tableTeams(t)}
-            roundLabel={`Kolo ${kolo}`}
+            roundLabel={name(kolo)}
             onClose={() => edits.setPair(null)}
             onSave={edits.savePair}
             byeWins={t.matches_per_round}
@@ -464,6 +472,8 @@ function SideCard({
     </Box>
   );
   const names = new Map(t.entries.map((e) => [e.team_id, e.team_name]));
+  const stage = t.results.stage;
+  const name = (n: number) => koloTitle(stage, n);
 
   if (t.phase === "finished") {
     return (
@@ -474,7 +484,11 @@ function SideCard({
         </Box>
         {title(t.winner ? `Pobjednici: ${t.winner.team_name}` : "Sva kola su odigrana")}
         {t.winner && text(t.winner.players.join(" · "))}
-        {text(`Nema otvorenih kola · ${t.completed_kolos} od ${t.rounds} odigrano. Turnir se sam završava kad nema otvorenih kola; nastavlja se samo ako dodaš novo kolo (+ pokraj kola).`)}
+        {text(
+          stage
+            ? `Odigrano je svih ${t.kolo_count} kola, s finalom.`
+            : `Nema otvorenih kola · ${t.completed_kolos} od ${t.rounds} odigrano. Turnir se sam završava kad nema otvorenih kola; nastavlja se samo ako dodaš novo kolo (+ pokraj kola).`
+        )}
         <OutlineButton height={50} onClick={onPlayers} sx={{fontSize: 15, borderWidth: "1.5px"}}>
           <OpenInNewRoundedIcon sx={{fontSize: 20}} />
           Prikaz za igrače
@@ -486,8 +500,16 @@ function SideCard({
   if (step === "draft") {
     return (
       <Box component="section" sx={{...card, background: color.cream}}>
-        {title(`Skica Kola ${kolo}`)}
-        {text(kolo === 1 ? "Prvo kolo je složeno nasumično. Igrači ne vide stolove dok ne objaviš kolo." : `Parovi su složeni po poretku nakon ${kolo - 1} kola. Provjeri pa objavi.`)}
+        {title(`Skica ${koloOf(stage, kolo)}`)}
+        {text(
+          kolo === 1
+            ? "Prvo kolo je složeno nasumično. Igrači ne vide stolove dok ne objaviš kolo."
+            : stage?.kolos[kolo - 1]?.playoff
+              ? "Parovi su složeni po kosturu playoffa: najbolji nositelj igra s najslabijim. Provjeri pa objavi."
+              : stage
+                ? `Parovi su složeni po poretku Glavne i Repasaža nakon ${kolo - 1} kola. Provjeri pa objavi.`
+                : `Parovi su složeni po poretku nakon ${kolo - 1} kola. Provjeri pa objavi.`
+        )}
         {t.stale_draft && (
           <Box role="alert" sx={{display: "flex", gap: "8px", p: "10px 12px", borderRadius: "14px", background: tint.red[10], color: color.red, fontSize: 14, lineHeight: 1.4, fontWeight: 600, "& svg": {fontSize: 20, flex: "none"}}}>
             <WarningRoundedIcon aria-hidden />
@@ -517,7 +539,7 @@ function SideCard({
     const canMake = next != null && next.number === nextNumber && next.ready;
     return (
       <Card component="section" sx={card}>
-        {title(step === "live" ? `Kolo ${kolo} traje` : `Kolo ${kolo} je odigrano`)}
+        {title(step === "live" ? `${name(kolo)} traje` : `${name(kolo)} je odigrano`)}
         {view && <KoloTimerPanel kolo={view} />}
         <Box sx={{display: "flex", justifyContent: "space-between", fontSize: 14, color: color.ink2}}>
           <span>Gotovo</span>
@@ -528,10 +550,10 @@ function SideCard({
         <Box aria-hidden sx={{height: 6, borderRadius: "3px", background: color.lineFill, overflow: "hidden"}}>
           <Box sx={{height: "100%", width: `${tables ? (done / tables) * 100 : 0}%`, background: color.navy, borderRadius: "3px"}} />
         </Box>
-        {nextNumber <= t.rounds && text(step === "live" ? `Kad svi stolovi završe, aplikacija složi skicu Kola ${nextNumber} po poretku.` : `Skica Kola ${nextNumber} slaže se po poretku.`)}
-        {nextNumber <= t.rounds && (
+        {nextNumber <= t.kolo_count && text(nextKoloText(stage, kolo, step === "live"))}
+        {nextNumber <= t.kolo_count && (
           <PrimaryButton icon={<AutoAwesomeRoundedIcon />} loading={busy === "make"} disabled={!canMake || busy != null} onClick={() => onMake(false)}>
-            Složi Kolo {nextNumber}
+            Složi {name(nextNumber)}
           </PrimaryButton>
         )}
       </Card>
@@ -542,11 +564,11 @@ function SideCard({
   const isNext = next != null && next.number === kolo;
   return (
     <Card component="section" sx={card}>
-      {title(`Kolo ${kolo}`)}
-      {text(isNext ? (next!.reason ?? (kolo === 1 ? KOLO_1_TEXT : "Prethodno kolo je odigrano.")) : `Kolo ${kolo} dolazi nakon Kola ${kolo - 1}.`)}
+      {title(name(kolo))}
+      {text(isNext ? (next!.reason ?? (kolo === 1 ? KOLO_1_TEXT : "Prethodno kolo je odigrano.")) : `${name(kolo)} dolazi nakon ${koloOf(stage, kolo - 1)}.`)}
       {isNext && (
         <PrimaryButton icon={<AutoAwesomeRoundedIcon />} loading={busy === "make"} disabled={!next!.ready || busy != null} onClick={() => onMake(false)}>
-          Složi Kolo {kolo}
+          Složi {name(kolo)}
         </PrimaryButton>
       )}
     </Card>
@@ -662,7 +684,7 @@ export function KoloFullscreen({t, onClose}: {t: AdminTournament; onClose: (kolo
             </Box>
             <Box sx={{display: "flex", alignItems: "center", gap: "14px"}}>
               <Box component="h2" id={titleId} sx={{m: 0, fontFamily: font.display, fontSize: 38, fontWeight: 800, lineHeight: 1.05}}>
-                Kolo {kolo} od {t.rounds}
+                {t.results.stage ? koloTitle(t.results.stage, kolo) : `Kolo ${kolo} od ${t.rounds}`}
               </Box>
               {/* through the Kolos out, by a click (the TV's remote too); the next Kolo published still takes over */}
               <Box sx={{flex: "none", display: "flex", gap: "8px"}}>
@@ -724,7 +746,7 @@ export function KoloFullscreen({t, onClose}: {t: AdminTournament; onClose: (kolo
                 Poredak
               </Box>
               <Box component="span" sx={{fontSize: 14, color: color.ink2}}>
-                {t.completed_kolos === 0 ? "Prije prvog kola" : `Nakon ${t.completed_kolos} od ${t.rounds} kola`}
+                {t.completed_kolos === 0 ? "Prije prvog kola" : `Nakon ${t.completed_kolos} od ${t.kolo_count} kola`}
               </Box>
             </Box>
             {standings.length === 0 ? (

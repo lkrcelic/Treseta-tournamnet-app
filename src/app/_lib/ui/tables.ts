@@ -41,6 +41,9 @@ export type TableRow = {
   // from the night's published rounds (Skica), which show no avatars
   photoA?: string | null;
   photoB?: string | null;
+  // a playoff table of Švicarac + playoff (DECISIONS 168): its wins are its games won, and once over it shows no
+  // difference (FD3)
+  games?: boolean;
 };
 
 export type TableFilter = "all" | "live" | "done";
@@ -62,6 +65,8 @@ type RoundLike = {
   matches?: {player_pair1_score?: number; player_pair2_score?: number}[] | null;
   // a tournament table's state (tableState): a table skipped, not come to or out of time says so
   state?: {kind: string; label: string} | null;
+  // a playoff table (KoloTable.playoff)
+  playoff?: unknown;
 };
 
 // not played: skipped, or not come to (a table out of time was played, and keeps Završeno and its difference)
@@ -102,6 +107,7 @@ export function toTableRows(rounds: RoundLike[], myTeamNames: string[] = [], con
         conferenceB: conferenceOf ? conferenceOf(r.team2_id ?? -1) : undefined,
         smoking: !!r.smoking_table,
         mark: r.state && UNPLAYED.has(r.state.kind) ? r.state.label : null,
+        ...(r.playoff != null && {games: true}),
         ...(r.team1 && "photo_url" in r.team1 && {photoA: r.team1.photo_url ?? null}),
         ...(r.team2 && "photo_url" in r.team2 && {photoB: r.team2.photo_url ?? null}),
       };
@@ -145,9 +151,33 @@ export function draftTableRows(round: DraftRound, conferenceOf?: ConferenceOf): 
 // leads with the partije won, a closed one with each team's point difference aside (+286 : −286).
 export type TableFigures = {lead: "points" | "wins"; main: [number, number]; aside: [string, string] | null};
 
-export function tableFigures(t: Pick<TableRow, "live" | "done" | "winsA" | "winsB" | "pointsA" | "pointsB" | "diffA" | "diffB">): TableFigures {
+export function tableFigures(t: Pick<TableRow, "live" | "done" | "winsA" | "winsB" | "pointsA" | "pointsB" | "diffA" | "diffB" | "games">): TableFigures {
   if (t.live && t.pointsA != null && t.pointsB != null) return {lead: "points", main: [t.pointsA, t.pointsB], aside: [String(t.winsA), String(t.winsB)]};
-  return {lead: "wins", main: [t.winsA, t.winsB], aside: t.done && t.diffA != null && t.diffB != null ? [formatChange(t.diffA), formatChange(t.diffB)] : null};
+  // a playoff table over: its games, no difference (Švicarac + playoff)
+  return {lead: "wins", main: [t.winsA, t.winsB], aside: t.done && !t.games && t.diffA != null && t.diffB != null ? [formatChange(t.diffA), formatChange(t.diffB)] : null};
+}
+
+// The computer's row of a playoff table (FD3): its games big, and under them "partije" once it is over, or the game
+// being played and its points ("2. partija · 312 : 280"). null for every other table.
+export function gamesCaption(t: Pick<TableRow, "games" | "live" | "done" | "winsA" | "winsB" | "pointsA" | "pointsB">): string | null {
+  if (!t.games) return null;
+  if (t.live) return `${t.winsA + t.winsB + 1}. partija${t.pointsA != null && t.pointsB != null ? ` · ${t.pointsA} : ${t.pointsB}` : ""}`;
+  return t.done ? "partije" : null;
+}
+
+// The computer's table row (DesktopTableRow): its figures, the line under them and what a screen reader hears. A playoff
+// table (FD3) has its games big, also while one is played, with gamesCaption under them; every other table as
+// tableFigures (the running game's points big), and once closed the teams' difference.
+export function desktopTableRow(t: Pick<TableRow, "table" | "smoking" | "teamA" | "teamB" | "winsA" | "winsB" | "live" | "done" | "pointsA" | "pointsB" | "diffA" | "diffB" | "games">): {
+  figures: TableFigures;
+  caption: string | null;
+  label: string;
+} {
+  const caption = gamesCaption(t);
+  const head = `Stol ${t.table}${t.smoking ? ", pušački" : ""}: ${t.teamA} ${t.winsA} : ${t.winsB} ${t.teamB}`;
+  if (caption) return {figures: {lead: "wins", main: [t.winsA, t.winsB], aside: null}, caption, label: `${head}, ${t.live ? `uživo, ${caption}` : caption}`};
+  const tail = t.live ? `, uživo ${t.pointsA ?? 0} – ${t.pointsB ?? 0}` : t.done && t.diffA != null && t.diffB != null ? `, razlika ${formatChange(t.diffA)} : ${formatChange(t.diffB)}` : "";
+  return {figures: tableFigures(t), caption: null, label: head + tail};
 }
 
 // Filter by status and by a search on team name or exact table number

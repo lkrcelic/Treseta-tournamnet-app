@@ -145,6 +145,10 @@ test("the filters, their counts and the tiles: Sve keeps Obrisane prijave below 
   assert.deepEqual(ids("removed"), [6, 7]);
   // Tu and Nije potvrdilo over the teams in (Otišla is neither), Lista čekanja · tu over the waiting ones
   assert.deepEqual(prijaveCounts(rows), {all: 5, here: 2, away: 3, waiting: 2, removed: 2, inHere: 1, notConfirmed: 1, waitingHere: 1});
+  // Ispali bez repasaža (Švicarac + playoff): only the teams named unpaid, never a removed one; none without the set
+  const unpaid = new Set([2, 3, 6]);
+  assert.deepEqual(rows.filter((r) => inPrijaveFilter(r, "unpaid", unpaid)).map((r) => (r.kind === "entry" ? r.e.team_id : r.r.team_id)), [2, 3]);
+  assert.deepEqual(ids("unpaid"), []);
 });
 
 test("the search goes over the team's name and its players' names and usernames, removed teams too", () => {

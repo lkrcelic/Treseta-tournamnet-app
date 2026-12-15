@@ -4,6 +4,8 @@ import {count, NOUN, plural} from "@/app/_lib/ui/text";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ArrowDropUpIcon from "@mui/icons-material/ArrowDropUp";
+import ArrowDownwardRoundedIcon from "@mui/icons-material/ArrowDownwardRounded";
+import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
 import SwapVertRoundedIcon from "@mui/icons-material/SwapVertRounded";
 import {Box, SxProps, Theme} from "@mui/material";
 import React from "react";
@@ -326,6 +328,55 @@ export function VisuallyHidden({children}: {children: React.ReactNode}) {
 // with a navy bar, also on the podium. head: a labels row on top ("#  EKIPA … BOD  +/-"), pinned with the podium.
 // The pinned block (as the desktop grid's column labels) is marked data-pinned, rows data-highlight.
 // showMovement: Ukupni poredak's +/− as the rows' last column, on the podium rows too.
+// A line across a standings before row `at` (Švicarac + playoff, FD2/FD4): "Ispadaju nakon Kola 7 · 6 ekipa" in red
+// with an arrow down, "U playoff idu prvih 12" in navy with an arrow up; note: the small text on its right (computer)
+export type StandingsLineMark = {at: number; label: string; note?: string; tone: "red" | "navy"};
+
+function LineMark({mark, component, colSpan}: {mark: StandingsLineMark; component: "li" | "tr"; colSpan?: number}) {
+  const ink = mark.tone === "red" ? color.red : color.navy;
+  const content = (
+    <>
+      <Box component="span" sx={{display: "flex", alignItems: "center", gap: "6px", "& svg": {fontSize: 15}}}>
+        {mark.tone === "red" ? <ArrowDownwardRoundedIcon aria-hidden /> : <ArrowUpwardRoundedIcon aria-hidden />}
+        {mark.label}
+      </Box>
+      {mark.note && (
+        <Box component="span" sx={{fontSize: 12.5, fontWeight: 500, letterSpacing: 0, textTransform: "none", color: color.muted, ...ellipsis}}>
+          {mark.note}
+        </Box>
+      )}
+    </>
+  );
+  const sx = {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "12px",
+    minHeight: 34,
+    px: "16px",
+    background: mark.tone === "red" ? tint.red[6] : color.paper2,
+    borderBottom: `1px solid ${color.divider}`,
+    fontSize: 12.5,
+    fontWeight: 700,
+    letterSpacing: ".06em",
+    textTransform: "uppercase",
+    color: ink,
+  } as const;
+  if (component === "li")
+    return (
+      <Box component="li" role="separator" aria-label={mark.label} data-line={mark.tone} sx={sx}>
+        {content}
+      </Box>
+    );
+  return (
+    <Box component="tr" role="row" data-line={mark.tone} sx={{display: "block"}}>
+      <Box component="td" role="cell" colSpan={colSpan} sx={{...sx, p: 0, px: "20px"}}>
+        {content}
+      </Box>
+    </Box>
+  );
+}
+
 export function StandingsRows({
   rows,
   podium,
@@ -333,6 +384,7 @@ export function StandingsRows({
   head = false,
   showMovement = false,
   rowHref,
+  lines = [],
 }: {
   rows: StandingsRow[];
   podium?: StandingsRow[];
@@ -340,6 +392,7 @@ export function StandingsRows({
   head?: boolean;
   showMovement?: boolean;
   rowHref?: RowHref;
+  lines?: StandingsLineMark[];
 }) {
   const top = podium && podium.length >= 3 ? podium.slice(0, 3) : null;
   // the pinned block (labels row and podium) hides the rows that scroll under it
@@ -360,8 +413,13 @@ export function StandingsRows({
         </Box>
       )}
       <Box component="ol" start={top ? 4 : undefined} sx={{listStyle: "none", m: 0, p: 0}}>
-        {rows.map((r) => (
-          <StandingsLine key={r.key} r={r} withPlayed={withPlayed} showMovement={showMovement} href={rowHref?.(r)} keepClear={keepClear} />
+        {rows.map((r, i) => (
+          <React.Fragment key={r.key}>
+            {lines.filter((m) => m.at === i).map((m) => (
+              <LineMark key={m.label} mark={m} component="li" />
+            ))}
+            <StandingsLine r={r} withPlayed={withPlayed} showMovement={showMovement} href={rowHref?.(r)} keepClear={keepClear} />
+          </React.Fragment>
         ))}
       </Box>
     </>
@@ -519,6 +577,7 @@ export function StandingsGrid({
   showLive = true,
   showMovement = false,
   rowHref,
+  lines = [],
 }: {
   rows: StandingsRow[];
   columns?: GridColumn[];
@@ -529,6 +588,7 @@ export function StandingsGrid({
   showLive?: boolean;
   showMovement?: boolean;
   rowHref?: RowHref;
+  lines?: StandingsLineMark[];
 }) {
   const short: Record<GridColumn, string> = {played: "OK", wins: "POB", draws: "NER", losses: "IZG"};
   const full: Record<GridColumn, string> = {played: "Odigrano kola", wins: "Pobjede", draws: "Neriješeno", losses: "Izgubljeno"};
@@ -598,14 +658,17 @@ export function StandingsGrid({
         </Box>
       </Box>
       <Box component="tbody" role="rowgroup" sx={{display: "block"}}>
-        {rows.map((r) => {
+        {rows.map((r, i) => {
           const live = showLive && r.live;
           const href = rowHref?.(r);
           return (
+            <React.Fragment key={r.key}>
+            {lines.filter((m) => m.at === i).map((m) => (
+              <LineMark key={m.label} mark={m} component="tr" colSpan={columns.length + 4 + (showMovement ? 1 : 0)} />
+            ))}
             <Box
               component="tr"
               role="row"
-              key={r.key}
               aria-current={r.highlight ? "true" : undefined}
               data-highlight={r.highlight ? "" : undefined}
               sx={{
@@ -647,6 +710,7 @@ export function StandingsGrid({
                 </Box>
               )}
             </Box>
+            </React.Fragment>
           );
         })}
       </Box>

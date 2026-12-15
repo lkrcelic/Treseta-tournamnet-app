@@ -38,11 +38,11 @@ export async function refuseUnlessMine(id: number, viewer: Viewer): Promise<void
   if (!canManageTournament(viewer, tournament)) throw new ForbiddenError(NOT_YOUR_TOURNAMENT);
 }
 
-// Složi kolo's gate: the organizer starts only the formats the screens play (playable); the service itself plays
-// Švicarac + playoff too, for its tests, while its screens are built
+// Složi kolo's gate: the organizer starts only the formats the screens play (playable). A tournament already started
+// (its Kolo 1 made by the service, as the tests' and the generated world's) is run to its end.
 export async function refuseUnplayable(id: number): Promise<void> {
-  const tournament = await prisma.tournament.findUnique({where: {tournament_id: id}, select: {format: true}});
-  if (tournament && !playable(tournament.format)) throw new InvalidResultError(notPlayableError(tournament.format));
+  const tournament = await prisma.tournament.findUnique({where: {tournament_id: id}, select: {format: true, _count: {select: {tournamentRounds: true}}}});
+  if (tournament && !playable(tournament.format) && tournament._count.tournamentRounds === 0) throw new InvalidResultError(notPlayableError(tournament.format));
 }
 
 // A finished tournament's sign-ups and waiting list stay as they were (its Kolos, results and details can still change):

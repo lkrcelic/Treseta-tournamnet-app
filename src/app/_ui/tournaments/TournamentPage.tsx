@@ -154,7 +154,7 @@ export default function TournamentPage({id}: {id: number}) {
               ) : myTable ? (
                 <StartCard table={myTable} starting={game.starting} onStart={game.start} />
               ) : wonWithoutPlay ? (
-                <NoShowWinCard last={wonWithoutPlay} kolo={(t.live_kolo ?? 0) + 1 <= t.rounds ? (t.live_kolo ?? 0) + 1 : null} />
+                <NoShowWinCard last={wonWithoutPlay} kolo={(t.live_kolo ?? 0) + 1 <= t.kolo_count ? (t.live_kolo ?? 0) + 1 : null} />
               ) : t.me && (t.me.status === "WAITING" || !t.me.active || t.me.plays_from) ? (
                 <ArrivalCard t={t} busy={arrivalBusy} error={arrivalError} onAction={arrival} />
               ) : !t.me && t.signups_open_now ? (

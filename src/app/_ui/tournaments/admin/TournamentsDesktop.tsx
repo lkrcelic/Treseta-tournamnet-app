@@ -8,6 +8,7 @@ import {nightLabel} from "@/app/_lib/nights";
 import {capacityLabel} from "@/app/_lib/tournaments";
 import {dayMonth} from "@/app/_lib/ui/burza";
 import {count, NOUN} from "@/app/_lib/ui/text";
+import {koloTitle} from "@/app/_lib/ui/tournamentStageUi";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {buttonBase, Card, DesktopShell, ellipsis, EmptyState, ErrorNote, InfoNote, LoadingRows, NARROW_DESKTOP, PrimaryButton, Spinner} from "@/app/_ui/sp";
@@ -418,8 +419,8 @@ function LiveLine({t, full}: {t: TournamentCard; full: AdminTournament | null}) 
     t.live_kolo != null
       ? `Kolo ${t.live_kolo} uživo${kolo ? ` · ${done} od ${kolo.tables.length} stolova gotovo` : ""}`
       : full?.next_kolo
-        ? `Odigrano ${t.completed_kolos} od ${t.rounds} kola · Kolo ${full.next_kolo.number} čeka objavu`
-        : `Odigrano ${t.completed_kolos} od ${t.rounds} kola`;
+        ? `Odigrano ${t.completed_kolos} od ${t.kolo_count} kola · ${koloTitle(full.results.stage, full.next_kolo.number)} čeka objavu`
+        : `Odigrano ${t.completed_kolos} od ${t.kolo_count} kola`;
   return (
     <Box sx={{display: "flex", alignItems: "center", gap: "10px", p: "14px", borderRadius: "16px", background: tint.red[6], color: color.red, fontSize: 15, fontWeight: 700, "& svg": {flex: "none"}}}>
       <PlayCircleRoundedIcon aria-hidden />

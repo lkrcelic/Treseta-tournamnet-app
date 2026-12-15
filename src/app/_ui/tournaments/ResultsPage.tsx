@@ -81,7 +81,7 @@ export default function ResultsPage({id}: {id: number}) {
             </Display>
             {!shown && (
               <Box component="span" sx={{fontSize: 14, color: color.ink2}}>
-                {r.phase === "upcoming" ? "Turnir još nije počeo" : finished ? "Konačni poredak" : `Nakon ${r.completed_kolos} od ${r.rounds} kola`}
+                {r.phase === "upcoming" ? "Turnir još nije počeo" : finished ? "Konačni poredak" : `Nakon ${r.completed_kolos} od ${r.kolo_count} kola`}
               </Box>
             )}
           </Box>

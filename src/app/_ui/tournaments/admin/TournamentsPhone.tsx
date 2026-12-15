@@ -105,7 +105,7 @@ function TournamentRow({t}: {t: TournamentCard}) {
             {cancelled
               ? cancelledLine(t)
               : t.phase === "finished"
-                ? `${count(t.rounds, NOUN.kolo)} · ${count(t.teams, NOUN.ekipa)}${t.winner ? ` · pobjednici ${t.winner.team_name}` : ""}`
+                ? `${count(t.kolo_count, NOUN.kolo)} · ${count(t.teams, NOUN.ekipa)}${t.winner ? ` · pobjednici ${t.winner.team_name}` : ""}`
                 : `${tournamentMeta(t)} · ${t.max_teams != null ? `${capacityLabel(t.teams, t.max_teams)} ekipa` : count(t.teams, NOUN.ekipa)}`}
           </Box>
           <StatusChip status={statusOf(t)} height={26} sx={{fontSize: 12.5}} />
@@ -146,7 +146,7 @@ function LiveCard({t}: {t: TournamentCard}) {
             <AdminDayLine t={t} />
           ) : (
             <Box component="span" sx={{fontSize: 14, color: color.cream}}>
-              {t.live_kolo ? `Kolo ${t.live_kolo} uživo` : `Odigrano ${t.completed_kolos} od ${t.rounds} kola`}
+              {t.live_kolo ? `Kolo ${t.live_kolo} uživo` : `Odigrano ${t.completed_kolos} od ${t.kolo_count} kola`}
             </Box>
           )}
         </Box>

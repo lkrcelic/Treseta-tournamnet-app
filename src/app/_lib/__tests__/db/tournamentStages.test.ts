@@ -3,7 +3,7 @@ import {after, before, describe, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
 import {leagueDateString} from "@/app/_lib/dates";
 import {BYE_TEAM_ID, isByeTeam} from "@/app/_lib/bye";
-import {createTournament, STAGED_ROUNDS_LOCKED, updateTournament} from "@/app/_lib/service/tournament/tournaments";
+import {createTournament, getAdminTournament, STAGED_ROUNDS_LOCKED, updateTournament} from "@/app/_lib/service/tournament/tournaments";
 import {addKolo, afterTableClosed, deleteKolo, ensureNextKoloDraft, makeKoloDraft, publishKolo, setRepechage, STAGED_DELETE_LAST, STAGED_ROUNDS_FIXED, StaleDraftError} from "@/app/_lib/service/tournament/kola";
 import {adminAddTeam} from "@/app/_lib/service/tournament/entries";
 import {adminSetActive, arrivalAction, excludeTeam, restoreTeam, STAGED_NO_JOINING, STAGED_NO_LEAVING, STAGED_PLAYOFF_STARTED} from "@/app/_lib/service/tournament/day";
@@ -95,6 +95,8 @@ async function tournamentOf(key: string, n: number, over: Partial<TournamentRequ
 }
 
 const viewer = (c: Ctx, teamId: number) => ({id: c.players[c.teams.indexOf(teamId)][0], player_role: "PLAYER"});
+// Upravljanje turnirom as its organizer reads it (the screens' one read)
+const adminRead = (c: Ctx) => getAdminTournament(c.id, {id: organizer, player_role: "ORGANIZER"});
 const tablesOf = (c: Ctx, kolo: number) =>
   prisma.round.findMany({where: {tournamentRounds: {some: {tournament_id: c.id}}, round_number: kolo}, orderBy: [{table_number: "asc"}, {id: "asc"}]});
 const entry = (c: Ctx, teamId: number) => prisma.tournamentTeam.findUniqueOrThrow({where: {tournament_id_team_id: {tournament_id: c.id, team_id: teamId}}});
@@ -416,6 +418,19 @@ describe("A: 12 teams, 4 Kolos, playoff 4 with a repasaž", () => {
     assert.deepEqual(sorted([third.team1_id, third.team2_id]), sorted(losers));
     assert.deepEqual([final.matches_per_round, third.matches_per_round], [3, 1]);
     await assert.rejects(deleteKolo(c.id, 5, {withResults: true}), {message: STAGED_DELETE_LAST});
+    // the screens read the tables as the playoff's: their place, name and games; every Kolo is out, nothing to make
+    const a = await adminRead(c);
+    const named = (n: number) => a.results.kolos.find((k) => k.number === n)!.tables.map((x) => x.playoff).sort((x, y) => x!.slot - y!.slot);
+    assert.deepEqual(named(5), [
+      {slot: 1, name: "1/2 finala", best_of: 3},
+      {slot: 2, name: "1/2 finala", best_of: 3},
+    ]);
+    assert.deepEqual(named(6), [
+      {slot: 1, name: "Finale", best_of: 3},
+      {slot: 2, name: "Za 3. mjesto", best_of: 1},
+    ]);
+    assert.ok(a.results.kolos.find((k) => k.number === 4)!.tables.every((x) => x.playoff == null));
+    assert.equal(a.next_kolo, null);
   });
 
   test("once the final round is out a semi-final's winner can't change, nor can its match be left without one", async () => {
@@ -458,6 +473,14 @@ describe("A: 12 teams, 4 Kolos, playoff 4 with a repasaž", () => {
     assert.ok(tables.length >= swiss + 2);
     assert.equal(s.standings.find((r) => r.team_id === champion)!.totals.played, swiss);
     assert.equal(await prisma.round.count({where: {tournamentRounds: {some: {tournament_id: c.id}}, round_number: {gt: 6}}}), 0);
+    // the screens: the final's winner is the tournament's, and the standings open with the final round's four (§11 D)
+    const k6 = await tablesOf(c, 6);
+    const third = k6.find((r) => r.bracket_slot === 2)!;
+    const won = (r: typeof final) => (r.team1_wins > r.team2_wins ? [r.team1_id, r.team2_id] : [r.team2_id, r.team1_id]);
+    const a = await adminRead(c);
+    assert.equal(a.winner?.team_id, champion);
+    assert.deepEqual(a.results.stage!.final_places!.slice(0, 4), [...won(final), ...won(third)]);
+    assert.deepEqual(a.results.standings.slice(0, 4).map((r) => r.team_id), [...won(final), ...won(third)]);
   });
 
   test("Obriši kolo 6 with its results: the tournament is played again, and the page's read brings the round back only as a draft", async () => {
@@ -468,6 +491,8 @@ describe("A: 12 teams, 4 Kolos, playoff 4 with a repasaž", () => {
     assert.equal((await tablesOf(c, 6)).length, 0);
     assert.equal((await prisma.tournament.findUniqueOrThrow({where: {tournament_id: c.id}})).rounds, 4);
     assert.equal((await loadSnapshot(c.id, null))!.phase, "active");
+    // Složi offers the final round again: the Kolos to make count the playoff's rounds, not Broj kola
+    assert.equal((await adminRead(c)).next_kolo?.number, 6);
     await ensureNextKoloDraft(c.id);
     const k6 = await tablesOf(c, 6);
     assert.equal(k6.length, 2);

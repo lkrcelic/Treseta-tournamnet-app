@@ -81,8 +81,9 @@ export const setRegistrationsOpenAPI = (id: number, open: boolean) => send<Admin
 export const candidateTeamsAPI = (id: number, q: string) => send<CandidateTeam[]>(`${admin(id)}/candidates?q=${encodeURIComponent(q)}`, "GET", undefined, "Ekipe se nisu učitale.");
 export const addTournamentTeamAPI = (id: number, teamId: number) => send<AdminTournament>(`${admin(id)}/teams`, "POST", {team_id: teamId}, "Ekipa nije dodana.");
 export const removeTournamentTeamAPI = (id: number, teamId: number) => send<AdminTournament>(`${admin(id)}/teams/${teamId}`, "DELETE", undefined, "Ekipa nije maknuta.");
-// the admin's buttons on the tournament's day: {arrived} (Označi dolazak / Makni potvrdu), {active}, {excluded}
-export const setTeamDayAPI = (id: number, teamId: number, body: {arrived?: boolean; active?: boolean; excluded?: boolean}) =>
+// the admin's buttons on the tournament's day: {arrived} (Označi dolazak / Makni potvrdu), {active}, {excluded}, and
+// Švicarac + playoff's Repasaž switch {repechage} (DECISIONS 168)
+export const setTeamDayAPI = (id: number, teamId: number, body: {arrived?: boolean; active?: boolean; excluded?: boolean; repechage?: boolean}) =>
   send<AdminTournament>(`${admin(id)}/teams/${teamId}`, "PATCH", body, "Promjena nije spremljena.");
 // Vrati stol: a skipped table or a no-show is back in play, its excluded teams back in the tournament
 export const restoreTableAPI = (id: number, tableId: number) => send<AdminTournament>(`${admin(id)}/tables/${tableId}/restore`, "POST", undefined, "Stol nije vraćen.");

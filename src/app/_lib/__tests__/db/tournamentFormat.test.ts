@@ -194,7 +194,7 @@ test("once Kolo 1 is out the format, the playoff's size and the repasaž stay, a
   assert.deepEqual([after.playoff_size, after.repechage_fee, after.playoff_best_of, after.third_place_best_of], [16, 10, [1, 1, 3, 7], 1]);
 });
 
-test("Složi Kolo 1's route refuses Švicarac + playoff until its screens are done; the service already draws it (DECISIONS 168)", async () => {
+test("Složi Kolo 1's route refuses Švicarac + playoff until its screens are done; one the service started is run from the screens (DECISIONS 168, 169)", async () => {
   const id = await make(swissPlayoff);
   for (const teamId of [await team("A"), await team("B")]) {
     assert.equal(await adminAddTeam(id, teamId), "REGISTERED");
@@ -205,4 +205,6 @@ test("Složi Kolo 1's route refuses Švicarac + playoff until its screens are do
   // the service plays it: Kolo 1 is drawn of the confirmed teams, all in Glavna
   assert.deepEqual(await makeKoloDraft(id), {number: 1, tables: 1, repeats: []});
   assert.equal(await prisma.tournamentRound.count({where: {tournament_id: id}}), 1);
+  // once started (by the service), the screens run it to its end: Objavi, Složi ponovo, the next Kolos
+  await refuseUnplayable(id);
 });

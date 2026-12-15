@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {count, displayDate, initials, loadMoreLabel, matchesQuery, NOUN, plural, weekdayDate} from "../ui/text";
 import {highlightParam, rankTone, splitPodium, standingsTeamHref, statsLine, statsParts, toStandingsRows} from "../ui/standings";
-import {draftTableRows, filterTables, koloProgress, liveCount, splitColumns, tableColumns, tableCount, tableFigures, tablesFor, toTableRows} from "../ui/tables";
+import {desktopTableRow, draftTableRows, filterTables, gamesCaption, koloProgress, liveCount, splitColumns, tableColumns, tableCount, tableFigures, tablesFor, toTableRows} from "../ui/tables";
 import {BYE_TEAM_ID, teamLabel} from "../bye";
 
 test("initials from full names, usernames and empty values", () => {
@@ -146,6 +146,31 @@ test("a table being played leads with its partija's points and the partije won a
   assert.deepEqual(tableFigures(notStarted), {lead: "wins", main: [0, 0], aside: null});
   // live before its partija has any points from the API: the wins
   assert.deepEqual(tableFigures({...live, pointsA: null, pointsB: null}), {lead: "wins", main: [1, 0], aside: null});
+});
+
+test("a playoff table counts games: over, its games without a difference; on the computer partije under them, or the game being played", () => {
+  const played = rounds.map((r) => (r.id === 10 ? {...r, matches: [{player_pair1_score: 1034, player_pair2_score: 748}, {player_pair1_score: 1001, player_pair2_score: 905}]} : r));
+  const [closed, live, , notStarted] = toTableRows(played.map((r) => ({...r, playoff: {slot: 1, name: "1/4 finala", best_of: 3}})));
+  assert.equal(closed.games, true);
+  assert.equal(toTableRows(played)[0].games, undefined);
+  // the phone: as any table while one is played (the game's points big, games won small); over, the games alone
+  assert.deepEqual(tableFigures(live), {lead: "points", main: [312, 480], aside: ["1", "0"]});
+  assert.deepEqual(tableFigures(closed), {lead: "wins", main: [2, 0], aside: null});
+  // the computer's line under the games
+  assert.equal(gamesCaption(closed), "partije");
+  assert.equal(gamesCaption(live), "2. partija · 312 : 480");
+  assert.equal(gamesCaption({...live, pointsA: null, pointsB: null}), "2. partija");
+  assert.equal(gamesCaption(notStarted), null);
+  assert.equal(gamesCaption(toTableRows(played)[0]), null);
+  // the computer's row: the games big also while a game is played, which the phone shows as points; a Swiss table keeps
+  // the points big and its difference once closed
+  assert.deepEqual(desktopTableRow(live).figures, {lead: "wins", main: [1, 0], aside: null});
+  assert.equal(desktopTableRow(live).caption, "2. partija · 312 : 480");
+  assert.match(desktopTableRow(live).label, /: .* 1 : 0 .*, uživo, 2\. partija · 312 : 480$/);
+  assert.match(desktopTableRow(closed).label, /, partije$/);
+  const swissRows = toTableRows(played);
+  assert.deepEqual(desktopTableRow(swissRows[1]).figures, tableFigures(swissRows[1]));
+  assert.match(desktopTableRow(swissRows[0]).label, /, razlika \+382 : −382$/);
 });
 
 test("a published round's tables carry the teams' photos for the avatars; rows without them (Skica) have none", () => {

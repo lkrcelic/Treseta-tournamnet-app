@@ -39,7 +39,7 @@ const textButton = {...buttonBase, flex: "none", height: 36, px: "10px", borderR
 export function useTeamDay(t: AdminTournament, onChanged: (t: AdminTournament) => void) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const run = async (key: string, teamId: number, body: {arrived?: boolean; excluded?: boolean}) => {
+  const run = async (key: string, teamId: number, body: {arrived?: boolean; excluded?: boolean; repechage?: boolean}) => {
     setBusy(key);
     setError(null);
     try {

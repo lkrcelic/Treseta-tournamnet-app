@@ -229,7 +229,9 @@ export type TournamentCard = {
   gathering_time: string | null;
   start_time: string | null;
   location: TournamentPlace;
+  // Broj kola: the Swiss Kolos; kolo_count: every Kolo, with a playoff its rounds too (koloCount)
   rounds: number;
+  kolo_count: number;
   matches_per_round: number;
   declarations: boolean;
   // Igra se do: 41 or 51
@@ -369,11 +371,22 @@ export type KoloTable = {
   status: "DRAFT" | "APPROVED" | "PUBLISHED";
   // the admin's status of the table (Upit · 1:52, Nedolazak, Vrijeme isteklo, Preskočen…) and its line of explanation
   state?: TableState;
+  // a playoff table (Švicarac + playoff, DECISIONS 168): its place in the round, its name ("1/4 finala", "Finale",
+  // "Za 3. mjesto") and its games; the wins are its games won. null for a Swiss table.
+  playoff?: {slot: number; name: string; best_of: number} | null;
 };
 
 // started_at: when the Kolo was published; ended_at: when its last table closed (null while one is open), for the
 // admin's timer (koloTimes)
-export type KoloView = {number: number; published: boolean; tables: KoloTable[]; started_at: string | null; ended_at: string | null};
+export type KoloView = {
+  number: number;
+  published: boolean;
+  tables: KoloTable[];
+  started_at: string | null;
+  ended_at: string | null;
+  // "Kolo 3", "1/4 finala", "Finale" (koloName)
+  name?: string;
+};
 
 // A standings row: the league's shape (StandingsRows / StandingsGrid read it) with the team's players; an excluded team
 // stays with its Kolos played (Isključena nakon Kola 3 · nedolazak)
@@ -396,6 +409,62 @@ export type TournamentResults = {
   // the viewer's rating change over the tournament's day (PlayerRatingHistory), for Početna's Kraj turnira; null when the
   // viewer has no team in it or the day isn't rated yet
   my_rating_change?: number | null;
+  // every Kolo of the tournament: Broj kola, and with a playoff its rounds too (koloCount)
+  kolo_count: number;
+  // Švicarac + playoff: Glavna, Repasaž and the playoff (null for a plain Švicarac)
+  stage: TournamentStage | null;
+};
+
+// A Kolo of Švicarac + playoff (tournamentStageView.ts): its name and pill; a Swiss Kolo how many drop out of Glavna
+// after it (dropped: it is played to the end, "ispalo 6", else "ispada 6") and, the last one, how many stay; a playoff
+// round its tables and games (the last round's match for 3rd place its own)
+export type TournamentStageKolo = {
+  number: number;
+  name: string;
+  pill: string;
+  playoff: boolean;
+  drops: number | null;
+  dropped: boolean;
+  keep: number | null;
+  tables: number | null;
+  best_of: number | null;
+  third_best_of: number | null;
+};
+
+// What a team is in: Glavna; dropped out after Kolo `after`; Repasaž from Kolo `from`; gone (left or excluded) after
+// Kolo `after`; null before Kolo 1. repechage: Prijave's switch. seed: its place in the playoff (1 the best).
+export type TournamentStageTeam = {
+  team_id: number;
+  stage: "glavna" | "dropped" | "repasaz" | "gone" | null;
+  after: number | null;
+  from: number | null;
+  repechage: "off" | "open" | "locked";
+  seed: number | null;
+};
+
+export type TournamentStage = {
+  kolo_count: number;
+  swiss_kolos: number;
+  repechage: boolean;
+  repechage_fee: number;
+  kolos: TournamentStageKolo[];
+  // Glavna of the last Swiss Kolo published; drop_line: the index of its first row below the line (they drop after
+  // Kolo dropping_after), null without a line
+  glavna: TournamentStandingsItem[];
+  drop_line: number | null;
+  dropping_after: number | null;
+  // Repasaž; its first playoff_line go to the playoff (and from_glavna from Glavna)
+  repasaz: TournamentStandingsItem[];
+  playoff_line: number;
+  from_glavna: number;
+  swiss_over: boolean;
+  // the playoff is out (its first round published)
+  playoff_started: boolean;
+  teams: TournamentStageTeam[];
+  // Ispali, bez repasaža: only for whoever runs the tournament (the players don't see them, §11 B3)
+  unpaid: {team_id: number; team_name: string; after: number; wins: number}[];
+  // the final standings once the final is played (team ids, 1st first)
+  final_places: number[] | null;
 };
 
 // ---------- admin ----------

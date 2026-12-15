@@ -24,8 +24,12 @@ import {displayName} from "@/app/_lib/players/names";
 import {arrivalPhase, DayEntry, isTournamentDay, koloTeams, startSwitch, TOO_FEW_TEAMS} from "@/app/_lib/tournamentDay";
 import {tableState} from "@/app/_lib/tableState";
 import {dayClosed, windowOf} from "./day";
-import {LoadedEntry, LoadedPlayer, LoadedTable, Snapshot, tableStarted} from "./load";
-import {formatSettingsOf} from "@/app/_lib/tournamentFormat";
+import {LoadedEntry, LoadedPlayer, LoadedTable, Snapshot, tableStarted, toResult} from "./load";
+import {formatSettingsOf, THIRD_PLACE} from "@/app/_lib/tournamentFormat";
+import {koloCount, koloName, koloStage, StageRow} from "@/app/_lib/tournamentStages";
+import {stageEntriesOf, StageView, stageView} from "@/app/_lib/tournamentStageView";
+import {isStaged, stageTournamentOf} from "./stages";
+import {TournamentStage, TournamentStandingsItem as StandingsRow} from "@/app/_interfaces/tournament";
 
 // The tournament API's answers, built from a snapshot (load.ts) for the viewer: the username of every player (it is
 // public, #88, so a logged-out visitor sees it too), the ratings only for someone logged in, and the viewer's own
@@ -113,9 +117,17 @@ function playedBy(s: Snapshot, teamId: number): string[] {
   return names.length > 0 ? names : (entry?.players.map((p) => p.name) ?? []);
 }
 
+// The final standings' order: Švicarac + playoff's once its final is played (§11 D), else the Swiss standings
+function finalOrder(s: Snapshot): Snapshot["standings"] {
+  const places = stageOf(s)?.finalPlaces;
+  if (!places) return s.standings;
+  const rank = new Map(places.map((id, i) => [id, i]));
+  return [...s.standings].sort((a, b) => (rank.get(a.team_id) ?? Infinity) - (rank.get(b.team_id) ?? Infinity));
+}
+
 function winnerOf(s: Snapshot): TournamentWinner | null {
   if (s.phase !== "finished" || s.standings.length === 0) return null;
-  const top = s.standings[0];
+  const top = finalOrder(s)[0];
   return {
     team_id: top.team_id,
     team_name: top.name,
@@ -147,7 +159,7 @@ export function cardView(s: Snapshot, viewer: Viewer | null): TournamentCard {
       }
     : null;
   const now = new Date();
-  const place = mine && mine.status === "REGISTERED" && s.phase === "finished" ? s.standings.findIndex((r) => r.team_id === mine.team_id) + 1 : 0;
+  const place = mine && mine.status === "REGISTERED" && s.phase === "finished" ? finalOrder(s).findIndex((r) => r.team_id === mine.team_id) + 1 : 0;
   // Sakrij broj prijava: nothing that tells how full it is leaves the server (DECISIONS #93)
   const hidden = isHidden(s);
   return {
@@ -158,6 +170,7 @@ export function cardView(s: Snapshot, viewer: Viewer | null): TournamentCard {
     start_time: t.start_time,
     location: {id: t.location?.location_id ?? null, name: t.location?.name ?? null, address: t.location?.address || null, url: t.location?.url || null},
     rounds: t.rounds,
+    kolo_count: koloCount(t),
     matches_per_round: t.matches_per_round,
     declarations: t.declarations,
     score_threshold: t.score_threshold,
@@ -187,10 +200,10 @@ export function cardView(s: Snapshot, viewer: Viewer | null): TournamentCard {
       phase: s.phase,
       registrationsOpen: t.registrations_open,
       openSignups: t.open_signups,
-      lastKoloMade: lastKoloMade(s.kolos, t.rounds),
+      lastKoloMade: lastKoloMade(s.kolos, koloCount(t)),
     }),
     day: dayOf(s, now),
-    last_kolo_made: lastKoloMade(s.kolos, t.rounds),
+    last_kolo_made: lastKoloMade(s.kolos, koloCount(t)),
     server_now: now.toISOString(),
     can_manage: admin,
     ...(admin && {cancelled_info: t.cancelled_at ? {by: t.canceller ? displayName(t.canceller) : null, at: t.cancelled_at.toISOString()} : null}),
@@ -275,13 +288,22 @@ function koloTable(s: Snapshot, t: LoadedTable, now: Date): KoloTable {
     matches: t.matches.map((m) => ({player_pair1_score: m.score1, player_pair2_score: m.score2})),
     status: t.status,
     state,
+    playoff: playoffOf(s, t),
   };
 }
 
-export function resultsView(s: Snapshot, viewer: Viewer | null): TournamentResults {
-  const t = s.tournament;
-  const mine = myEntryOf(s, viewer);
-  const standings: TournamentStandingsItem[] = s.standings.map((r) => ({
+// A playoff table's place, name and games (null for a Swiss table)
+function playoffOf(s: Snapshot, t: LoadedTable): KoloTable["playoff"] {
+  if (!t.majority || t.bracket_slot == null) return null;
+  const stage = koloStage(stageTournamentOf(s.tournament), t.kolo);
+  const third = stage.kind === "playoff" && stage.last && t.bracket_slot === 2;
+  return {slot: t.bracket_slot, name: third ? THIRD_PLACE : stage.kind === "playoff" ? stage.name : `Kolo ${t.kolo}`, best_of: t.matches_per_round};
+}
+
+// A standings row of a team with its totals
+function standingsItem(s: Snapshot, r: {team_id: number; name: string; totals: StageRow["totals"]}): TournamentStandingsItem {
+  const e = s.entries.find((x) => x.team_id === r.team_id);
+  return {
     id: r.team_id,
     team_id: r.team_id,
     team: {team_name: r.name},
@@ -293,12 +315,71 @@ export function resultsView(s: Snapshot, viewer: Viewer | null): TournamentResul
     score: r.totals.points,
     active_round_count: r.totals.live ? 1 : 0,
     photo_url: s.teams.get(r.team_id)?.photo_url ?? null,
-    players: s.entries.find((e) => e.team_id === r.team_id)?.players.map((p) => p.username) ?? [],
-    excluded: (() => {
-      const e = s.entries.find((x) => x.team_id === r.team_id);
-      return e ? exclusionOf(e) : null;
-    })(),
-  }));
+    players: e?.players.map((p) => p.username) ?? [],
+    excluded: e ? exclusionOf(e) : null,
+  };
+}
+
+// Švicarac + playoff read from the snapshot (null for a plain Švicarac); the services read the same facts (stages.ts)
+const stages = new WeakMap<Snapshot, StageView | null>();
+export function stageOf(s: Snapshot): StageView | null {
+  if (stages.has(s)) return stages.get(s)!;
+  const t = s.tournament;
+  let view: StageView | null = null;
+  if (isStaged(t)) {
+    const published = s.tables.filter((x) => x.status === "PUBLISHED");
+    const results = published.map((x) => ({...toResult(x), slot: x.bracket_slot}));
+    const rows = s.entries
+      .filter((e) => e.status === "REGISTERED")
+      .map((e) => ({teamId: e.team_id, name: e.team_name, eliminatedKolo: e.eliminated_kolo, repechageFrom: e.repechage_from}));
+    const playing = koloTeamsOf(s);
+    const entries = stageEntriesOf(rows, results, playing, t.rounds);
+    view = stageView(stageTournamentOf(t), entries, results, lastOut(s), playing.length);
+  }
+  stages.set(s, view);
+  return view;
+}
+
+// The stage as the API gives it; the teams that dropped without a repasaž only to whoever runs the tournament
+function stageApi(s: Snapshot, v: StageView): TournamentStage {
+  const row = (r: StageRow) => standingsItem(s, {team_id: r.id, name: r.name, totals: r.totals});
+  return {
+    kolo_count: v.koloCount,
+    swiss_kolos: v.swissKolos,
+    repechage: s.tournament.repechage,
+    repechage_fee: s.tournament.repechage_fee,
+    kolos: v.kolos.map((k) => ({
+      number: k.number,
+      name: k.name,
+      pill: k.pill,
+      playoff: k.playoff,
+      drops: k.drops,
+      dropped: k.dropped,
+      keep: k.keep,
+      tables: k.tables,
+      best_of: k.bestOf,
+      third_best_of: k.thirdBestOf,
+    })),
+    glavna: v.glavna.map(row),
+    drop_line: v.dropLine,
+    dropping_after: v.droppingAfter,
+    repasaz: v.repasaz.map(row),
+    playoff_line: v.playoffLine,
+    from_glavna: v.fromGlavna,
+    swiss_over: v.swissOver,
+    playoff_started: v.published > v.swissKolos,
+    teams: v.teams.map((x) => ({team_id: x.teamId, stage: x.stage, after: x.after, from: x.from, repechage: x.repechage, seed: x.seed})),
+    unpaid: s.admin ? v.unpaid.map((u) => ({team_id: u.teamId, team_name: s.teams.get(u.teamId)?.name ?? "", after: u.after, wins: u.row?.totals.wins ?? 0})) : [],
+    final_places: v.finalPlaces,
+  };
+}
+
+export function resultsView(s: Snapshot, viewer: Viewer | null): TournamentResults {
+  const t = s.tournament;
+  const mine = myEntryOf(s, viewer);
+  const stage = stageOf(s);
+  // Švicarac + playoff once the final is played: the final standings' order (§11 D)
+  const standings: StandingsRow[] = finalOrder(s).map((r) => standingsItem(s, r));
   const now = new Date();
   const kolos: KoloView[] = s.kolos.map((k) => {
     const tables = s.tables.filter((x) => x.kolo === k.number);
@@ -309,6 +390,7 @@ export function resultsView(s: Snapshot, viewer: Viewer | null): TournamentResul
       tables: tables.map((x) => koloTable(s, x, now)),
       started_at: times.started_at?.toISOString() ?? null,
       ended_at: times.ended_at?.toISOString() ?? null,
+      name: koloName(stageTournamentOf(t), k.number),
     };
   });
   return {
@@ -316,6 +398,8 @@ export function resultsView(s: Snapshot, viewer: Viewer | null): TournamentResul
     name: t.tournament_name,
     date: isoDay(t.date),
     rounds: t.rounds,
+    kolo_count: koloCount(t),
+    stage: stage ? stageApi(s, stage) : null,
     matches_per_round: t.matches_per_round,
     phase: s.phase,
     completed_kolos: s.completed,
@@ -330,9 +414,15 @@ export function resultsView(s: Snapshot, viewer: Viewer | null): TournamentResul
 const koloTeamsOf = (s: Snapshot) =>
   koloTeams(dayEntries(s), s.tournament.max_teams, {confirmation: windowOf(s.tournament) != null, switched: dayClosed(s.tournament)});
 
-// The teams at the waiting draft (of any Kolo) are not the teams that play now (draftIsStale)
+// The teams at the waiting draft (of any Kolo) are not the teams that play now (draftIsStale). Švicarac + playoff: not
+// the teams its plan seats (Glavna and Repasaž, the playoff's seeds), as publishKolo checks (DECISIONS 168)
 export function staleDraft(s: Snapshot): boolean {
   const draft = s.tables.filter((t) => t.status !== "PUBLISHED").map((t) => ({team1Id: t.team1_id, team2Id: t.team2_id}));
+  if (draft.length === 0) return false;
+  if (isStaged(s.tournament) && lastOut(s) > 0) {
+    const seats = stageOf(s)?.nextSeats;
+    return seats != null && draftIsStale(draft, seats);
+  }
   return draftIsStale(draft, koloTeamsOf(s));
 }
 
@@ -342,7 +432,7 @@ export function nextKolo(s: Snapshot): AdminTournament["next_kolo"] {
   const published = s.kolos.filter((k) => k.published);
   const last = Math.max(0, ...published.map((k) => k.number));
   const number = last + 1;
-  if (number > s.tournament.rounds) return null;
+  if (number > koloCount(s.tournament)) return null;
   if (number === 1) {
     // whenever the admin wants it, from the confirmed teams (DECISIONS 103)
     if (koloTeamsOf(s).length < 2) return {number, ready: false, reason: TOO_FEW_TEAMS};

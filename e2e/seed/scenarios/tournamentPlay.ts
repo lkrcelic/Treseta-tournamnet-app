@@ -4,7 +4,8 @@
 //   no-show with its automatic one-month ban, exactly the rows the app leaves behind.
 // - Today's are made through the app's services: one live (Kolo 1 played, Kolo 2 with a no-show, a skipped table the
 //   admin gave to a team, a finished table and one being played; dated at the league night, so before 08:00 it is
-//   yesterday's), one in its arrival window, one ready for Kolo 1.
+//   yesterday's), one in its arrival window, one ready for Kolo 1, and Švicarac + playoff with Kolo 2 played
+//   (tournamentStages.ts).
 import type {Team} from "@prisma/client";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import {leagueDateString} from "@/app/_lib/dates";
@@ -22,6 +23,7 @@ import {placeId} from "./places";
 import {swissRound} from "./history";
 import type {People} from "./people";
 import {disjointTeams, enter, tournamentRequest, type TeamPool} from "./tournaments";
+import {seedStagedTournament} from "./tournamentStages";
 
 type FinishedSpec = {
   key: string;
@@ -375,5 +377,8 @@ export async function seedTodayTournaments(ctx: Ctx, people: People, pool: TeamP
   await prisma.tournament.update({where: {tournament_id: ready}, data: {registrations_open: false}});
   ctx.catalog.tournaments.ready = {id: ready, name: "Turnir spreman za start", state: "Danas, svi stigli, prijave zatvorene, Kolo 1 nije napravljeno"};
 
-  ctx.log("tournaments (today): live, arrival, ready");
+  // --- Švicarac + playoff: Kolo 1 and 2 played, Kolo 3 waits (tournamentStages.ts), at the same night as the live one
+  await seedStagedTournament(ctx, people, pool, pick(12, "staged"), night, gatheredAt, startedAt);
+
+  ctx.log("tournaments (today): live, arrival, ready, staged");
 }
