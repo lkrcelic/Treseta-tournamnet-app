@@ -15,6 +15,9 @@ import {canManageTournament, NOT_YOUR_TOURNAMENT} from "@/app/_lib/auth/ownershi
 import {ForbiddenError} from "@/app/_lib/auth/forbidden";
 import type {Viewer} from "@/app/_lib/players/privacy";
 import {isSlot, Slot} from "@/app/_lib/locations";
+import {tableWinGames} from "@/app/_lib/tournamentStages";
+
+const gamesOf = (t: {matches_per_round: number; majority: boolean}) => ({matches: t.matches_per_round, majority: t.majority});
 
 // Admin edits of a night's tables (a "round number" of a league on a date is a set of tables, one Round row each, at
 // one place of a two-place night: both places share the night's Kolo numbers, so Kartaš's Kolo 7 and Lanterna's
@@ -35,6 +38,7 @@ type TableRound = {
   published_at: Date | null;
   draft_order: number | null;
   matches_per_round: number;
+  majority: boolean;
   declarations: boolean;
   score_threshold: number;
   match_end: MatchEnd;
@@ -63,6 +67,7 @@ const tableSelect = {
   published_at: true,
   draft_order: true,
   matches_per_round: true,
+  majority: true,
   declarations: true,
   score_threshold: true,
   match_end: true,
@@ -176,13 +181,13 @@ async function reseat(tx: Tx, table: TableRound, team1Id: number, team2Id: numbe
       team2_id: team2Id,
       team1_smokers: smokers.get(team1Id) ?? 0,
       team2_smokers: smokers.get(team2Id) ?? 0,
-      team1_wins: bye && !isByeTeam(team1Id) ? 2 : 0,
-      team2_wins: bye && !isByeTeam(team2Id) ? 2 : 0,
+      team1_wins: bye && !isByeTeam(team1Id) ? tableWinGames(gamesOf(table)) : 0,
+      team2_wins: bye && !isByeTeam(team2Id) ? tableWinGames(gamesOf(table)) : 0,
       open: !bye,
       active: false,
     },
   });
-  if (bye) await createByeMatches(tx, roundId, team1Id, table.round_date ?? leagueNight());
+  if (bye) await createByeMatches(tx, roundId, team1Id, table.round_date ?? leagueNight(), tableWinGames(gamesOf(table)));
 }
 
 // After tables changed: the season rows of every team involved (a league's; a tournament's standings are counted from
@@ -199,10 +204,14 @@ export type PairChange = {roundId: number; team1Id: number; team2Id: number};
 // replaces, so every team still plays once in the round. A team seated with the bye (Slobodna runda) wins the table
 // 2:0 at once; a bye table whose team is taken away is left empty and removed. Returns the tables that changed (a
 // removed one with both its teams the bye).
+export const PLAYOFF_PAIRS_FIXED = "U playoffu se parovi ne mijenjaju: slaže ih kostur iz poretka i pobjednika.";
+
 export async function editTablePair(roundId: number, team1Id: number, team2Id: number): Promise<PairChange[]> {
   if (team1Id === team2Id) throw new InvalidResultError("Ekipa ne može igrati sama protiv sebe.");
   return prisma.$transaction(async (tx) => {
     const {table, competition} = await loadTable(tx, roundId);
+    // a playoff round's pairs are the bracket's (DECISIONS 168): a team is moved by correcting a result before it
+    if (table.majority) throw new InvalidResultError(PLAYOFF_PAIRS_FIXED);
     await assertTeams(tx, competition, [team1Id, team2Id]);
 
     const tables = await sameRound(tx, competition, table);
@@ -265,6 +274,8 @@ export async function addCompetitionTable(c: Competition, roundDate: Date, round
     const tableNumber = newTableNumber(tables, bye);
     const smokers = await teamSmokers([team1Id, team2Id], tx);
     const {matches_per_round: matches, declarations, score_threshold, match_end} = tables[0];
+    // a playoff round's tables are its places in the bracket: none is added (DECISIONS 168)
+    if (tables.some((x) => x.majority)) throw new InvalidResultError("U playoffu se stolovi ne dodaju: parove slaže kostur.");
     const round = await tx.round.create({
       data: {
         round_number: roundNumber,

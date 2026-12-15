@@ -87,13 +87,15 @@ export async function finishOngoingMatch(ongoingMatchId: number, {byTime = false
     }
 
     const round = await lockRound(tx, roundId);
-    await tx.round.update({
+    const wins = await tx.round.update({
       where: {id: roundId},
       data: roundWinsIncrement(winner),
+      select: {team1_wins: true, team2_wins: true},
     });
 
     const playedMatches = await tx.match.count({where: {round_id: roundId}});
-    if (roundAfterMatch(playedMatches, round.matches_per_round) === "close") {
+    const playoff = round.majority ? {team1Wins: wins.team1_wins, team2Wins: wins.team2_wins} : undefined;
+    if (roundAfterMatch(playedMatches, round.matches_per_round, playoff) === "close") {
       await closeRound(tx, roundId);
       return {roundId, roundFinished: true, nextOngoingMatchId: null};
     }

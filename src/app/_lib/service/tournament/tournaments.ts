@@ -61,6 +61,8 @@ function fields(r: TournamentRequest) {
 // cijelog turnira (only Švicarac) and Automatska kola (not with a repasaž). The request is checked by
 // TournamentRequestValidation already; this holds for whatever calls the service, and for a form that sends no format
 // (checked against the tournament's).
+export const STAGED_ROUNDS_LOCKED = "Turnir je počeo: kod Švicarca + playoff broj kola se više ne mijenja.";
+
 function assertFormat(format: FormatSettings, r: Pick<TournamentRequest, "rounds" | "max_teams" | "open_signups" | "auto_publish">) {
   const wrong = Object.values(formatErrors(format, {rounds: r.rounds, maxTeams: r.max_teams, openSignups: r.open_signups, autoPublish: r.auto_publish}))[0];
   if (wrong) throw new InvalidResultError(wrong);
@@ -126,9 +128,15 @@ export async function updateTournament(id: number, request: TournamentRequest): 
     if (t.started_at) {
       if (next.date.getTime() !== t.date.getTime()) throw new InvalidResultError(STARTED_LOCKED);
       // the next Kolo's draft is made again with the new format (Partija po kolu, Zvanja, Igra se do, Kraj partije)
-      const format = (x: {matches_per_round: number; declarations: boolean; score_threshold: number; match_end: string}) =>
+      const rules = (x: {matches_per_round: number; declarations: boolean; score_threshold: number; match_end: string}) =>
         `${x.matches_per_round}/${x.declarations}/${x.score_threshold}/${x.match_end}`;
-      if (format(next) !== format(t)) await dropDrafts(tx, id);
+      if (rules(next) !== rules(t)) await dropDrafts(tx, id);
+      // Švicarac + playoff keeps its Broj kola once started (its drops and playoff are planned from it), and a waiting
+      // playoff round is made again with the games its matches have now (DECISIONS 168)
+      if (format.format === "SWISS_PLAYOFF") {
+        if (next.rounds !== t.rounds) throw new InvalidResultError(STAGED_ROUNDS_LOCKED);
+        if (format.playoff_best_of.join() !== before.playoff_best_of.join() || format.third_place_best_of !== before.third_place_best_of) await dropDrafts(tx, id);
+      }
       const published = await tx.round.aggregate({
         _max: {round_number: true},
         where: {tournamentRounds: {some: {tournament_id: id}}, status: "PUBLISHED"},

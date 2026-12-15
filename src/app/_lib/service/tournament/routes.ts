@@ -7,6 +7,7 @@ import {NotFoundError} from "@/app/_lib/service/admin/tables";
 import {ForbiddenError} from "@/app/_lib/auth/forbidden";
 import {canManageTournament} from "@/app/_lib/auth/ownership";
 import type {Viewer} from "@/app/_lib/players/privacy";
+import {notPlayableError, playable} from "@/app/_lib/tournamentFormat";
 import {getAdminTournament, NOT_YOUR_TOURNAMENT, TOURNAMENT_NOT_FOUND} from "./tournaments";
 
 // Shared bits of the tournament routes
@@ -35,6 +36,13 @@ export async function refuseUnlessMine(id: number, viewer: Viewer): Promise<void
   const tournament = await prisma.tournament.findUnique({where: {tournament_id: id}, select: {created_by: true}});
   if (!tournament) throw new NotFoundError(TOURNAMENT_NOT_FOUND);
   if (!canManageTournament(viewer, tournament)) throw new ForbiddenError(NOT_YOUR_TOURNAMENT);
+}
+
+// Složi kolo's gate: the organizer starts only the formats the screens play (playable); the service itself plays
+// Švicarac + playoff too, for its tests, while its screens are built
+export async function refuseUnplayable(id: number): Promise<void> {
+  const tournament = await prisma.tournament.findUnique({where: {tournament_id: id}, select: {format: true}});
+  if (tournament && !playable(tournament.format)) throw new InvalidResultError(notPlayableError(tournament.format));
 }
 
 // A finished tournament's sign-ups and waiting list stay as they were (its Kolos, results and details can still change):

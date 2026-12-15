@@ -9,6 +9,7 @@ import {adminAddTeam} from "@/app/_lib/service/tournament/entries";
 import {adminSetArrival} from "@/app/_lib/service/tournament/day";
 import {TournamentRequest, TournamentRequestValidation} from "@/app/_interfaces/tournament";
 import {AUTO_PUBLISH_REPECHAGE, FORMAT_LOCKED, FORMAT_SOON_ERROR, OPEN_SIGNUPS_SWISS_ONLY, maxTeamsBelowPlayoffError, notPlayableError, playoffDefaults, PLAYOFF_ROUNDS_ERROR} from "@/app/_lib/tournamentFormat";
+import {refuseUnplayable} from "@/app/_lib/service/tournament/routes";
 
 // Format turnira (DECISIONS 157) against a real Postgres: Novi turnir stores Švicarac + playoff with its playoff and
 // repasaž, a tournament made without a format is Švicarac, the database refuses a format that doesn't hold together,
@@ -193,16 +194,15 @@ test("once Kolo 1 is out the format, the playoff's size and the repasaž stay, a
   assert.deepEqual([after.playoff_size, after.repechage_fee, after.playoff_best_of, after.third_place_best_of], [16, 10, [1, 1, 3, 7], 1]);
 });
 
-test("Složi Kolo 1 refuses Švicarac + playoff until the app can play it, though its teams are here", async () => {
+test("Složi Kolo 1's route refuses Švicarac + playoff until its screens are done; the service already draws it (DECISIONS 168)", async () => {
   const id = await make(swissPlayoff);
   for (const teamId of [await team("A"), await team("B")]) {
     assert.equal(await adminAddTeam(id, teamId), "REGISTERED");
     await adminSetArrival(id, teamId, true);
   }
-  await assert.rejects(makeKoloDraft(id), {message: notPlayableError("SWISS_PLAYOFF")});
+  await assert.rejects(refuseUnplayable(id), {message: notPlayableError("SWISS_PLAYOFF")});
   assert.equal(await prisma.tournamentRound.count({where: {tournament_id: id}}), 0);
-  // the same tournament as Švicarac makes its Kolo 1 of these two teams: the format is what stopped it
-  await updateTournament(id, request({format: "SWISS"}));
+  // the service plays it: Kolo 1 is drawn of the confirmed teams, all in Glavna
   assert.deepEqual(await makeKoloDraft(id), {number: 1, tables: 1, repeats: []});
   assert.equal(await prisma.tournamentRound.count({where: {tournament_id: id}}), 1);
 });

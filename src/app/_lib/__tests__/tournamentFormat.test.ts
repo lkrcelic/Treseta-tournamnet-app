@@ -186,9 +186,10 @@ test("once Kolo 1 is out the format, the playoff's size and the repasaž stay; t
   assert.equal(lockedFormatChanged(swissPlayoff(), swissPlayoff({repechage_fee: 15})), true);
 });
 
-test("only Švicarac is played by the app until phase 2", () => {
+test("only Švicarac is started by the organizer until Švicarac + playoff's screens are done", () => {
   assert.equal(playable("SWISS"), true);
   assert.equal(playable("SWISS_PLAYOFF"), false);
+  assert.equal(playable("GROUPS_PLAYOFF"), false);
   assert.equal(notPlayableError("SWISS_PLAYOFF"), "Švicarac + playoff se još ne igra u aplikaciji.");
 });
 

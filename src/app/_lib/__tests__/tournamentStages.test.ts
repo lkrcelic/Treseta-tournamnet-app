@@ -11,6 +11,12 @@ import {
   dropsAfter,
   finalPlaces,
   firstPlayoffPairs,
+  firstPlayoffTables,
+  nextPlayoffTables,
+  nextSwissTables,
+  playoffWinnerOf,
+  seedsOfFirstRound,
+  tableWinGames,
   koloCount,
   koloName,
   koloPill,
@@ -567,4 +573,82 @@ test("out of the playoff: Repasaž's other teams, then the teams dropped without
   // 7 left after the last Kolo instead: the teams gone come last
   const gone = entries.map((e) => (e.teamId === 7 ? {...e, outAfter: 3} : e));
   assert.deepEqual(restOrder(stageState(t8, gone, [...kolo1, ...kolo2, ...kolo3], 4), seeds, gone), [2, 8, 4, 7]);
+});
+
+// ---------- the next Kolo's tables (DECISIONS 168) ----------
+
+test("a table with the bye is won by as many games as win it: a playoff table's majority, every game of a Swiss one", () => {
+  assert.equal(tableWinGames({matches: 5, majority: true}), 3);
+  assert.equal(tableWinGames({matches: 3, majority: true}), 2);
+  assert.equal(tableWinGames({matches: 1, majority: true}), 1);
+  assert.equal(tableWinGames({matches: 2, majority: false}), 2);
+});
+
+test("who goes on from a playoff table: the majority's team, a free pass's team, nobody from a skipped or open one", () => {
+  const x = (team1: number, team2: number, w1: number, w2: number, matches = 3) => ({slot: 1, team1, team2, team1Wins: w1, team2Wins: w2, matches});
+  assert.equal(playoffWinnerOf(x(1, 2, 2, 1)), 1);
+  assert.equal(playoffWinnerOf(x(1, 2, 0, 2)), 2);
+  assert.equal(playoffWinnerOf(x(1, BYE_TEAM_ID, 2, 0)), 1);
+  assert.equal(playoffWinnerOf(x(BYE_TEAM_ID, 4, 0, 2)), 4);
+  // skipped (both out): no wins
+  assert.equal(playoffWinnerOf(x(1, 2, 0, 0)), null);
+  assert.equal(playoffWinnerOf(x(1, 2, 1, 1)), null);
+});
+
+test("the playoff's first round: places 1–4 and 2–3 (playoff 4), team1 the better seed, matches of the round, numbered by place", () => {
+  const t = {...T(3, 4), playoff_best_of: [3, 5], third_place_best_of: 1};
+  assert.deepEqual(firstPlayoffTables(t, [11, 12, 13, 14], BYE_TEAM_ID), [
+    {team1: 11, team2: 14, slot: 1, matches: 3, majority: true},
+    {team1: 12, team2: 13, slot: 2, matches: 3, majority: true},
+  ]);
+});
+
+test("a missing seed is a free pass: the best seeds play the bye, and two empty places make no table", () => {
+  const t = {...T(3, 8), playoff_best_of: [1, 3, 5], third_place_best_of: 1};
+  // 5 teams for 8 places: seeds 1–3 pass; places 1–8, 4–5, 3–6, 2–7
+  const tables = firstPlayoffTables(t, [21, 22, 23, 24, 25], BYE_TEAM_ID);
+  assert.deepEqual(
+    tables.map((x) => [x.slot, x.team1, x.team2]),
+    [[1, 21, BYE_TEAM_ID], [2, 24, 25], [3, 23, BYE_TEAM_ID], [4, 22, BYE_TEAM_ID]]
+  );
+  // only 1 team for playoff 4's two places: one table with the bye, the other place empty
+  assert.deepEqual(firstPlayoffTables(T(3, 4), [31], BYE_TEAM_ID).map((x) => [x.slot, x.team1, x.team2]), [[1, 31, BYE_TEAM_ID]]);
+});
+
+test("each team's seed comes from its first-round place, the better seed being team1", () => {
+  const seeds = seedsOfFirstRound([{slot: 1, team1: 11, team2: 18}, {slot: 2, team1: 14, team2: 15}, {slot: 3, team1: 13, team2: 16}, {slot: 4, team1: 12, team2: BYE_TEAM_ID}], 8);
+  assert.deepEqual(Array.from(seeds.entries()).sort((a, b) => a[1] - b[1]), [[11, 1], [12, 2], [13, 3], [14, 4], [15, 5], [16, 6], [18, 8]]);
+});
+
+test("the next round: winners of places 1 and 2 meet at 1, the better seed first; semi-finals give the final (1) and 3rd place (2) with its games", () => {
+  const t = {...T(3, 8), playoff_best_of: [3, 3, 5], third_place_best_of: 1};
+  const seeds = new Map([[11, 1], [18, 8], [14, 4], [15, 5], [13, 3], [16, 6], [12, 2], [17, 7]]);
+  const done = (slot: number, team1: number, team2: number, w1: number, w2: number) => ({slot, team1, team2, team1Wins: w1, team2Wins: w2, matches: 3, decided: true});
+  // 1/4 finala: 11 beat 18, 15 beat 14 (an upset), 13 beat 16, 12 beat 17
+  const semis = nextPlayoffTables(t, 5, [done(1, 11, 18, 2, 0), done(2, 14, 15, 1, 2), done(3, 13, 16, 2, 1), done(4, 12, 17, 2, 0)], seeds, BYE_TEAM_ID)!;
+  assert.deepEqual(semis.map((x) => [x.slot, x.team1, x.team2, x.matches]), [[1, 11, 15, 3], [2, 12, 13, 3]]);
+  // 1/2 finala: 15 beat 11, 12 beat 13 → Finale 12 (seed 2) – 15 (seed 5); 3rd place 11 – 13
+  const last = nextPlayoffTables(t, 6, [done(1, 11, 15, 1, 2), done(2, 12, 13, 2, 0)], seeds, BYE_TEAM_ID)!;
+  assert.deepEqual(last.map((x) => [x.slot, x.team1, x.team2, x.matches]), [[1, 12, 15, 5], [2, 11, 13, 1]]);
+});
+
+test("the next round waits while a table of the round before isn't decided; a skipped table sends nobody on (a free pass)", () => {
+  const t = {...T(3, 4), playoff_best_of: [3, 3], third_place_best_of: 1};
+  const seeds = new Map([[1, 1], [4, 4], [2, 2], [3, 3]]);
+  const x = (slot: number, team1: number, team2: number, w1: number, w2: number, decided = true) => ({slot, team1, team2, team1Wins: w1, team2Wins: w2, matches: 3, decided});
+  assert.equal(nextPlayoffTables(t, 5, [x(1, 1, 4, 2, 0), x(2, 2, 3, 1, 1, false)], seeds, BYE_TEAM_ID), null);
+  // table 2 skipped (both teams out): 1 plays the final against the bye, and 4 is alone in the match for 3rd place
+  const last = nextPlayoffTables(t, 5, [x(1, 1, 4, 2, 0), x(2, 2, 3, 0, 0)], seeds, BYE_TEAM_ID)!;
+  assert.deepEqual(last.map((y) => [y.slot, y.team1, y.team2]), [[1, 1, BYE_TEAM_ID], [2, 4, BYE_TEAM_ID]]);
+});
+
+test("the next Swiss Kolo's tables pair Glavna and Repasaž each by its standings, with the Swiss games", () => {
+  const t = {...T(3, 4), matches_per_round: 2};
+  const entries = range(1, 6).map((id) => entry(id));
+  // after Kolo 1: 1, 3, 5 won; Glavna 1, 2, 3, 4 and Repasaž 5, 6 (as if they had dropped and paid). Glavna's
+  // standings 1, 3, 4 (lost by 40), 2 (lost by 50): 1–3 and 4–2, the better placed team first
+  const results = [table(1, 1, 2, 50), table(1, 3, 4, 40), table(1, 5, 6, 30)];
+  const {tables, mixed} = nextSwissTables(t, entries, results, {glavna: [1, 2, 3, 4], repasaz: [5, 6]});
+  assert.equal(mixed, null);
+  assert.deepEqual(tables.map((x) => [x.team1, x.team2, x.matches, x.majority, x.slot]), [[1, 3, 2, false, null], [4, 2, 2, false, null], [5, 6, 2, false, null]]);
 });

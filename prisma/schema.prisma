@@ -103,6 +103,7 @@ model Player {
   tournamentsCancelled           Tournament[]                    @relation("TournamentCanceller")
   tournamentsCreated             Tournament[]                    @relation("TournamentCreator")
   tournamentArrivals             TournamentTeam[]                @relation("TournamentArrival")
+  tournamentRepechages           TournamentTeam[]                @relation("TournamentRepechage")
   roundAttendances               Round[]                         @relation("RoundAttendance")
   signupBans                     SignupBan[]                     @relation("SignupBanPlayer")
   signupBansCreated              SignupBan[]                     @relation("SignupBanCreator")
@@ -661,11 +662,19 @@ model TournamentTeam {
   excluded_reason  TournamentExclusion?
   // Otišla: when the team left before Kolo 1 (the admin's Otišli) or pressed Odlazimo; any way back clears it
   left_at          DateTime?
+  // Švicarac + playoff (DECISIONS 168): dropped out of Glavna after Kolo eliminated_kolo, stored when the next Kolo is
+  // published; Platili repasaž: plays in Repasaž from Kolo repechage_from, switched on at repechage_at by
+  // repechage_by. CHECK: repechage_from and repechage_at together, repechage_from after eliminated_kolo
+  eliminated_kolo  Int?
+  repechage_from   Int?
+  repechage_at     DateTime?
+  repechage_by     Int?
 
   tournament Tournament @relation(fields: [tournament_id], references: [tournament_id], onDelete: Cascade)
   team       Team       @relation(fields: [team_id], references: [team_id], onDelete: Cascade)
   registrar  Player?    @relation("TournamentRegistrar", fields: [registered_by], references: [id], onDelete: SetNull)
   arriver    Player?    @relation("TournamentArrival", fields: [arrived_by], references: [id], onDelete: SetNull)
+  repechager Player?    @relation("TournamentRepechage", fields: [repechage_by], references: [id], onDelete: SetNull)
 
   @@id([tournament_id, team_id])
   @@index([team_id])
@@ -790,8 +799,14 @@ model Round {
   // round_number only keeps its tables together until publishing numbers it after the league's last published round
   // (CHECK constraint in the migration script: only an unpublished round has it)
   draft_order   Int?
-  // the matches the table plays: 2 in a league, 1 or 2 in a tournament (its Partija po kolu; CHECK in the migration)
+  // the matches the table plays: 2 in a league, 1 or 2 in a tournament (its Partija po kolu), 1–9 (odd) at a playoff
+  // table (CHECK in the migration)
   matches_per_round Int @default(2)
+  // a playoff table (DECISIONS 168): over as soon as a team wins the majority of matches_per_round; bracket_slot is
+  // its place in the round (1 at the top; in the last round 1 is the final, 2 the match for 3rd place). CHECK: both
+  // or neither
+  majority          Boolean @default(false)
+  bracket_slot      Int?
   // zvanja are entered at the table; false (a tournament "bez zvanja"): none are
   declarations      Boolean @default(true)
   // the points its matches are played to: 41 in a league, 41 or 51 in a tournament (its Igra se do; CHECK in the

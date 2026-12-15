@@ -11,6 +11,7 @@ import {NO_SHOW_BAN_MONTHS, NO_SHOW_SCORE, noShowStep, noShowTimes, playing, tou
 import {dayEntries, fillPlaces} from "./day";
 import {lockTournament} from "./lock";
 import {afterTableClosed, dropTables} from "./kola";
+import {tableWinGames} from "@/app/_lib/tournamentStages";
 
 // Nedolazak za stol: a published table of today's tournament where no game has started is asked "Jesu li … za
 // stolom?" 4 minutes after its Kolo went out; Da, tu su works at once, Ne, nisu došli from 6 minutes. Da, tu su: the question is gone and they
@@ -37,6 +38,7 @@ const tableSelect = {
   attendance_team_id: true,
   matches_per_round: true,
   score_threshold: true,
+  majority: true,
   tournamentRounds: {select: {tournament: {select: {tournament_id: true, tournament_name: true, max_teams: true}}}, take: 1},
   _count: {select: {matches: true, ongoingMatches: true}},
 } as const;
@@ -69,13 +71,14 @@ async function exclude(tx: Tx, tournamentId: number, teamId: number, kolo: numbe
   });
 }
 
-// Ne, nisu došli: every match of the table won by the answering team as a bye is (5:0), the table closed, the other
-// team out
+// Ne, nisu došli: every match of the table won by the answering team as a bye is (5:0; of a playoff table, as many as
+// win it: 3 of 5), the table closed, the other team out
 async function applyNoShow(tx: Tx, table: Table, answeringTeam: number, by: number | null, now: Date) {
   const t = table.tournamentRounds[0].tournament;
   const first = answeringTeam === table.team1_id;
   const [winner, loser] = NO_SHOW_SCORE;
-  for (let i = 0; i < table.matches_per_round; i++) {
+  const games = tableWinGames({matches: table.matches_per_round, majority: table.majority});
+  for (let i = 0; i < games; i++) {
     await tx.match.create({
       data: {
         round_id: table.id,
@@ -96,8 +99,8 @@ async function applyNoShow(tx: Tx, table: Table, answeringTeam: number, by: numb
       attendance_team_id: answeringTeam,
       attendance_by: by,
       attendance_at: now,
-      team1_wins: first ? table.matches_per_round : 0,
-      team2_wins: first ? 0 : table.matches_per_round,
+      team1_wins: first ? games : 0,
+      team2_wins: first ? 0 : games,
       open: false,
       active: false,
     },

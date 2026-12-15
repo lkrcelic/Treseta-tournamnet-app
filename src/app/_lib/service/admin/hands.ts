@@ -21,6 +21,8 @@ import {matchDeadline, timeWinner} from "@/app/_lib/gameTime";
 import {leagueNight} from "@/app/_lib/dates";
 import {refuseUnlessMyTable} from "@/app/_lib/service/admin/tables";
 import type {Viewer} from "@/app/_lib/players/privacy";
+import {matchWinner as playoffMatchWinner} from "@/app/_lib/tournamentStages";
+import {afterStagedCorrection} from "@/app/_lib/service/tournament/kola";
 
 // The admin scorepad of a Daily table: every hand of the match being played and of the finished matches can be
 // added, changed or deleted. Changing a finished match recounts its score, the round's wins, the standings and,
@@ -358,12 +360,18 @@ async function recountFinishedMatch(tx: Tx, matchId: number, allowNoWinner: bool
       team2_id: true,
       team1_wins: true,
       team2_wins: true,
+      attendance: true,
+      round_number: true,
+      matches_per_round: true,
+      majority: true,
       leagueRounds: {select: {league_id: true}},
+      tournamentRounds: {select: {tournament_id: true}},
       matches: {select: {winner_side: true}},
     },
   });
   // a match without a winner (the admin confirmed it) counts for neither team
   const wins = roundWins(round.matches);
+  if (round.majority) await refusePlayoffChange(tx, round, wins);
   await tx.round.update({where: {id: round.id}, data: wins});
 
   if (round.open) return {reopened: false};
@@ -377,15 +385,41 @@ async function recountFinishedMatch(tx: Tx, matchId: number, allowNoWinner: bool
   return {reopened: false};
 }
 
+// A playoff table's correction (DECISIONS 168 F): the match keeps a winner once it had one, a table being played isn't
+// decided by it, and a correction that changes who goes on waits until the next round is deleted
+async function refusePlayoffChange(
+  tx: Tx,
+  round: {open: boolean; team1_wins: number; team2_wins: number; matches_per_round: number; round_number: number | null; tournamentRounds: {tournament_id: number}[]},
+  wins: {team1_wins: number; team2_wins: number}
+) {
+  const before = playoffMatchWinner(round.team1_wins, round.team2_wins, round.matches_per_round);
+  const after = playoffMatchWinner(wins.team1_wins, wins.team2_wins, round.matches_per_round);
+  if (round.open) {
+    if (after != null) throw new InvalidResultError("Ispravak bi odlučio meč playoffa dok se za stolom igra sljedeća partija.");
+    return;
+  }
+  if (after == null) throw new InvalidResultError("Ispravak bi ostavio meč playoffa bez pobjednika.");
+  if (after === before) return;
+  const next = await tx.round.count({
+    where: {round_number: {gt: round.round_number ?? 0}, tournamentRounds: {some: {tournament_id: {in: round.tournamentRounds.map((x) => x.tournament_id)}}}},
+  });
+  if (next > 0) throw new InvalidResultError("Ispravak mijenja tko ide dalje, a sljedeća runda je već složena: obriši je pa ispravi rezultat.");
+}
+
 // Runs a change of a finished match's hands with the round locked, then recounts
 async function changeFinishedMatch(matchId: number, change: (tx: Tx) => Promise<void>, options: HandEditOptions): Promise<HandEditOutcome> {
-  return prisma.$transaction(async (tx) => {
+  let roundId: number | null = null;
+  const outcome = await prisma.$transaction(async (tx) => {
     const match = await tx.match.findUnique({where: {id: matchId}, select: {round_id: true}});
     if (!match) throw new NotFoundError("Meč ne postoji.");
+    roundId = match.round_id;
     if (match.round_id != null) await lockRound(tx, match.round_id);
     await change(tx);
     return recountFinishedMatch(tx, matchId, options.allowNoWinner === true);
   }, {timeout: 60000});
+  // Švicarac + playoff: a corrected result can move the drop line, so a waiting draft seating other teams is made again
+  await afterStagedCorrection(roundId);
+  return outcome;
 }
 
 export type HandTarget = {kind: "ongoing"} | {kind: "finished"; matchId: number};

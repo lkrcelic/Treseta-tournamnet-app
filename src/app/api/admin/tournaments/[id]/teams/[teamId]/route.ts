@@ -6,6 +6,7 @@ import {z} from "zod";
 import {signOff} from "@/app/_lib/service/tournament/entries";
 import {adminSetActive, adminSetArrival, excludeTeam, restoreTeam} from "@/app/_lib/service/tournament/day";
 import {getAdminTournament} from "@/app/_lib/service/tournament/tournaments";
+import {setRepechage} from "@/app/_lib/service/tournament/kola";
 import {refuseIfFinished, tournamentIdOf, tournamentNotFound} from "@/app/_lib/service/tournament/routes";
 
 const TeamDayValidation = z.object({
@@ -15,9 +16,11 @@ const TeamDayValidation = z.object({
   active: z.boolean().optional(),
   // Isključi ekipu / Vrati ekipu
   excluded: z.boolean().optional(),
+  // Repasaž (Platili repasaž) of Švicarac + playoff, DECISIONS 168
+  repechage: z.boolean().optional(),
 });
 
-// The admin's buttons for a team on the tournament's day: {arrived}, {active} or {excluded}
+// The admin's buttons for a team on the tournament's day: {arrived}, {active}, {excluded} or {repechage}
 export async function PATCH(request: NextRequest, {params}: {params: {id: string; teamId: string}}) {
   const auth = await requireCan(request, "tournament.manage.own");
   if (auth.response) return auth.response;
@@ -30,6 +33,7 @@ export async function PATCH(request: NextRequest, {params}: {params: {id: string
     if (body.arrived !== undefined) await adminSetArrival(id, teamId, body.arrived);
     if (body.active !== undefined) await adminSetActive(id, teamId, body.active);
     if (body.excluded !== undefined) await (body.excluded ? excludeTeam(id, teamId) : restoreTeam(id, teamId));
+    if (body.repechage !== undefined) await setRepechage(id, teamId, body.repechage, auth.user.id);
     return NextResponse.json(await getAdminTournament(id, auth.user), {status: STATUS.OK});
   } catch (error) {
     return errorResponse(error, "Promjena nije spremljena.");

@@ -22,6 +22,33 @@ export async function lastKoloIsMade(tx: Tx, t: {tournament_id: number; rounds: 
   return (await tx.round.count({where: {tournamentRounds: {some: {tournament_id: t.tournament_id}}, round_number: {gte: t.rounds}}})) > 0;
 }
 
+// Švicarac + playoff (DECISIONS 168): a team that leaves, comes back or is excluded changes Glavna and Repasaž, so a
+// waiting draft that seats other teams is made again (kola.ts; imported when needed, as kola.ts reads this file)
+async function afterTeamChange(tournamentId: number): Promise<void> {
+  const {remakeStaleStagedDraft} = await import("./kola");
+  await remakeStaleStagedDraft(tournamentId);
+}
+
+export const STAGED_NO_LEAVING = "U playoffu nema odlaska: ako ne možete igrati, javite se organizatoru.";
+export const STAGED_NO_JOINING = "Švicarac + playoff: nakon početka u turnir ulaze samo ekipe koje su igrale Kolo 1.";
+export const STAGED_PLAYOFF_STARTED = "Playoff je počeo: u turnir se više ne ulazi.";
+
+// Švicarac + playoff once started (DECISIONS 168): the Kolos published so far, and whether the team has sat at one
+async function stagedProgress(tx: Tx, t: {tournament_id: number}, teamId: number): Promise<{last: number; played: boolean}> {
+  const r = await tx.round.aggregate({_max: {round_number: true}, where: {tournamentRounds: {some: {tournament_id: t.tournament_id}}, status: "PUBLISHED"}});
+  const played = await tx.round.count({where: {tournamentRounds: {some: {tournament_id: t.tournament_id}}, status: "PUBLISHED", OR: [{team1_id: teamId}, {team2_id: teamId}]}});
+  return {last: r._max.round_number ?? 0, played: played > 0};
+}
+
+// Tu smo · Želimo uskočiti in a started Švicarac + playoff: only a team of Kolo 1 that left comes back (Glavna is drawn
+// from Kolo 1's teams), and only while the Swiss is played
+async function refuseStagedJoin(tx: Tx, t: {tournament_id: number; format: string; rounds: number; started_at: Date | null}, teamId: number) {
+  if (t.format !== "SWISS_PLAYOFF" || !t.started_at) return;
+  const {last, played} = await stagedProgress(tx, t, teamId);
+  if (last > t.rounds) throw new InvalidResultError(STAGED_PLAYOFF_STARTED);
+  if (!played) throw new InvalidResultError(STAGED_NO_JOINING);
+}
+
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 export function windowOf(t: {date: Date; gathering_time: string | null; start_time: string | null}) {
@@ -145,6 +172,10 @@ export async function arrivalAction(tournamentId: number, viewer: Viewer, action
     }
     // leave: the admin sees Otišla with the time (left_at)
     if (!closed) throw new InvalidResultError("Prije početka turnira ekipu odjavljuješ s turnira.");
+    // Švicarac + playoff: no Odlazimo in the playoff (the user, 15.12., DECISIONS 168)
+    if (fresh.format === "SWISS_PLAYOFF" && fresh.started_at && (await stagedProgress(tx, fresh, entry.team_id)).last > fresh.rounds) {
+      throw new InvalidResultError(STAGED_NO_LEAVING);
+    }
     if (entry.status === "WAITING") {
       await tx.tournamentTeam.update({where: entryKey(tournamentId, entry.team_id), data: {arrived_at: null, arrived_by: null, arrived_by_admin: false, left_at: now}});
       return;
@@ -153,13 +184,15 @@ export async function arrivalAction(tournamentId: number, viewer: Viewer, action
     await tx.tournamentTeam.update({where: entryKey(tournamentId, entry.team_id), data: {active: false, left_at: now}});
     await fillPlaces(tx, tournamentId, fresh.max_teams);
   });
+  await afterTeamChange(tournamentId);
 }
 
 // After the start, a team that has come: an inactive team in plays from the next Kolo when there is room, else it waits
 // (on the waiting list, confirmed); a waiting team is confirmed and comes in when there is room. Once the last Kolo is
 // made (a draft too) there is no next Kolo: a team that doesn't play can't join.
-async function joinFromNextKolo(tx: Tx, t: {tournament_id: number; max_teams: number | null; rounds: number}, teamId: number, by: {arrived_by: number | null; arrived_by_admin: boolean}, now: Date) {
+async function joinFromNextKolo(tx: Tx, t: {tournament_id: number; max_teams: number | null; rounds: number; format: string; started_at: Date | null}, teamId: number, by: {arrived_by: number | null; arrived_by_admin: boolean}, now: Date) {
   const entry = await tx.tournamentTeam.findUniqueOrThrow({where: entryKey(t.tournament_id, teamId)});
+  if (!(entry.status === "REGISTERED" && entry.active)) await refuseStagedJoin(tx, t, teamId);
   if (!(entry.status === "REGISTERED" && entry.active) && (await lastKoloIsMade(tx, t))) throw new InvalidResultError(LAST_KOLO_MADE);
   // back after leaving: no longer Otišla
   const arrival = entry.arrived_at ? {left_at: null} : {arrived_at: now, ...by, left_at: null};
@@ -225,6 +258,7 @@ export async function adminSetArrival(tournamentId: number, teamId: number, arri
     }
     await joinFromNextKolo(tx, t, teamId, {arrived_by: null, arrived_by_admin: true}, now);
   });
+  await afterTeamChange(tournamentId);
 }
 
 // Once the day is closed (the start time's switch ran, or Kolo 1 is out), the admin putting a team into play says it is
@@ -244,15 +278,18 @@ export async function adminSetActive(tournamentId: number, teamId: number, activ
     const arrival = active ? adminArrival(t, entry, new Date()) : {};
     if (entry.status === "WAITING") {
       if (!active) return;
+      await refuseStagedJoin(tx, t, teamId);
       const full = !hasRoom(await dayEntries(tx, tournamentId), t.max_teams);
       await tx.tournamentTeam.update({where: entryKey(tournamentId, teamId), data: {status: "REGISTERED", active: true, ...arrival}});
       if (full && t.max_teams != null) await tx.tournament.update({where: {tournament_id: tournamentId}, data: {max_teams: t.max_teams + 1}});
       return;
     }
     if (entry.active === active) return;
+    if (active) await refuseStagedJoin(tx, t, teamId);
     await tx.tournamentTeam.update({where: entryKey(tournamentId, teamId), data: {active, ...arrival}});
     if (!active && dayClosed(t)) await fillPlaces(tx, tournamentId, t.max_teams);
   });
+  await afterTeamChange(tournamentId);
 }
 
 // The last Kolo out (the one a team is excluded after)
@@ -281,17 +318,21 @@ export async function excludeTeam(tournamentId: number, teamId: number): Promise
     if (entry.excluded_at) return;
     await exclude(tx, t, teamId, "ADMIN");
   });
+  await afterTeamChange(tournamentId);
 }
 
 // Vrati: an excluded team is back from the next Kolo (active), whatever excluded it
 export async function restoreTeam(tournamentId: number, teamId: number): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    await lockedTournament(tx, tournamentId);
+    const t = await lockedTournament(tx, tournamentId);
     const entry = await adminEntry(tx, tournamentId, teamId);
     if (!entry.excluded_at) return;
+    // Švicarac + playoff: as Tu smo, only a team of Kolo 1 and not in the playoff (DECISIONS 168)
+    await refuseStagedJoin(tx, t, teamId);
     await tx.tournamentTeam.update({
       where: entryKey(tournamentId, teamId),
       data: {excluded_at: null, excluded_kolo: null, excluded_reason: null, active: true, status: "REGISTERED", left_at: null},
     });
   });
+  await afterTeamChange(tournamentId);
 }
