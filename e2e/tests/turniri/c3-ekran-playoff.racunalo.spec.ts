@@ -9,8 +9,8 @@
 //   tables and the standings with the playoff's line, nothing turning (no repasaž).
 // Expected values come from the database's tables (who paid, who sits where, who won table 2), not from the screen.
 import type {Page} from "@playwright/test";
-import {expect, koloTables, test} from "../../helpers/c3";
-import {paidOf, publishKolo, restore, standingsAfter} from "../../helpers/repasaz";
+import {expect, test} from "../../helpers/c3";
+import {koloTables, paidOf, publishKolo, restore, standingsAfter} from "../../helpers/repasaz";
 
 const openScreen = async (page: Page, id: number, kolo: number) => {
   await page.goto(`/turniri/${id}/upravljanje?view=kola&kolo=${kolo}`);

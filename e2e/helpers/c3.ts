@@ -296,7 +296,17 @@ export async function makeTournament(admin: APIRequestContext, o: TournamentOpti
 
 export async function removeTournament(db: Db, admin: APIRequestContext, id: number) {
   const played = await db.result.count({where: {match: {round: {tournamentRounds: {some: {tournament_id: id}}}}}});
-  if (played > 0) {
+  const staged = (await db.tournament.findUnique({where: {tournament_id: id}, select: {format: true}}))?.format === "SWISS_PLAYOFF";
+  if (played > 0 && staged) {
+    // Švicarac + playoff deletes only its last Kolo (Bela's STAGED_DELETE_LAST): from the last made down to Kolo 1
+    for (let left = 20; left > 0; left--) {
+      const last = await db.round.aggregate({where: {tournamentRounds: {some: {tournament_id: id}}}, _max: {round_number: true}});
+      const n = last._max.round_number;
+      if (!n) break;
+      const res = await admin.delete(`/api/admin/tournaments/${id}/kola/${n}?rezultati=1`);
+      expect(res.ok(), `Obriši kolo ${n} s rezultatima: ${await res.text()}`).toBeTruthy();
+    }
+  } else if (played > 0) {
     const t = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
     // Obriši kolo keeps at least one Kolo
     if (t.rounds < 2) await db.tournament.update({where: {tournament_id: id}, data: {rounds: 2}});

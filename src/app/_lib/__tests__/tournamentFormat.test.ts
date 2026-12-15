@@ -186,11 +186,12 @@ test("once Kolo 1 is out the format, the playoff's size and the repasaž stay; t
   assert.equal(lockedFormatChanged(swissPlayoff(), swissPlayoff({repechage_fee: 15})), true);
 });
 
-test("only Švicarac is started by the organizer until Švicarac + playoff's screens are done", () => {
+test("the organizer starts Švicarac and Švicarac + playoff; the formats not built yet stay closed (DECISIONS 172)", () => {
   assert.equal(playable("SWISS"), true);
-  assert.equal(playable("SWISS_PLAYOFF"), false);
+  assert.equal(playable("SWISS_PLAYOFF"), true);
   assert.equal(playable("GROUPS_PLAYOFF"), false);
-  assert.equal(notPlayableError("SWISS_PLAYOFF"), "Švicarac + playoff se još ne igra u aplikaciji.");
+  assert.equal(playable("PLAYOFF"), false);
+  assert.equal(notPlayableError("GROUPS_PLAYOFF"), "Grupe + playoff se još ne igra u aplikaciji.");
 });
 
 // Trajanje turnira: Novi turnir's design (FA1) for 9 Kolos of 2 games of 35 minutes and playoff 16 from 10:00

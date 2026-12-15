@@ -70,9 +70,9 @@ export const maxTeamsBelowPlayoffError = (size: number) => `Najveći broj ekipa 
 // the server's answer to Složi Kolo 1 of a format that can't be played yet
 export const notPlayableError = (format: TournamentFormat) => `${formatInfo(format).name} se još ne igra u aplikaciji.`;
 
-// Whether the organizer may start the format's Kolos (Složi Kolo 1's route): only Švicarac until Švicarac + playoff's
-// screens are done. The service plays Švicarac + playoff already (DECISIONS 168); the route keeps it closed.
-export const playable = (format: TournamentFormat) => format === "SWISS";
+// Whether the organizer may start the format's Kolos (Složi Kolo 1's route): Švicarac, and Švicarac + playoff since its
+// screens are done (phase 2, DECISIONS 172). Grupe + playoff and Playoff can't be chosen yet (FORMAT_SOON_ERROR).
+export const playable = (format: TournamentFormat) => format === "SWISS" || format === "SWISS_PLAYOFF";
 
 // What is stored for the settings the form sends: Švicarac keeps none of the playoff's, a tournament without repasaž
 // has no price for it (the form keeps what was typed while the admin switches back and forth)

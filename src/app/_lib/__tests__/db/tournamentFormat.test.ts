@@ -194,17 +194,20 @@ test("once Kolo 1 is out the format, the playoff's size and the repasaž stay, a
   assert.deepEqual([after.playoff_size, after.repechage_fee, after.playoff_best_of, after.third_place_best_of], [16, 10, [1, 1, 3, 7], 1]);
 });
 
-test("Složi Kolo 1's route refuses Švicarac + playoff until its screens are done; one the service started is run from the screens (DECISIONS 168, 169)", async () => {
+test("Složi Kolo 1's route takes Švicarac + playoff (DECISIONS 172); a format not built yet is still refused", async () => {
   const id = await make(swissPlayoff);
   for (const teamId of [await team("A"), await team("B")]) {
     assert.equal(await adminAddTeam(id, teamId), "REGISTERED");
     await adminSetArrival(id, teamId, true);
   }
-  await assert.rejects(refuseUnplayable(id), {message: notPlayableError("SWISS_PLAYOFF")});
-  assert.equal(await prisma.tournamentRound.count({where: {tournament_id: id}}), 0);
-  // the service plays it: Kolo 1 is drawn of the confirmed teams, all in Glavna
+  await refuseUnplayable(id);
+  // Kolo 1 is drawn of the confirmed teams, all in Glavna
   assert.deepEqual(await makeKoloDraft(id), {number: 1, tables: 1, repeats: []});
   assert.equal(await prisma.tournamentRound.count({where: {tournament_id: id}}), 1);
-  // once started (by the service), the screens run it to its end: Objavi, Složi ponovo, the next Kolos
-  await refuseUnplayable(id);
+
+  // Grupe + playoff can't be chosen in the form (FORMAT_SOON_ERROR); one stored anyway is not started
+  const groups = await make(swissPlayoff);
+  await prisma.tournament.update({where: {tournament_id: groups}, data: {format: "GROUPS_PLAYOFF", repechage: false, repechage_fee: 0}});
+  await assert.rejects(refuseUnplayable(groups), {message: notPlayableError("GROUPS_PLAYOFF")});
+  await assert.rejects(makeKoloDraft(groups), {message: notPlayableError("GROUPS_PLAYOFF")});
 });

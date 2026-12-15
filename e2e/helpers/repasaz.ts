@@ -71,26 +71,44 @@ async function currentPaid(db: Db, id: number) {
   return new Map(Array.from(await paidOf(db, id)).map(([teamId]) => [teamId, true]));
 }
 
-// The standings after the given Swiss Kolos straight from the tables, as the rules say (a win is a point, then the
-// difference of the points of the games): the test's own count, not the app's
+// The standings after the given Swiss Kolos straight from the tables, as the rules say: a win is a point, then the
+// difference of the points of the games, then among teams level on both the same two counted on their tables with
+// each other (međusobni omjer), then the name. The test's own count, not the app's.
 export async function standingsAfter(db: Db, id: number, kolos: number): Promise<{teamId: number; name: string; points: number; diff: number}[]> {
-  const tables = await db.round.findMany({
-    where: {tournamentRounds: {some: {tournament_id: id}}, round_number: {lte: kolos}, status: "PUBLISHED"},
-    include: {matches: true, team1: {select: {team_name: true}}, team2: {select: {team_name: true}}},
-  });
-  const row = new Map<number, {teamId: number; name: string; points: number; diff: number}>();
-  const of = (teamId: number, name: string) => row.get(teamId) ?? row.set(teamId, {teamId, name, points: 0, diff: 0}).get(teamId)!;
-  for (const t of tables) {
-    if (t.team1_id === 0 || t.team2_id === 0) continue;
-    const d = t.matches.reduce((s, m) => s + (m.player_pair1_score ?? 0) - (m.player_pair2_score ?? 0), 0);
-    const a = of(t.team1_id, t.team1.team_name);
-    const b = of(t.team2_id, t.team2.team_name);
-    a.points += t.team1_wins > t.team2_wins ? 1 : 0;
-    b.points += t.team2_wins > t.team1_wins ? 1 : 0;
-    a.diff += d;
-    b.diff -= d;
+  const tables = (
+    await db.round.findMany({
+      where: {tournamentRounds: {some: {tournament_id: id}}, round_number: {lte: kolos}, status: "PUBLISHED"},
+      include: {matches: true, team1: {select: {team_name: true}}, team2: {select: {team_name: true}}},
+    })
+  ).filter((t) => t.team1_id !== 0 && t.team2_id !== 0);
+  const count = (among: (t: (typeof tables)[number]) => boolean) => {
+    const row = new Map<number, {teamId: number; name: string; points: number; diff: number}>();
+    const of = (teamId: number, name: string) => row.get(teamId) ?? row.set(teamId, {teamId, name, points: 0, diff: 0}).get(teamId)!;
+    for (const t of tables.filter(among)) {
+      const d = t.matches.reduce((s, m) => s + (m.player_pair1_score ?? 0) - (m.player_pair2_score ?? 0), 0);
+      const a = of(t.team1_id, t.team1.team_name);
+      const b = of(t.team2_id, t.team2.team_name);
+      a.points += t.team1_wins > t.team2_wins ? 1 : 0;
+      b.points += t.team2_wins > t.team1_wins ? 1 : 0;
+      a.diff += d;
+      b.diff -= d;
+    }
+    return row;
+  };
+  const all = Array.from(count(() => true).values()).sort((x, y) => y.points - x.points || y.diff - x.diff);
+  const out: typeof all = [];
+  for (let i = 0; i < all.length; ) {
+    let j = i + 1;
+    while (j < all.length && all[j].points === all[i].points && all[j].diff === all[i].diff) j++;
+    const group = all.slice(i, j);
+    const ids = new Set(group.map((r) => r.teamId));
+    const h2h = count((t) => ids.has(t.team1_id) && ids.has(t.team2_id));
+    const m = (teamId: number) => h2h.get(teamId) ?? {points: 0, diff: 0};
+    group.sort((x, y) => m(y.teamId).points - m(x.teamId).points || m(y.teamId).diff - m(x.teamId).diff || x.name.localeCompare(y.name, "hr"));
+    out.push(...group);
+    i = j;
   }
-  return Array.from(row.values()).sort((x, y) => y.points - x.points || y.diff - x.diff);
+  return out;
 }
 
 // A team's player who opens Početna without an onboarding sheet (the seed gives every team of these tournaments one)
