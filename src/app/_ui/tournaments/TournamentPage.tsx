@@ -5,7 +5,9 @@ import useEvery from "@/app/_hooks/useEvery";
 import useNavStack from "@/app/_hooks/useNavStack";
 import useOpenTable from "@/app/_hooks/useOpenTable";
 import useStartGame from "@/app/_hooks/useStartGame";
-import {useTournament, useTournaments} from "@/app/_hooks/useTournaments";
+import {useTournament, useTournamentResults, useTournaments} from "@/app/_hooks/useTournaments";
+import {nextKoloName} from "@/app/_lib/tournamentStages";
+import {waitingWords} from "@/app/_lib/ui/tournamentStageUi";
 import {leagueDateString} from "@/app/_lib/dates";
 import {isComingUp} from "@/app/_lib/tournaments";
 import {tableToPlay} from "@/app/_lib/ui/openTable";
@@ -57,9 +59,13 @@ export default function TournamentPage({id}: {id: number}) {
   // a tournament being played (or on its day, the arrival window) comes in again every 20 s, and the player's table with
   // it on the same tick, so a Kolo published or a table closed meanwhile shows without a reload (#85)
   const live = t?.phase === "active" || (t?.day != null && t.day.phase !== "before" && t.phase === "upcoming");
+  // Švicarac + playoff being played: the stages, for what the team's card says between its tables (DECISIONS 174)
+  const staged = t?.format === "SWISS_PLAYOFF" && t.phase === "active";
+  const stages = useTournamentResults(staged ? id : null);
   useEvery(live ? 20_000 : undefined, () => {
     refresh();
     reloadTable();
+    if (staged) stages.refresh();
   });
   // an answer to "Jesu li … za stolom?" given over this page: Pobjeda bez igre at once, not on the next tick
   useTableChanged(refresh);
@@ -154,14 +160,14 @@ export default function TournamentPage({id}: {id: number}) {
               ) : myTable ? (
                 <StartCard table={myTable} starting={game.starting} onStart={game.start} />
               ) : wonWithoutPlay ? (
-                <NoShowWinCard last={wonWithoutPlay} kolo={(t.live_kolo ?? 0) + 1 <= t.kolo_count ? (t.live_kolo ?? 0) + 1 : null} />
+                <NoShowWinCard last={wonWithoutPlay} next={nextKoloName(t, t.live_kolo ?? 0)} />
               ) : t.me && (t.me.status === "WAITING" || !t.me.active || t.me.plays_from) ? (
                 <ArrivalCard t={t} busy={arrivalBusy} error={arrivalError} onAction={arrival} />
               ) : !t.me && t.signups_open_now ? (
                 // Otvorene prijave: a team can still come in while the tournament is played (DECISIONS #88)
                 <SignUpCard t={t} meId={meId} signedIn={signedIn} onSignUp={() => setSheet(true)} />
               ) : (
-                t.me?.status === "REGISTERED" && <WaitingCard team={t.me.team_name} kolo={t.live_kolo} onLeave={() => arrival("leave")} leaving={arrivalBusy === "leave"} />
+                t.me?.status === "REGISTERED" && <WaitingCard team={t.me.team_name} {...waitingWords(t, staged ? stages.results : null)} onLeave={() => arrival("leave")} leaving={arrivalBusy === "leave"} />
               )}
               {game.error && <ErrorNote>{game.error}</ErrorNote>}
               <ResultsButton t={t} />
@@ -233,8 +239,8 @@ export default function TournamentPage({id}: {id: number}) {
   );
 }
 
-// On the day, between the player's tables: their team and the Kolo being played, and Odlazimo (asked first)
-function WaitingCard({team, kolo, onLeave, leaving}: {team: string; kolo: number | null; onLeave: () => void; leaving: boolean}) {
+// On the day, between the player's tables: their team, what comes next (waitingWords), and Odlazimo (asked first)
+function WaitingCard({team, text, leave, onLeave, leaving}: {team: string; text: string; leave: boolean; onLeave: () => void; leaving: boolean}) {
   const [asking, setAsking] = useState(false);
   return (
     <Box component="section" aria-label="Tvoja ekipa" sx={{flex: "none", borderRadius: "24px", background: color.navy, color: color.white, p: "18px", display: "flex", flexDirection: "column", gap: "8px", boxShadow: shadow.hero}}>
@@ -242,17 +248,17 @@ function WaitingCard({team, kolo, onLeave, leaving}: {team: string; kolo: number
         Tvoja ekipa
       </Box>
       <Box sx={{fontFamily: font.display, fontSize: 30, fontWeight: 800, lineHeight: 1, overflowWrap: "anywhere"}}>{team}</Box>
-      <Box sx={{fontSize: 15, lineHeight: 1.45, color: color.cream}}>
-        {kolo ? `Vaš stol u Kolu ${kolo} je odigran. Sljedeće kolo kreće kad svi stolovi završe.` : "Sljedeće kolo uskoro: stol će se pojaviti ovdje."}
-      </Box>
-      <Box
-        component="button"
-        type="button"
-        onClick={() => setAsking(true)}
-        sx={{...buttonBase, alignSelf: "center", height: 44, px: "14px", borderRadius: "12px", color: color.cream, fontSize: 15, fontWeight: 700, textDecoration: "underline", textUnderlineOffset: "3px"}}
-      >
-        Odlazimo
-      </Box>
+      <Box sx={{fontSize: 15, lineHeight: 1.45, color: color.cream}}>{text}</Box>
+      {leave && (
+        <Box
+          component="button"
+          type="button"
+          onClick={() => setAsking(true)}
+          sx={{...buttonBase, alignSelf: "center", height: 44, px: "14px", borderRadius: "12px", color: color.cream, fontSize: 15, fontWeight: 700, textDecoration: "underline", textUnderlineOffset: "3px"}}
+        >
+          Odlazimo
+        </Box>
+      )}
       <ConfirmSheet
         open={asking}
         onClose={() => setAsking(false)}

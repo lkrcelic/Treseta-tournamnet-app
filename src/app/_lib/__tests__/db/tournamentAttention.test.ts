@@ -162,6 +162,9 @@ test("5 minutes after the Kolo: the question about the viewer's table, ask again
     tournament_id: tournamentId,
     tournament_name: `${tag} five`,
     kolo: 1,
+    // a tournament of one Kolo: nothing to wait for after it (DECISIONS 174)
+    kolo_name: "Kolo 1",
+    next_kolo: null,
     table_number: 3,
     my_team: `${tag} five A`,
     opponent: `${tag} five B`,
@@ -200,7 +203,7 @@ test("11 minutes after the Kolo: the check skips the table, so no question but t
   const a = await attentionFor(viewer, now);
   assert.equal(a.prompt, null);
   assert.deepEqual(a.notices, [
-    {kind: "skipped", round_id: roundId, tournament_id: tournamentId, kolo: 1, table_number: 3, teams: [`${tag} eleven A`, `${tag} eleven B`], organizer_phone: "0911234567"},
+    {kind: "skipped", round_id: roundId, tournament_id: tournamentId, kolo: 1, kolo_name: "Kolo 1", table_number: 3, teams: [`${tag} eleven A`, `${tag} eleven B`], organizer_phone: "0911234567"},
   ]);
   assert.equal(a.poll_in, 30);
   const round = await prisma.round.findUniqueOrThrow({where: {id: roundId}});

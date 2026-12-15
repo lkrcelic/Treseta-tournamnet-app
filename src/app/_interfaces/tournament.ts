@@ -342,6 +342,8 @@ export type TournamentDetail = TournamentCard & {
 export type MyLastTable = {
   round_id: number;
   kolo: number;
+  // the Kolo in words: "Kolo 3", a playoff table "1/2 finala", "Finale", "Za 3. mjesto" (DECISIONS 174)
+  kolo_name: string;
   table_number: number | null;
   attendance: "NO_SHOW" | "SKIPPED";
   // NO_SHOW: the viewer's team won (it answered) or didn't come

@@ -20,6 +20,7 @@ import {FORMAT_LOCKED, formatErrors, FormatSettings, formatSettingsOf, lockedFor
 import {lockTournament} from "./lock";
 import {fillPlaces, reopenArrival, windowOf} from "./day";
 import {loadSnapshot, loadSnapshots, Snapshot} from "./load";
+import {tableKoloNames} from "@/app/_lib/tournamentStages";
 import {adminView, cardView, entriesList, myEntryOf, myMatches, resultsView} from "./views";
 import {ratingChangeOn} from "@/app/_lib/service/ratings/dayChange";
 
@@ -307,6 +308,7 @@ function myLastTable(s: Snapshot, viewer: Viewer | null): MyLastTable | null {
   return {
     round_id: table.id,
     kolo: table.kolo,
+    kolo_name: tableKoloNames({...formatSettingsOf(s.tournament), rounds: s.tournament.rounds}, table.kolo, table.bracket_slot).name,
     table_number: table.table_number,
     attendance: table.attendance as "NO_SHOW" | "SKIPPED",
     won: table.attendance === "NO_SHOW" && table.attendance_team_id === mine.team_id,

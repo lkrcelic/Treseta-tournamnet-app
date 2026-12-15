@@ -428,6 +428,78 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Upiši i ovu: ista igra namjerno dvaput (DECISIONS #91) | igrač | `liga/c2-dva-telefona.spec.ts` › Upiši i ovu namjerno ponovno sprema istu igru: dvije iste igre zaredom… (#57) |
 | Ispravak na jednom telefonu dok drugi upisuje novu igru (oba redoslijeda) | igrač | `liga/c2-dva-telefona.spec.ts` › ispravak spremljen na jednom mobitelu dok drugi upisuje novu…; › nova igra spremljena na jednom mobitelu dok drugi ispravlja igru:… |
 
+## Liga: Vrijeme partije
+
+## Turniri: organizator
+| Tok | Uloga | Test |
+| --- | --- | --- |
+| Prijava i odjava ekipe na turnir | igrač | `turniri/c3-prijave.spec.ts` › igrač prijavljuje svoju ekipu na otvoreni turnir i ponovno je odjavljuje |
+| Lista čekanja i ulazak prve ekipe nakon odjave | igrač | `turniri/c3-prijave.spec.ts` › pun turnir stavlja prijavu na listu čekanja redom, a ekipa koja se odjavi pušta prvu… |
+| Prijave zatvorene i otkazan turnir odbijaju ekipu | igrač | `turniri/c3-prijave.spec.ts` › zatvorene prijave i otkazan turnir odbijaju ekipu, svaki svojim tekstom |
+| Sakrij broj prijava (gost, igrač, organizator, admin; DECISIONS #93) | sve | `turniri/c3-prijave.spec.ts` › Sakrij broj prijava: tko vodi turnir vidi koliko se ekipa…; › Sakrij broj prijava na organizatorovu turniru: on… |
+| Tu smo, adminov dolazak, zatvaranje dolaska | igrač, admin | `turniri/c3-dolazak.spec.ts` › Tu smo, adminov zaslon dolazaka i vrijeme početka: nepotvrđena ekipa je neaktivna,… |
+| Prijave turnira na računalu kao jedna tablica: filteri i pretraga, kanta u Obrisane prijave (prva s liste čekanja ulazi), + s liste čekanja, Vrati prijavu, Otišli i Vrati ekipu prije Kola 1 (DECISIONS 148) | admin | `turniri/c3-prijave-tablica.racunalo.spec.ts` › Prijave kao jedna tablica: filteri, kanta u Obrisane prijave,… |
+| Prijave turnira na mobitelu u jednom tabu: Lista čekanja ispod prijavljenih, ?view=cekanje otvara Prijave na njoj, Ubaci uvrštava ekipu, kanta na listi čekanja nikoga ne pušta unutra (DECISIONS 150) | admin | `turniri/c3-prijave.spec.ts` › na mobitelu je Lista čekanja u Prijavama ispod prijavljenih, ?view=cekanje otvara Prijave na njoj, Ubaci uvrštava ekipu… |
+| Novi turnir traži Okupljanje i Početak (okupljanje prije početka), poslužitelj odbija turnir bez njih | admin | `turniri/c3-dolazak.spec.ts` › Novi turnir traži Okupljanje i Početak, okupljanje prije početka,… |
+| Novi turnir s formatom Švicarac + playoff: Ekipa u playoffu, Repasaž i cijena, partije po rundi, Cijeli turnir i Automatski sivi, Švicarac i natrag čuva playoff, premali Najveći broj ekipa odbijen, Trajanje turnira, Kako će teći sa šansom za playoff po kolu (DECISIONS 161); spremljen i promijenjen u Podacima (DECISIONS 158) | admin | `turniri/c3-format.racunalo.spec.ts` › Novi turnir sa Švicarac + playoff: playoff 8 s repasažom,… |
+| Nakon Kola 1 format turnira je zaključan, ostali Podaci se spremaju (DECISIONS 158) | admin | `turniri/c3-format.racunalo.spec.ts` › nakon Kola 1 format ostaje: kartice formata su zaključane,… |
+| Švicarac + playoff koji je počeo: veličina playoffa, repasaž i cijena zaključani, partije po rundi se spremaju (DECISIONS 158) | admin | `turniri/c3-format.racunalo.spec.ts` › Švicarac + playoff koji je počeo: veličina playoffa, repasaž i cijena… |
+| Stranica turnira Švicarac + playoff: red formata i Repasaž s cijenom u O turniru, prijava ekipe; Švicarac kao dosad (DECISIONS 159) | igrač | `turniri/c3-format.spec.ts` › igrač na turniru Švicarac + playoff vidi format i cijenu repasaža te prijavljuje… |
+| Švicarac + playoff nakon Kola 2 u Prijavama: ispale 4 zadnje po poretku, Kolo 2 je gotovo, plaćeni repasaž stavlja ekipu u skicu Kola 3, krivo uključen se isključuje (DECISIONS 168, 169) | admin | `turniri/c3-repasaz.racunalo.spec.ts` › Prijave nakon Kola 2: ispale su 4 zadnje po poretku,… |
+| Objavi Kolo 3 s repasažem: prekidač platiše zaključan, kasna uplata igra od Kola 4 (DECISIONS 168, 169) | admin | `turniri/c3-repasaz.racunalo.spec.ts` › Objavi Kolo 3: platiše igraju u Repasažu i prekidač im se zaključa,… |
+| Poredak Švicarac + playoff: Glavna s crvenom crtom Ispali nakon Kola 2, Repasaž, pravilo playoffa (DECISIONS 169) | admin | `turniri/c3-repasaz.racunalo.spec.ts` › Poredak nakon Kola 2: Glavna s crvenom crtom iznad 4 ispale,… |
+| Kola Švicarac + playoff na mobitelu: ispada / ispalo po kolu, u Glavnoj ostaje 1, runde playoffa (DECISIONS 169) | admin | `turniri/c3-repasaz.spec.ts` › Mobitel · Kola: nakon Kola 2 ispalo 4,… |
+| Repasaž na mobitelu: prekidač, filtar Ispali bez repasaža, samotna ekipa Repasaža dobiva slobodnu rundu u skici (DECISIONS 168, 169) | admin | `turniri/c3-repasaz.spec.ts` › Mobitel · Prijave: ekipa plati repasaž,… |
+| Igrač u Glavnoj na Početnoj: Glavna, Repasaž i kola, crvena crta, platiša ispod nje, ispali bez repasaža nigdje; isto u Poretku i rezultatima (DECISIONS 170) | igrač | `turniri/c3-playoff.spec.ts` › Igrač u Glavnoj vidi crtu ispadanja,… |
+| Ispala ekipa: Ispali iz Glavne s mjestom i cijenom, bez Odlazimo, Repasaž otvoren; organizator naplati, kartica kaže Kolo 3/4 · Repasaž (DECISIONS 170) | igrač | `turniri/c3-playoff.spec.ts` › Ispala ekipa vidi Ispali iz Glavne… |
+| Stol 1/2 finala na Početnoj: 1/2 finala · do 2 pobjede, Nastavi igru, bez Odlazimo, Stol 1 · 2. partija, partije bez razlike (DECISIONS 170) | igrač | `turniri/c3-playoff.spec.ts` › Igrač za stolom 1: 1/2 finala do 2 pobjede,… |
+| Nakon 1/2 finala: pobjednik Finale uskoro, poraženi Za 3. mjesto uskoro, ekipa izvan playoffa Kraj turnira · Niste u playoffu (DECISIONS 170) | igrač | `turniri/c3-playoff.spec.ts` › Pobjednik stola 2 čeka Finale,… |
+| Poredak i rezultati turnira s playoffom: kola po imenu, crta U playoff idu prvih 4 (DECISIONS 170) | gost | `turniri/c3-playoff.spec.ts` › Poredak i rezultati: kola po imenu,… |
+| Kolo preko cijelog ekrana s repasažem: stolovi u stupcima Glavna i Repasaž, poredak se sam izmjenjuje svakih 10 s, pilula (DECISIONS 171) | admin | `turniri/c3-ekran-playoff.racunalo.spec.ts` › stolovi u dva stupca, Glavna i Repasaž,… |
+| Playoff preko cijelog ekrana: stablo s 1/2 finala uživo, Finale i za 3. mjesto s ekipom koja je prošla; Kolo 2 s crtom playoffa (DECISIONS 171) | admin | `turniri/c3-ekran-playoff.racunalo.spec.ts` › Playoff preko cijelog ekrana je stablo,… |
+| Švicarac + playoff od Kola 1 do finala: Složi Kolo 1, ispadanje nakon Kola 2, repasaž dvjema, kasni repasaž nakon zadnjeg kola, playoff 4 sam ide u finale, nakon početka playoffa repasaž odbijen, konačni poredak po rundi ispadanja i mjesto u Natjecanja · Završeno (DECISIONS 172) | igrač, admin | `turniri/c3-turnir-do-finala.spec.ts` › Švicarac + playoff od Kola 1 do finala,… |
+| Turnir spremljen s jučerašnjim datumom pa u Podacima prebačen na sljedeću nedjelju ostaje nadolazeći: prijave otvorene, ekipe aktivne, igrač vidi Sljedeći turnir bez Potvrde dolaska i Tu smo, organizator bez Potvrda dolaska zatvorena (DECISIONS 162, 173) | igrač, admin | `turniri/c3-turnir-sljedece-nedjelje.spec.ts` › turnir s krivim datumom ispravljen na sljedeću nedjelju… |
+| Ekipa iz Glavne na mobitelu kaže Odlazimo nakon ovog kola: ona je jedna od ispalih, pa ekipa peta po poretku ostaje u Glavnoj i igra Kolo 3 (DECISIONS 168, 173) | igrač, admin | `turniri/c3-odlazak-iz-glavne.spec.ts` › ekipa iz Glavne ode nakon Kola 2,… |
+| Ispravak igre iz Kola 1 ili 2 prije Kola 3 pomakne crtu: ekipa ispod crte prelazi u Glavnu, a ona koja padne dobiva Ispali iz Glavne sa svojim mjestom (DECISIONS 170, 173) | igrač, admin | `turniri/c3-ispravak-crte.spec.ts` › ispravak prije Kola 3 pomakne crtu… |
+| Složi i objavi Kolo 1 | admin | `turniri/c3-nedolazak.spec.ts` › admin sa Složi Kolo 1 slaže Kolo 1 spremnog turnira, objavljuje ga i svaka ekipa… |
+| Nedolazak za stol 4 / 6 (1001 : 700, zabrana) | igrač | `turniri/c3-nedolazak.spec.ts` › Nedolazak za stol: bez pitanja prije 4 minute, pitanje u… |
+| Nedolazak za stol 10 (preskok) | sustav, igrač | `turniri/c3-nedolazak.spec.ts` › stol bez igre i bez odgovora preskače se u 10. minuti, ne prije: obje ekipe ispadaju… |
+| Stranica turnira nakon Ne, nisu došli (#85) | igrač | `turniri/c3-nedolazak.spec.ts` › nakon Ne, nisu došli na stranici turnira stranica pokazuje Pobjeda… |
+| Javi organizatoru nakon Ne, nisu došli (#60) | igrač | `turniri/c3-nedolazak.spec.ts` › Nedolazak za stol: bez pitanja prije 4 minute, pitanje u… |
+| Bez Javi organizatoru: turnir bez telefona organizatora (#60) | igrač | `turniri/c3-nedolazak.spec.ts` › turnir bez organizatorova mobitela ne pokazuje Javi organizatoru… |
+| Bez Javi organizatoru: ekipa koju su prvi prijavili da nije došla (#60) | igrač | `turniri/c3-nedolazak.spec.ts` › ekipa koja je prva proglašena odsutnom pa… |
+| Vrati stol | admin | `turniri/c3-popravci.spec.ts` › Vrati stol vraća stol s nedolaskom u igru: 1001 : 700… |
+| Uredi ishod | admin | `turniri/c3-popravci.spec.ts` › Uredi ishod daje preskočeni stol jednoj ekipi: 1001 : 700, ta… |
+| Kolo 2 (švicarski), poredak i kraj turnira: Vaš turnir s mjestom, kartice (Statistika uskoro), Moje partije (DECISIONS 176) | admin, igrač | `turniri/c3-kolo2.spec.ts` › Kolo 2 spaja susjede na poretku, slobodna runda ide najnižoj… |
+| Otvorena stranica turnira dobije stol novog kola bez ponovnog učitavanja (#85) | igrač | `turniri/c3-kolo2.spec.ts` › dok je stranica turnira otvorena, igračev stol upravo objavljenog kola dođe na sljedećem osvježavanju, bez… |
+| Povratak u aplikaciju odmah pokaže stol novog kola (#85) | igrač | `turniri/c3-kolo2.spec.ts` › igrač koji se vrati u aplikaciju odmah vidi stol kola objavljenog u međuvremenu |
+| Turniri: stol novog kola na osvježavanju od 30 s (#85) | igrač | `turniri/c3-kolo2.spec.ts` › Turniri ponovno čitaju igračev stol s turnirima svakih 30 s, pa kolo objavljeno u… |
+| Poredak i rezultati: Započni igru na stolu novog kola (#85) | igrač | `turniri/c3-kolo2.spec.ts` › Poredak i rezultati ponovno čitaju igračev stol s rezultatima svakih 30 s, pa vlastiti stol novog… |
+| Gost na Turnirima ne traži stol (#85) | gost | `turniri/c3-kolo2.spec.ts` › gost na Turnirima nikad ne traži stol za igru, ni na osvježavanju od… |
+| Završen turnir kao gost: Pobjednik, bez Moje partije | gost | `turniri/c3-kolo2.spec.ts` › završeni turnir (tournaments.finished) kako ga vidi gost: Pobjednik, Konačni poredak svih… |
+
+## Turniri
+
+| Tok | Uloga | Test |
+| --- | --- | --- |
+| Obriši igru vraća večerašnji zadnji meč u igru s preostalim vremenom; poredak i rejting ga ne broje do zatvaranja | admin, igrač | `liga/c5-vraca-u-igru.spec.ts` › Obriši igru na odlučujućoj igri večerašnjeg zadnjeg meča vraća ga u igru s vremenom koje je imao,… |
+| Ispravi korak po korak na Meču 1 nakon Završi meč, prazni Meč 2 nestaje | admin, igrač | `liga/c5-vraca-u-igru.spec.ts` › Ispravi korak po korak na Meču 1 odmah nakon Završi meč vraća Meč… |
+| Meč se ne može vratiti: upozorenje kaže zašto (5 razloga), Odustani ne mijenja ništa | admin | `liga/c5-upozorenje.spec.ts` › …: upozorenje kaže "<razlog>"… |
+| Obriši svejedno: meč bez pobjednika, ligaški stol bez Otključaj partiju (DECISIONS #84) | admin | `liga/c5-upozorenje.spec.ts` › Obriši svejedno ostavlja Meč 1 bez pobjednika: stol broji samo… |
+| Dopiši odigranu igru meču bez pobjednika (računalo) | admin | `liga/c5-dopisi-igru.racunalo.spec.ts` › admin dopisuje odigranu igru Meču 1 ostalom bez pobjednika: Meč… |
+| Otključaj partiju na turnirskom stolu kad se meč ne može vratiti | admin | `liga/c5-otkljucaj.spec.ts` › stol Kola 1 kad je Kolo 2 objavljeno: upozorenje kaže… |
+
+## Liga: adminov ispravak odigranog stola
+
+| Tok | Uloga | Test |
+| --- | --- | --- |
+| Sat partije na semaforu (Do kraja partije, Još m:ss jednom po meču) | igrač | `liga/c4-sat.spec.ts` › sat na semaforu pokazuje preostalo vrijeme iz baze, a Još m:ss do kraja partije pojavi… |
+| Vrijeme isteklo s otvorenom pločom: meč zatvoren s upisanim rezultatom, Meč 2, Kraj kola | igrač | `liga/c4-istek.spec.ts` › vrijeme istekne dok je ploča otvorena: meč se zatvara s… |
+| Igra spremljena nakon isteka se ne broji (Meč je već završen, Na meč, e721909) | igrač | `liga/c4-istek.spec.ts` › igra spremljena nakon isteka vremena se ne broji: Spremi kaže Meč je… (e721909) |
+| Ispravak igre spremljen nakon isteka se ne broji (Meč je već završen, Na meč, #45) | igrač | `liga/c4-istek.spec.ts` › ni ispravak spremljen nakon isteka vremena se ne broji: Spremi kaže Meč je… (#45) |
+| /api/cron/tick zatvara istekli meč bez otvorene ploče | sustav | `liga/c4-istek.spec.ts` › kad nitko nije na semaforu, /api/cron/tick zatvara meč kojem je isteklo vrijeme i ostavlja… |
+| Izjednačen rezultat nakon isteka: još jedna igra završava meč | igrač | `liga/c4-istek.spec.ts` › neriješen rezultat kad istekne vrijeme igra još jednu igru, i ta igra završava meč |
+
 ## Burza
 
 | Tok | Uloga | Test |

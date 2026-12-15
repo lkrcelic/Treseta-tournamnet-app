@@ -7,6 +7,7 @@ import useGuestSheet from "@/app/_store/guestSheetStore";
 import {isSafeUrl, nightLabel} from "@/app/_lib/nights";
 import {daysUntilLabel, feeLabel, formatLabel, formatRow, liveProgressLabel, prizeItems, prizeSummary, repechageRow, rulesChips, rulesLabel} from "@/app/_lib/tournaments";
 import {teamInitial} from "@/app/_lib/ui/profiles";
+import {koloName, StageTournament} from "@/app/_lib/tournamentStages";
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {leagueDateString} from "@/app/_lib/dates";
@@ -433,7 +434,7 @@ export function EntriesPreview({t, meId, limit = 5}: {t: TournamentDetail; meId:
 }
 
 // Poredak i rezultati ›: the standings and every Kolo (with the live dot while one is played)
-export function ResultsButton({t, sx}: {t: Pick<TournamentCard, "id" | "phase" | "live_kolo">; sx?: SxProps<Theme>}) {
+export function ResultsButton({t, sx}: {t: Pick<TournamentCard, "id" | "phase" | "live_kolo"> & StageTournament; sx?: SxProps<Theme>}) {
   const live = t.phase === "active" && t.live_kolo != null;
   return (
     <Box
@@ -451,7 +452,8 @@ export function ResultsButton({t, sx}: {t: Pick<TournamentCard, "id" | "phase" |
         </Box>
         <Box component="span" sx={{display: "flex", alignItems: "center", gap: "6px", fontSize: 13, color: live ? color.red : color.muted, fontWeight: live ? 600 : 500}}>
           {live && <LiveDot size={7} />}
-          {live ? `Kolo ${t.live_kolo} uživo` : t.phase === "finished" ? "Konačni poredak i sva kola" : "Poredak i sva kola"}
+          {/* a playoff round by its name: "1/2 finala uživo" (DECISIONS 174) */}
+          {live ? `${koloName(t, t.live_kolo!)} uživo` : t.phase === "finished" ? "Konačni poredak i sva kola" : "Poredak i sva kola"}
         </Box>
       </Box>
       <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 26, color: color.navy}} />

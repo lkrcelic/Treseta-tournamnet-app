@@ -27,7 +27,7 @@ import {dayClosed, windowOf} from "./day";
 import {LoadedEntry, LoadedPlayer, LoadedTable, Snapshot, tableStarted, toResult} from "./load";
 import {formatSettingsOf, THIRD_PLACE} from "@/app/_lib/tournamentFormat";
 import {koloCount, koloName, koloStage, StageRow} from "@/app/_lib/tournamentStages";
-import {droppedPlace, hiddenFromPlayers, stageEntriesOf, stageForPlayers, StageView, stageView} from "@/app/_lib/tournamentStageView";
+import {absentOf, droppedPlace, hiddenFromPlayers, stageEntriesOf, stageForPlayers, StageView, stageView} from "@/app/_lib/tournamentStageView";
 import {isStaged, stageTournamentOf} from "./stages";
 import {TournamentStage, TournamentStandingsItem as StandingsRow} from "@/app/_interfaces/tournament";
 
@@ -331,7 +331,10 @@ export function stageOf(s: Snapshot): StageView | null {
   let view: StageView | null = null;
   if (isStaged(t)) {
     const published = s.tables.filter((x) => x.status === "PUBLISHED");
-    const results = published.map((x) => ({...toResult(x), slot: x.bracket_slot}));
+    const results = published.map((x) => {
+      const r = toResult(x);
+      return {...r, slot: x.bracket_slot, absent: absentOf({...r, attendance: x.attendance})};
+    });
     const rows = s.entries
       .filter((e) => e.status === "REGISTERED")
       .map((e) => ({teamId: e.team_id, name: e.team_name, eliminatedKolo: e.eliminated_kolo, repechageFrom: e.repechage_from}));

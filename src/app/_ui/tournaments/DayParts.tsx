@@ -2,6 +2,7 @@
 
 import {MyEntry, MyLastTable, TournamentCard, TournamentDetail} from "@/app/_interfaces/tournament";
 import {organizerExclusion} from "@/app/_lib/ui/tournamentPrijave";
+import {excludedStays, inKolo} from "@/app/_lib/ui/tournamentStageUi";
 import {banDay} from "@/app/_lib/bans";
 import {nightLabel} from "@/app/_lib/nights";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
@@ -402,12 +403,12 @@ function exclusionLines(t: TournamentDetail): {title: string; lines: {icon: Reac
   const me = t.me!;
   const x = me.excluded!;
   const last = t.my_last_table;
-  const played = (x.kolo ?? 1) - 1;
-  const stays = played > 0 ? {icon: <LeaderboardRoundedIcon />, text: played === 1 ? "Kolo 1 ostaje u poretku." : `Kola 1${played > 2 ? `–${played}` : " i 2"} ostaju u poretku.`} : null;
+  const staysText = excludedStays(x.kolo, t.rounds);
+  const stays = staysText ? {icon: <LeaderboardRoundedIcon />, text: staysText} : null;
   const ban = x.kolo === 1 && x.reason !== "ADMIN";
   if (x.reason === "NO_SHOW" && last && last.attendance === "NO_SHOW" && !last.won) {
     return {
-      title: `${last.opponent} su u ${clockOf(last.at)} prijavili da niste došli za Stol ${last.table_number ?? ""} u Kolu ${last.kolo}.`,
+      title: `${last.opponent} su u ${clockOf(last.at)} prijavili da niste došli za Stol ${last.table_number ?? ""} ${inKolo(last.kolo_name)}.`,
       lines: [
         {icon: <EmojiEventsRoundedIcon />, text: `${last.opponent} su dobili ${noShowScore}${last.matches.length > 1 ? " po partiji" : ""}.`},
         {icon: <BlockRoundedIcon />, text: `Ne igrate ostala kola ovog turnira. ${ban ? "Dobili ste i zabranu prijava na turnire na mjesec dana." : "Zabrane prijava nema."}`},
@@ -417,7 +418,7 @@ function exclusionLines(t: TournamentDetail): {title: string; lines: {icon: Reac
   }
   if (x.reason === "SKIPPED") {
     return {
-      title: `Meč za ${last?.table_number != null ? `Stolom ${last.table_number}` : "vašim stolom"} u Kolu ${x.kolo} nije započeo ni ${NO_SHOW_SKIP_MS / 60_000} minuta nakon početka kola i nitko nije prijavio nedolazak.`,
+      title: `Meč za ${last?.table_number != null ? `Stolom ${last.table_number}` : "vašim stolom"} ${inKolo(last?.kolo_name ?? `Kolo ${x.kolo}`)} nije započeo ni ${NO_SHOW_SKIP_MS / 60_000} minuta nakon početka kola i nitko nije prijavio nedolazak.`,
       lines: [
         {icon: <BlockRoundedIcon />, text: `Meč se ne boduje. Ne igrate ostala kola.${ban ? " Dobili ste i zabranu prijava na turnire na mjesec dana." : ""}`},
         ...(stays ? [stays] : []),
@@ -458,7 +459,8 @@ export function ExcludedCard({t}: {t: TournamentDetail}) {
 }
 
 // Pobjeda bez igre (N5): the table won as a Slobodna runda is (NO_SHOW_SCORE) because the opponent didn't come
-export function NoShowWinCard({last, kolo}: {last: MyLastTable; kolo: number | null}) {
+// next: the Kolo after it by name ("Kolo 3", "Finale"), null after the last (DECISIONS 174)
+export function NoShowWinCard({last, next}: {last: MyLastTable; next: string | null}) {
   return (
     <Box component="section" aria-label="Pobjeda bez igre" sx={navyCard}>
       <Eyebrow icon={<EmojiEventsRoundedIcon aria-hidden />}>Pobjeda bez igre{last.table_number != null && ` · Stol ${last.table_number}`}</Eyebrow>
@@ -477,7 +479,7 @@ export function NoShowWinCard({last, kolo}: {last: MyLastTable; kolo: number | n
       </Box>
       <Box sx={{display: "flex", gap: "8px", fontSize: 14, lineHeight: 1.45, color: color.cream, "& svg": {fontSize: 18, flex: "none", mt: "1px"}}}>
         <HourglassTopRoundedIcon aria-hidden />
-        <span>{kolo ? `Čekate Kolo ${kolo}. Počinje kad svi stolovi završe.` : "Čekate sljedeće kolo. Počinje kad svi stolovi završe."}</span>
+        <span>{next ? `Čekate ${next}. Počinje kad svi stolovi završe.` : "Zadnje kolo: turnir završava kad svi stolovi završe."}</span>
       </Box>
     </Box>
   );

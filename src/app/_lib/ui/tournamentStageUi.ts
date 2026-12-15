@@ -1,4 +1,5 @@
-import type {TournamentStage, TournamentStageKolo, TournamentStageTeam} from "@/app/_interfaces/tournament";
+import type {TournamentResults, TournamentStage, TournamentStageKolo, TournamentStageTeam} from "@/app/_interfaces/tournament";
+import type {TournamentFormat} from "@/app/_lib/tournamentFormat";
 import {majority} from "@/app/_lib/tournamentStages";
 import {count, NOUN} from "@/app/_lib/ui/text";
 
@@ -36,6 +37,22 @@ export const koloOf = (stage: TournamentStage | null | undefined, n: number) => 
   if (!k || !k.playoff) return `Kola ${n}`;
   return k.name === "Finale" ? "Finala" : k.name;
 };
+
+// A Kolo on the phone's card (Isključeni's chip, slobodna runda, čekanje): "Kolo 3/5" of the Swiss Kolos, a playoff round
+// by its name ("1/2 finala"), not "Kolo 7/5" (DECISIONS 174); a tournament without stages "Kolo k/Broj kola"
+export const cardKolo = (stage: Pick<TournamentStage, "kolos" | "swiss_kolos"> | null | undefined, k: number, rounds: number) => {
+  const x = stage?.kolos[k - 1];
+  return x?.playoff ? x.name : `Kolo ${k}/${stage?.swiss_kolos ?? rounds}`;
+};
+
+// A table's Kolo after "u" (Isključeni ste: "… niste došli za Stol 2 u 1/2 finala"): "u Kolu 3", "u 1/2 finala", "u
+// finalu", "u meču za 3. mjesto" (DECISIONS 174)
+export function inKolo(name: string): string {
+  if (name.startsWith("Kolo ")) return `u Kolu ${name.slice(5)}`;
+  if (name === "Finale") return "u finalu";
+  if (name.startsWith("Za ")) return `u meču za ${name.slice(3)}`;
+  return `u ${name}`;
+}
 
 // The pill of a Kolo on the computer (FD3): 1 … 9, 1/8, 1/4, 1/2, F
 export const koloPillOf = (stage: TournamentStage | null | undefined, n: number) => stage?.kolos[n - 1]?.pill ?? String(n);
@@ -277,6 +294,50 @@ export function stagedNext(
   const last = lastMatch(stage, kolos, teamId);
   const name = k.third_best_of != null && last && last.over && !last.won ? "Za 3. mjesto" : k.name;
   return {kolo: name, big: `${name} uskoro`};
+}
+
+// The tournament page's Tvoja ekipa between the team's tables, for Švicarac + playoff, as Početna's card says it
+// (DECISIONS 174): out of Glavna without a repasaž its place and the price; done how far it came; otherwise its table
+// of the Kolo being played (live) and what comes next. leave: Odlazimo only in the Swiss and not out of Glavna (§11 B1,
+// DECISIONS 170).
+export function stagedWaiting(
+  stage: Pick<TournamentStage, "repechage" | "repechage_fee" | "swiss_kolos" | "teams" | "kolos" | "playoff_started" | "kolo_count" | "final_places">,
+  kolos: PlayoffKolo[],
+  teamId: number,
+  live: number,
+  totals: {wins: number; point_difference: number} | null,
+): {text: string; leave: boolean} {
+  const dropped = droppedCard(stage, teamId, totals);
+  if (dropped) return {text: `Ispali ste iz Glavne · ${dropped.sub}. Repasaž je ${dropped.fee}. ${dropped.note}`, leave: false};
+  if (stagedTeamDone(stage, kolos, teamId)) return {text: `${stagedEndTitle(stage, kolos, teamId)}. Turnir završava kad svi stolovi završe.`, leave: false};
+  const played = `Vaš stol ${inKolo(stage.kolos[live - 1]?.name ?? `Kolo ${live}`)} je odigran.`;
+  const next = stagedNext(stage, kolos, teamId, live + 1);
+  return {text: next ? `${played} ${next.big}: kreće kad svi stolovi završe.` : played, leave: !stage.playoff_started};
+}
+
+// The tournament page's Tvoja ekipa between the tables, for any tournament: a plain Švicarac its Kolo played and
+// Odlazimo; a Švicarac + playoff as Početna (stagedWaiting), quiet and without Odlazimo until its stages are read
+// (DECISIONS 174). results.my_team_id is the viewer's team when the results know it.
+export function waitingWords(
+  t: {format: TournamentFormat; live_kolo: number | null; me: {team_id: number} | null},
+  results: Pick<TournamentResults, "stage" | "kolos" | "standings" | "my_team_id"> | null | undefined,
+): {text: string; leave: boolean} {
+  const kolo = t.live_kolo;
+  const quiet = "Sljedeće kolo uskoro: stol će se pojaviti ovdje.";
+  if (t.format !== "SWISS_PLAYOFF") return {text: kolo ? `Vaš stol u Kolu ${kolo} je odigran. Sljedeće kolo kreće kad svi stolovi završe.` : quiet, leave: true};
+  const stage = results?.stage;
+  if (!stage || !results || !kolo || !t.me) return {text: quiet, leave: false};
+  const teamId = results.my_team_id ?? t.me.team_id;
+  const row = stage.glavna.find((r) => r.team_id === teamId) ?? results.standings.find((r) => r.team_id === teamId) ?? null;
+  return stagedWaiting(stage, results.kolos, teamId, kolo, row && {wins: row.wins, point_difference: row.point_difference});
+}
+
+// Isključeni ste: the Kolos that stay in the standings, the Swiss ones before the Kolo the team was excluded in (a
+// playoff round's are not in them, DECISIONS 174); null when none
+export function excludedStays(kolo: number | null, swissKolos: number): string | null {
+  const played = Math.min((kolo ?? 1) - 1, swissKolos);
+  if (played <= 0) return null;
+  return played === 1 ? "Kolo 1 ostaje u poretku." : `Kola 1${played > 2 ? `–${played}` : " i 2"} ostaju u poretku.`;
 }
 
 // Kraj turnira's title for a team of Švicarac + playoff (§11 D): its final place once the final is played, else how far

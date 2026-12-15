@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {playoffDefaults} from "@/app/_lib/tournamentFormat";
 import {StageEntry} from "@/app/_lib/tournamentStages";
-import {droppedPlace, hiddenFromPlayers, stageEntriesOf, stageForPlayers, StageTableRow, stageView} from "@/app/_lib/tournamentStageView";
+import {absentOf, droppedPlace, hiddenFromPlayers, stageEntriesOf, stageForPlayers, StageTableRow, stageView} from "@/app/_lib/tournamentStageView";
 
 // Švicarac + playoff as the organizer's and the players' screens show it (DECISIONS 169): the Kolos' names and how many
 // drop after each, the line in Glavna, the line in Repasaž, Prijave's line under a team and its Repasaž switch, the
@@ -166,6 +166,27 @@ test("the final standings: the final's winner 1st, its loser 2nd, the match for 
   assert.equal(v.finalPlaces!.length, 12);
   // no switch opens in the playoff
   assert.ok(v.teams.every((x) => x.repechage !== "open"));
+});
+
+test("the teams of a table that didn't play it: Nedolazak's team that didn't come, both of a skipped table, none of a table played (DECISIONS 174)", () => {
+  const x = {attendance: null as string | null, open: false, team1Id: 7, team2Id: 9, team1Wins: 2, team2Wins: 0};
+  assert.deepEqual(absentOf({...x, attendance: "NO_SHOW"}), [9]);
+  assert.deepEqual(absentOf({...x, attendance: "NO_SHOW", team1Wins: 0, team2Wins: 2}), [7]);
+  assert.deepEqual(absentOf({...x, attendance: "SKIPPED", team1Wins: 0}), [7, 9]);
+  assert.deepEqual(absentOf(x), []);
+  assert.deepEqual(absentOf({...x, attendance: "PRESENT"}), []);
+});
+
+test("the final standings with a finalist that didn't come: below the match for 3rd place; a finalist that played and went home keeps its place (DECISIONS 174)", () => {
+  const es = ids.map((id) => entry(id, id === 2 || id === 3 || id === 4 ? {eliminatedKolo: 2, repechageFrom: 3} : id > 4 ? {eliminatedKolo: 2} : {}));
+  const semis = [playoff(5, 1, 1, 4, 2, 1), playoff(5, 2, 2, 3, 0, 2)];
+  // team 3 didn't come to the final: 1 won it 2 : 0 by Nedolazak; 4 beat 2 for 3rd place
+  const noShow = [{...playoff(6, 1, 1, 3, 2, 0), absent: [3]}, playoff(6, 2, 4, 2, 1, 0, 1)];
+  assert.deepEqual(stageView(T, es, [...k1, ...k2, ...semis, ...noShow], 6, 12).finalPlaces!.slice(0, 4), [1, 4, 2, 3]);
+  // the final played (3 beat 1), then 1 went home (out of the tournament now): still 2nd
+  const played = [playoff(6, 1, 1, 3, 1, 2), playoff(6, 2, 4, 2, 1, 0, 1)];
+  const gone = es.map((e) => (e.teamId === 1 ? {...e, outAfter: 2} : e));
+  assert.deepEqual(stageView(T, gone, [...k1, ...k2, ...semis, ...played], 6, 12).finalPlaces!.slice(0, 4), [3, 1, 4, 2]);
 });
 
 test("the final not played yet: no final standings", () => {

@@ -31,7 +31,16 @@ import {
 export type StageEntryRow = {teamId: number; name: string; eliminatedKolo: number | null; repechageFrom: number | null};
 
 // A published table as the stages read it (slot: the playoff's place, null for a Swiss table)
-export type StageTableRow = TableResult & {slot: number | null};
+// absent: its teams that didn't play it (absentOf)
+export type StageTableRow = TableResult & {slot: number | null; absent?: number[]};
+
+// The teams of a table that didn't play it: Nedolazak's team that didn't come (it lost by the majority), both of a
+// skipped table; none of a table played or still open (DECISIONS 174)
+export function absentOf(x: {attendance: string | null; open: boolean; team1Id: number; team2Id: number; team1Wins: number; team2Wins: number}): number[] {
+  if (x.attendance === "SKIPPED") return [x.team1Id, x.team2Id];
+  if (x.attendance !== "NO_SHOW" || x.open || x.team1Wins === x.team2Wins) return [];
+  return [x.team1Wins < x.team2Wins ? x.team1Id : x.team2Id];
+}
 
 // The teams as the stages read them: a team that doesn't play now (playing: the teams the next Kolo is made from) left
 // after the last Swiss Kolo it has a published table in (0: none)
@@ -206,7 +215,7 @@ export function stageView(t: StageTournament & {matches_per_round: number}, entr
     .filter((x) => x.slot != null && x.kolo > t.rounds)
     .map((x) => {
       const won = x.open ? null : playoffWinnerOf({slot: x.slot!, team1: x.team1Id, team2: x.team2Id, team1Wins: x.team1Wins, team2Wins: x.team2Wins, matches: x.matches});
-      return {kolo: x.kolo, slot: x.slot!, team1: real(x.team1Id) ? x.team1Id : null, team2: real(x.team2Id) ? x.team2Id : null, winner: won};
+      return {kolo: x.kolo, slot: x.slot!, team1: real(x.team1Id) ? x.team1Id : null, team2: real(x.team2Id) ? x.team2Id : null, winner: won, absent: x.absent};
     });
   const places = size > 0 && seeds.length > 0 ? finalPlaces(t, allPlayoff, seeds, restOrder(state, seeds, entries)) : null;
 

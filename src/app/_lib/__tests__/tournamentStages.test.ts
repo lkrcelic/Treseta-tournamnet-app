@@ -12,11 +12,13 @@ import {
   finalPlaces,
   firstPlayoffPairs,
   firstPlayoffTables,
+  nextKoloName,
   nextPlayoffTables,
   nextSwissTables,
   playoffWinnerOf,
   seedsOfFirstRound,
   tableWinGames,
+  tableKoloNames,
   koloCount,
   koloName,
   koloPill,
@@ -547,6 +549,93 @@ test("final standings: the final, the match for 3rd place, the quarter-finals' l
   assert.equal(finalPlaces(t, tables, seeds, [20, 21]), null);
   tables[7].winner = 1;
   assert.deepEqual(finalPlaces(t, tables, seeds, [20, 21]), [3, 5, 1, 7, 2, 4, 6, 8, 20, 21]);
+});
+
+test("a table's Kolo and the next one in words, for Jesu li … za stolom? (DECISIONS 174): a playoff round by its name, the playoff after the last Swiss Kolo (a team there may not be in it), nothing after the last", () => {
+  const t = T(2, 4);
+  assert.deepEqual(tableKoloNames(t, 1, 3), {name: "Kolo 1", next: "Kolo 2"});
+  // after the last Swiss Kolo the playoff is made from the standings: "Čekate playoff", not a round it may not play
+  assert.deepEqual(tableKoloNames(t, 2, 1), {name: "Kolo 2", next: "playoff"});
+  assert.equal(nextKoloName(t, 2), "playoff");
+  assert.equal(nextKoloName(t, 3), "Finale");
+  assert.equal(nextKoloName(t, 4), null);
+  assert.deepEqual(tableKoloNames(t, 3, 2), {name: "1/2 finala", next: "Finale"});
+  assert.deepEqual(tableKoloNames(t, 4, 1), {name: "Finale", next: null});
+  assert.deepEqual(tableKoloNames(t, 4, 2), {name: "Za 3. mjesto", next: null});
+  // plain Švicarac: its Kolos, nothing after the last
+  assert.deepEqual(tableKoloNames(SWISS, 6, 2), {name: "Kolo 6", next: "Kolo 7"});
+  assert.deepEqual(tableKoloNames(SWISS, 7, 2), {name: "Kolo 7", next: null});
+});
+
+test("a team out of the tournament (no-show, Isključi) isn't seated in the next playoff round: its opponent there goes on alone (DECISIONS 174)", () => {
+  const t = T(2, 4);
+  const seeds = new Map([[1, 1], [2, 2], [3, 3], [4, 4]]);
+  // 1/2 finala: 1 beat 4; at table 2 team 3 didn't come, so 2 won by Ne, nisu došli and 3 is out
+  const semis = [
+    {slot: 1, team1: 1, team2: 4, team1Wins: 1, team2Wins: 0, matches: 1, decided: true},
+    {slot: 2, team1: 2, team2: 3, team1Wins: 1, team2Wins: 0, matches: 1, decided: true},
+  ];
+  const pairs = (out: number[]) => nextPlayoffTables(t, 4, semis, seeds, BYE_TEAM_ID, new Set(out))!.map((x) => [x.slot, x.team1, x.team2]);
+  // the final as always; Za 3. mjesto: 4 alone, a free pass, not against the team that didn't come
+  assert.deepEqual(pairs([3]), [[1, 1, 2], [2, 4, BYE_TEAM_ID]]);
+  // a winner the organizer took out after its 1/2 finala: the other finalist alone
+  assert.deepEqual(pairs([2]), [[1, 1, BYE_TEAM_ID], [2, 3, 4]]);
+  // nobody out: as before
+  assert.deepEqual(pairs([]), [[1, 1, 2], [2, 3, 4]]);
+});
+
+test("final standings with a team out of the playoff before its last round: right after the match for 3rd place, never left out (DECISIONS 174)", () => {
+  const t = T(2, 4);
+  const tables: PlayoffTable[] = [
+    {kolo: 3, slot: 1, team1: 1, team2: 4, winner: 1},
+    {kolo: 3, slot: 2, team1: 2, team2: 3, winner: 2, absent: [3]},
+    {kolo: 4, slot: 1, team1: 1, team2: 2, winner: 2},
+    {kolo: 4, slot: 2, team1: 4, team2: BYE_TEAM_ID, winner: 4},
+  ];
+  assert.deepEqual(finalPlaces(t, tables, [1, 2, 3, 4], [5, 6, 7, 8]), [2, 1, 4, 3, 5, 6, 7, 8]);
+  // a 1/2 finala skipped (both teams out): the final is a free pass, both are placed after the match for 3rd place
+  const skipped: PlayoffTable[] = [
+    {kolo: 3, slot: 1, team1: 1, team2: 4, winner: 1},
+    {kolo: 3, slot: 2, team1: 2, team2: 3, winner: null, absent: [2, 3]},
+    {kolo: 4, slot: 1, team1: 1, team2: BYE_TEAM_ID, winner: 1},
+    {kolo: 4, slot: 2, team1: 4, team2: BYE_TEAM_ID, winner: 4},
+  ];
+  assert.deepEqual(finalPlaces(t, skipped, [1, 2, 3, 4], [5, 6]), [1, 4, 2, 3, 5, 6]);
+});
+
+test("final standings: a team that didn't play its table never ranks above a team that played that round; one that played and went home keeps its place (DECISIONS 174)", () => {
+  // playoff 8: seed 3 doesn't come to its 1/4 finala, so 6 goes on; 3 is below 5, 7 and 8, who lost theirs at the table
+  const t8 = T(2, 8);
+  const quarter: PlayoffTable[] = [
+    {kolo: 3, slot: 1, team1: 1, team2: 8, winner: 1},
+    {kolo: 3, slot: 2, team1: 4, team2: 5, winner: 4},
+    {kolo: 3, slot: 3, team1: 3, team2: 6, winner: 6, absent: [3]},
+    {kolo: 3, slot: 4, team1: 2, team2: 7, winner: 2},
+    {kolo: 4, slot: 1, team1: 1, team2: 4, winner: 1},
+    {kolo: 4, slot: 2, team1: 6, team2: 2, winner: 2},
+    {kolo: 5, slot: 1, team1: 1, team2: 2, winner: 1},
+    {kolo: 5, slot: 2, team1: 4, team2: 6, winner: 4},
+  ];
+  assert.deepEqual(finalPlaces(t8, quarter, range(1, 8), [9]), [1, 2, 4, 6, 5, 7, 8, 3, 9]);
+  // all played at the table: the 1/4 finala's losers by seed
+  const played = quarter.map((x) => ({...x, absent: undefined}));
+  assert.deepEqual(finalPlaces(t8, played, range(1, 8), [9]), [1, 2, 4, 6, 3, 5, 7, 8, 9]);
+  // a finalist that doesn't come to the final: below the match for 3rd place, whose winner is 2nd
+  const t = T(2, 4);
+  const final: PlayoffTable[] = [
+    {kolo: 3, slot: 1, team1: 1, team2: 4, winner: 1},
+    {kolo: 3, slot: 2, team1: 2, team2: 3, winner: 2},
+    {kolo: 4, slot: 1, team1: 1, team2: 2, winner: 1, absent: [2]},
+    {kolo: 4, slot: 2, team1: 4, team2: 3, winner: 3},
+  ];
+  assert.deepEqual(finalPlaces(t, final, [1, 2, 3, 4], [5]), [1, 3, 4, 2, 5]);
+  // the final played: its loser 2nd, whatever it does afterwards
+  const finalPlayed = final.map((x) => ({...x, absent: undefined}));
+  assert.deepEqual(finalPlaces(t, finalPlayed, [1, 2, 3, 4], [5]), [1, 2, 3, 4, 5]);
+  // a finalist the organizer took out before the final (a free pass for the other, nobody absent at a table): the
+  // same places as a finalist that didn't come
+  const freePass = finalPlayed.map((x) => (x.kolo === 4 && x.slot === 1 ? {...x, team2: BYE_TEAM_ID} : x));
+  assert.deepEqual(finalPlaces(t, freePass, [1, 2, 3, 4], [5]), [1, 3, 4, 2, 5]);
 });
 
 test("playoff 16: after the semi-finals the quarter-finals' losers come before the 1/8 finals' losers", () => {

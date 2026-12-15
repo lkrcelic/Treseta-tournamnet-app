@@ -7,6 +7,8 @@ import {
   glavnaLine,
   homeOpenPill,
   homePills,
+  cardKolo,
+  inKolo,
   koloLine,
   koloOf,
   koloPillOf,
@@ -22,6 +24,9 @@ import {
   stagedEndTitle,
   stagedNext,
   stagedTeamDone,
+  stagedWaiting,
+  excludedStays,
+  waitingWords,
   stageTableLabel,
   teamStageLine,
   unpaidTeam,
@@ -278,6 +283,21 @@ test("the blue card's line: the Kolo of the Swiss Kolos with Glavna or Repasaž,
   assert.equal(stageTableLabel(STAGE, 8, 1, {name: "Za 3. mjesto", best_of: 1}), "Za 3. mjesto · 1 partija");
 });
 
+test("the card's Kolo (Isključeni, slobodna runda, čekanje): a Swiss Kolo of the Swiss Kolos, a playoff round by its name, never Kolo 7/5 (DECISIONS 174)", () => {
+  assert.equal(cardKolo(STAGE, 3, 5), "Kolo 3/5");
+  assert.equal(cardKolo(STAGE, 7, 5), "1/2 finala");
+  assert.equal(cardKolo(STAGE, 8, 5), "Finale");
+  // a plain Švicarac has no stage: its Broj kola
+  assert.equal(cardKolo(null, 2, 4), "Kolo 2/4");
+});
+
+test("a table's Kolo after \"u\": u Kolu 3, u 1/2 finala, u finalu, u meču za 3. mjesto (DECISIONS 174)", () => {
+  assert.equal(inKolo("Kolo 3"), "u Kolu 3");
+  assert.equal(inKolo("1/2 finala"), "u 1/2 finala");
+  assert.equal(inKolo("Finale"), "u finalu");
+  assert.equal(inKolo("Za 3. mjesto"), "u meču za 3. mjesto");
+});
+
 test("Ispali iz Glavne: the place it dropped from, its wins and difference, the price; after the last Kolo only Repasaž's standings; none once the playoff is out", () => {
   // team 2 dropped after Kolo 3 from the 10th place of Glavna (the server counts it); team 5 after Kolo 2, from standings
   // of a later Kolo: no place
@@ -333,6 +353,46 @@ test("between the tables: the next Swiss Kolo with its standings, Playoff uskoro
   assert.deepEqual(stagedNext(started, semis, 4, 8), {kolo: "Finale", big: "Finale uskoro"});
   assert.deepEqual(stagedNext(started, semis, 1, 8), {kolo: "Za 3. mjesto", big: "Za 3. mjesto uskoro"});
   assert.equal(stagedNext(null, [], 1, 2), null);
+});
+
+test("the tournament page between the tables (Tvoja ekipa): as Početna's card says it, and Odlazimo only in the Swiss and not out of Glavna (DECISIONS 174)", () => {
+  // in Glavna after its Kolo 3 table: the next Kolo, Odlazimo
+  assert.deepEqual(stagedWaiting(STAGE, [], 1, 3, null), {text: "Vaš stol u Kolu 3 je odigran. Kolo 4 uskoro: kreće kad svi stolovi završe.", leave: true});
+  // out of Glavna after Kolo 3, not paid: Ispali iz Glavne with the price, no Odlazimo
+  const out = stagedWaiting({...STAGE, teams: STAGE.teams.map((x) => (x.team_id === 2 ? {...x, place: 10} : x))}, [], 2, 3, {wins: 2, point_difference: -77});
+  assert.deepEqual(out, {
+    text: "Ispali ste iz Glavne · 10. mjesto nakon Kola 3 · 2 pobjede, −77. Repasaž je 10 € po ekipi. Platite organizatoru i igrate dalje u Repasažu, s pobjedama i razlikom iz Glavne. Možete i kasnije, prije bilo kojeg kola.",
+    leave: false,
+  });
+  // the playoff: won its 1/4 finala, waits for the 1/2 finala, no Odlazimo; lost it: done, how far it came
+  const playoff = {...STAGE, playoff_started: true, teams: [team({team_id: 1, seed: 1}), team({team_id: 2, seed: 8})]};
+  const quarter = [{number: 6, published: true, tables: [{team1_id: 1, team2_id: 2, team1_wins: 2, team2_wins: 1, open: false, playoff: {name: "1/4 finala", best_of: 3}}]}];
+  assert.deepEqual(stagedWaiting(playoff, quarter, 1, 6, null), {text: "Vaš stol u 1/4 finala je odigran. 1/2 finala uskoro: kreće kad svi stolovi završe.", leave: false});
+  assert.deepEqual(stagedWaiting(playoff, quarter, 2, 6, null), {text: "Ispali u 1/4 finala. Turnir završava kad svi stolovi završe.", leave: false});
+});
+
+test("Tvoja ekipa between the tables: a plain Švicarac its Kolo and Odlazimo; Švicarac + playoff quiet without Odlazimo until its stages are read, then as Početna (DECISIONS 174)", () => {
+  const me = {team_id: 2};
+  assert.deepEqual(waitingWords({format: "SWISS", live_kolo: 3, me}, null), {text: "Vaš stol u Kolu 3 je odigran. Sljedeće kolo kreće kad svi stolovi završe.", leave: true});
+  assert.deepEqual(waitingWords({format: "SWISS", live_kolo: null, me}, null), {text: "Sljedeće kolo uskoro: stol će se pojaviti ovdje.", leave: true});
+  assert.deepEqual(waitingWords({format: "SWISS_PLAYOFF", live_kolo: 3, me}, null), {text: "Sljedeće kolo uskoro: stol će se pojaviti ovdje.", leave: false});
+  // read: team 2 out of Glavna after Kolo 3 (10th, its record from Glavna's row), the results' team before the page's
+  const stage = {...STAGE, glavna: [{team_id: 2, wins: 2, point_difference: -77} as TournamentStandingsItem], teams: STAGE.teams.map((x) => (x.team_id === 2 ? {...x, place: 10} : x))};
+  const results = {stage, kolos: [], standings: [], my_team_id: 2};
+  assert.deepEqual(waitingWords({format: "SWISS_PLAYOFF", live_kolo: 3, me: {team_id: 99}}, results), stagedWaiting(stage, [], 2, 3, {wins: 2, point_difference: -77}));
+  assert.match(waitingWords({format: "SWISS_PLAYOFF", live_kolo: 3, me}, results).text, /^Ispali ste iz Glavne · 10\. mjesto nakon Kola 3 · 2 pobjede, −77\./);
+});
+
+test("Isključeni ste: the Kolos that stay in the standings are the Swiss ones before it, never a playoff round (DECISIONS 174)", () => {
+  assert.equal(excludedStays(1, 5), null);
+  assert.equal(excludedStays(2, 5), "Kolo 1 ostaje u poretku.");
+  assert.equal(excludedStays(3, 5), "Kola 1 i 2 ostaju u poretku.");
+  assert.equal(excludedStays(5, 5), "Kola 1–4 ostaju u poretku.");
+  // excluded in the playoff of a tournament of 2 Kolos: its 1/2 finala (Kolo 3) or its final (Kolo 4)
+  assert.equal(excludedStays(3, 2), "Kola 1 i 2 ostaju u poretku.");
+  assert.equal(excludedStays(4, 2), "Kola 1 i 2 ostaju u poretku.");
+  // a Kolo unknown: as Kolo 1
+  assert.equal(excludedStays(null, 5), null);
 });
 
 test("Kraj turnira says the final place, or how far the team came in the playoff", () => {

@@ -13,7 +13,7 @@ import {nightLabel, nightTimeLabel} from "@/app/_lib/nights";
 import {ONE_LINE_STEPS, TWO_LINE_STEPS} from "@/app/_lib/ui/fitText";
 import {blueTitle, endCard, isTableShape, lastTournamentTable, leagueCanLeave, leagueCardState, leagueLeaveSheet, leaguePlaceRow, leaveUnder, nextKoloOf, tournamentCanLeave, tournamentCardState, tournamentPlaceRow, type BlueKind, type BlueState, type EndRecord, type PlaceRow} from "@/app/_lib/ui/blueCard";
 import {tableKolo} from "@/app/_lib/ui/livePanel";
-import {droppedCard, stagedEndTitle, stagedNext, stagedTeamDone, stageTableLabel} from "@/app/_lib/ui/tournamentStageUi";
+import {cardKolo, droppedCard, stagedEndTitle, stagedNext, stagedTeamDone, stageTableLabel} from "@/app/_lib/ui/tournamentStageUi";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {mapLinkProps} from "@/app/_ui/gathering/Gathering";
@@ -761,7 +761,7 @@ function TournamentTeamCard({
 
   if (isTableShape(state)) {
     const published = results ? results.kolos.filter((k) => k.published).length : t.live_kolo ?? t.completed_kolos;
-    const kolo = (k: number) => koloLabel([k, stage?.swiss_kolos ?? t.rounds]);
+    const kolo = (k: number) => cardKolo(stage, k, t.rounds);
     // the open table's Kolo in words: "Kolo 5/9 · Glavna", "1/4 finala · do 2 pobjede"
     const openRow = openTable && results ? results.kolos.flatMap((k) => k.tables).find((x) => x.id === openTable.roundId) : null;
     const koloText = stage && openTable?.roundNumber ? stageTableLabel(stage, openTable.roundNumber, teamId, openRow?.playoff) : null;

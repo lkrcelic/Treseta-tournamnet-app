@@ -4,6 +4,8 @@ import {Viewer} from "@/app/_lib/players/privacy";
 import {teamLabel} from "@/app/_lib/bye";
 import {noShowStep, noShowTimes, tournamentDays} from "@/app/_lib/tournamentDay";
 import {awaitingPlay} from "./attendance";
+import {formatSettingsOf} from "@/app/_lib/tournamentFormat";
+import {tableKoloNames} from "@/app/_lib/tournamentStages";
 import {syncTournament} from "./clock";
 
 // What a player's app checks on every screen on a tournament day: the question about their table (Jesu li … za
@@ -16,6 +18,10 @@ export type AttentionPrompt = {
   tournament_id: number;
   tournament_name: string;
   kolo: number;
+  // the table's Kolo and the next in words: "Kolo 3" and "Kolo 4", "1/2 finala" and "Finale", null after the last
+  // (DECISIONS 174)
+  kolo_name: string;
+  next_kolo: string | null;
   table_number: number | null;
   my_team: string;
   opponent: string;
@@ -34,6 +40,7 @@ export type AttentionNotice = {
   round_id: number;
   tournament_id: number;
   kolo: number;
+  kolo_name: string;
   table_number: number | null;
   teams: [string, string];
   organizer_phone: string | null;
@@ -54,7 +61,18 @@ export async function attentionFor(viewer: Viewer, now: Date = new Date()): Prom
 
   const tournaments = await prisma.tournament.findMany({
     where: {date: {in: today}, cancelled_at: null, tournamentTeams: {some: {team_id: {in: teamIds}}}},
-    select: {tournament_id: true, tournament_name: true, organizer_phone: true},
+    select: {
+      tournament_id: true,
+      tournament_name: true,
+      organizer_phone: true,
+      rounds: true,
+      format: true,
+      playoff_size: true,
+      repechage: true,
+      repechage_fee: true,
+      playoff_best_of: true,
+      third_place_best_of: true,
+    },
   });
   if (tournaments.length === 0) return quiet;
   for (const t of tournaments) await syncTournament(t.tournament_id, {now});
@@ -72,6 +90,7 @@ export async function attentionFor(viewer: Viewer, now: Date = new Date()): Prom
       round_number: true,
       round_date: true,
       table_number: true,
+      bracket_slot: true,
       team1_id: true,
       team2_id: true,
       open: true,
@@ -86,6 +105,11 @@ export async function attentionFor(viewer: Viewer, now: Date = new Date()): Prom
     },
   });
 
+  const tournamentOf = (t: (typeof tables)[number]) => tournaments.find((x) => x.tournament_id === t.tournamentRounds[0].tournament_id)!;
+  const names = (t: (typeof tables)[number]) => {
+    const x = tournamentOf(t);
+    return tableKoloNames({...formatSettingsOf(x), rounds: x.rounds}, t.round_number ?? 0, t.bracket_slot);
+  };
   let prompt: AttentionPrompt | null = null;
   let pollIn = DAY_S;
   for (const t of tables) {
@@ -98,12 +122,15 @@ export async function attentionFor(viewer: Viewer, now: Date = new Date()): Prom
       pollIn = Math.min(pollIn, Math.max(FAST_S, Math.ceil((times.ask.getTime() - now.getTime()) / 1000)));
       continue;
     }
-    const tournament = tournaments.find((x) => x.tournament_id === t.tournamentRounds[0].tournament_id)!;
+    const tournament = tournamentOf(t);
+    const kolo = names(t);
     prompt = {
       round_id: t.id,
       tournament_id: tournament.tournament_id,
       tournament_name: tournament.tournament_name,
       kolo: t.round_number ?? 0,
+      kolo_name: kolo.name,
+      next_kolo: kolo.next,
       table_number: t.table_number,
       my_team: mine === 1 ? t.team1.team_name : t.team2.team_name,
       opponent: teamLabel(mine === 1 ? t.team2_id : t.team1_id, mine === 1 ? t.team2.team_name : t.team1.team_name),
@@ -121,12 +148,13 @@ export async function attentionFor(viewer: Viewer, now: Date = new Date()): Prom
   const notices: AttentionNotice[] = tables
     .filter((t) => t.attendance === "SKIPPED")
     .map((t) => {
-      const tournament = tournaments.find((x) => x.tournament_id === t.tournamentRounds[0].tournament_id)!;
+      const tournament = tournamentOf(t);
       return {
         kind: "skipped" as const,
         round_id: t.id,
         tournament_id: tournament.tournament_id,
         kolo: t.round_number ?? 0,
+        kolo_name: names(t).name,
         table_number: t.table_number,
         teams: [t.team1.team_name, t.team2.team_name] as [string, string],
         organizer_phone: tournament.organizer_phone,

@@ -181,10 +181,11 @@ function Cover({label, children}: {label: string; children: React.ReactNode}) {
   );
 }
 
-function TableChip({p}: {p: {kolo: number; table_number: number | null}}) {
+// "Kolo 3 · Stol 2", a playoff table "1/2 finala · Stol 2" (DECISIONS 174)
+function TableChip({p}: {p: {kolo_name: string; table_number: number | null}}) {
   return (
     <Box component="span" sx={{alignSelf: "flex-start", px: "10px", py: "5px", borderRadius: "9px", background: color.navy, color: color.white, fontSize: 13, fontWeight: 700}}>
-      Kolo {p.kolo}
+      {p.kolo_name}
       {p.table_number != null && ` · Stol ${p.table_number}`}
     </Box>
   );
@@ -326,7 +327,9 @@ function NoShowConfirm({p, serverNow, busy, error, onConfirm, onBack}: {p: Atten
         rows={[
           {icon: <EmojiEventsRoundedIcon />, tone: "green", title: `${p.my_team} pobjeđuju`, text: `${perMatch(p)}, kao da je meč odigran.`},
           {icon: <PersonOffRoundedIcon />, tone: "red", title: `${p.opponent} ispadaju iz turnira`, text: "Ne igraju ostala kola. Odigrana kola ostaju u poretku."},
-          {icon: <HourglassTopRoundedIcon />, title: `Čekate Kolo ${p.kolo + 1}`, text: "Počinje kad svi stolovi završe."},
+          p.next_kolo
+            ? {icon: <HourglassTopRoundedIcon />, title: `Čekate ${p.next_kolo}`, text: "Počinje kad svi stolovi završe."}
+            : {icon: <HourglassTopRoundedIcon />, title: "Zadnje kolo", text: "Turnir završava kad svi stolovi završe."},
         ]}
       />
       <Box sx={{display: "flex", gap: "10px", p: "12px 14px", borderRadius: "16px", background: tint.gold[16], color: color.ink, fontSize: 14, lineHeight: 1.45, "& svg": {fontSize: 20, flex: "none", mt: "1px"}}}>

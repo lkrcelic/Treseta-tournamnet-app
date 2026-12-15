@@ -170,7 +170,9 @@ export function planStageKolo(i: StageInputs, rounds: StageRound[], number: numb
     return {number, tables: firstPlayoffTables(t, seeds, BYE_TEAM_ID), repeats: []};
   }
   const before = playoffTablesOf(rounds, number - 1);
-  const tables = before.length === 0 ? null : nextPlayoffTables(t, number, before, playoffSeedMap(t, rounds), BYE_TEAM_ID);
+  // the teams out of the tournament (a no-show at their table, Isključi, Otišli) aren't seated again (DECISIONS 174)
+  const out = new Set(i.entries.filter((e) => e.outAfter != null).map((e) => e.teamId));
+  const tables = before.length === 0 ? null : nextPlayoffTables(t, number, before, playoffSeedMap(t, rounds), BYE_TEAM_ID, out);
   if (!tables) throw new InvalidResultError(`${stage.round === 1 ? "Prva runda" : "Runda prije"} playoffa još traje: sljedeća se slaže kad svi mečevi završe.`);
   return {number, tables, repeats: []};
 }
