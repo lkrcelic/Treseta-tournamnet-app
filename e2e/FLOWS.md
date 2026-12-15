@@ -357,6 +357,8 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Stol 1/2 finala na Početnoj: 1/2 finala · do 2 pobjede, Nastavi igru, bez Odlazimo, Stol 1 · 2. partija, partije bez razlike (DECISIONS 170) | igrač | `turniri/c3-playoff.spec.ts` › Igrač za stolom 1: 1/2 finala do 2 pobjede,… |
 | Nakon 1/2 finala: pobjednik Finale uskoro, poraženi Za 3. mjesto uskoro, ekipa izvan playoffa Kraj turnira · Niste u playoffu (DECISIONS 170) | igrač | `turniri/c3-playoff.spec.ts` › Pobjednik stola 2 čeka Finale,… |
 | Poredak i rezultati turnira s playoffom: kola po imenu, crta U playoff idu prvih 4 (DECISIONS 170) | gost | `turniri/c3-playoff.spec.ts` › Poredak i rezultati: kola po imenu,… |
+| Kolo preko cijelog ekrana s repasažem: stolovi u stupcima Glavna i Repasaž, poredak se sam izmjenjuje svakih 10 s, pilula (DECISIONS 171) | admin | `turniri/c3-ekran-playoff.racunalo.spec.ts` › stolovi u dva stupca, Glavna i Repasaž,… |
+| Playoff preko cijelog ekrana: stablo s 1/2 finala uživo, Finale i za 3. mjesto s ekipom koja je prošla; Kolo 2 s crtom playoffa (DECISIONS 171) | admin | `turniri/c3-ekran-playoff.racunalo.spec.ts` › Playoff preko cijelog ekrana je stablo,… |
 | Složi i objavi Kolo 1 | admin | `turniri/c3-nedolazak.spec.ts` › admin sa Složi Kolo 1 slaže Kolo 1 spremnog turnira, objavljuje ga i svaka ekipa… |
 | Nedolazak za stol 4 / 6 (1001 : 700, zabrana) | igrač | `turniri/c3-nedolazak.spec.ts` › Nedolazak za stol: bez pitanja prije 4 minute, pitanje u… |
 | Nedolazak za stol 10 (preskok) | sustav, igrač | `turniri/c3-nedolazak.spec.ts` › stol bez igre i bez odgovora preskače se u 10. minuti, ne prije: obje ekipe ispadaju… |

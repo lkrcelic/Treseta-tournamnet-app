@@ -16,6 +16,8 @@ import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {ConfirmRemove, EditToggle, NewTableButton, PairDialog, RowActions, useTableEdits} from "@/app/league/[leagueId]/daily-standings/ui/RoundEditing";
 import {koloLine, koloOf, koloPillOf, koloTitle, nextKoloText} from "@/app/_lib/ui/tournamentStageUi";
 import {DesktopTableRow, TABLE_ROW_HEIGHT} from "@/app/league/[leagueId]/daily-standings/ui/RoundTables";
+import {koloColumns} from "@/app/_lib/ui/tournamentScreen";
+import {KoloColumns, PlayoffTree, ScreenStandings} from "./ScreenParts";
 import {buttonBase, Card, EmptyState, ErrorNote, IconCircleButton, InfoNote, LiveDot, NARROW_DESKTOP, OutlineButton, PrimaryButton, Segmented, Spinner, StandingsGrid} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import AutoAwesomeRoundedIcon from "@mui/icons-material/AutoAwesomeRounded";
@@ -653,6 +655,15 @@ export function KoloFullscreen({t, onClose}: {t: AdminTournament; onClose: (kolo
   // no Kolo out (yet): nothing to show
   if (!view) return null;
   const kolo = view.number;
+  // Švicarac + playoff (FD7–FD9): a playoff round is the playoff's tree; a Swiss Kolo's tables in Glavna's and
+  // Repasaž's columns once Repasaž plays, and the standings turning between the two
+  const stage = t.results.stage;
+  const playoffRound = !!stage?.kolos[kolo - 1]?.playoff;
+  const split = koloColumns(stage, kolo, view.tables);
+  const columns = split && {
+    glavna: rows.filter((r) => split.glavna.some((x) => x.id === r.id)),
+    repasaz: rows.filter((r) => split.repasaz.some((x) => x.id === r.id)),
+  };
   const prev = screenKoloStep(t.results.kolos, kolo, -1);
   const next = screenKoloStep(t.results.kolos, kolo, 1);
   // back on the last Kolo out, the screen follows the tournament again
@@ -684,7 +695,7 @@ export function KoloFullscreen({t, onClose}: {t: AdminTournament; onClose: (kolo
             </Box>
             <Box sx={{display: "flex", alignItems: "center", gap: "14px"}}>
               <Box component="h2" id={titleId} sx={{m: 0, fontFamily: font.display, fontSize: 38, fontWeight: 800, lineHeight: 1.05}}>
-                {t.results.stage ? koloTitle(t.results.stage, kolo) : `Kolo ${kolo} od ${t.rounds}`}
+                {stage ? `${playoffRound ? "Playoff · " : ""}${koloTitle(stage, kolo)}` : `Kolo ${kolo} od ${t.rounds}`}
               </Box>
               {/* through the Kolos out, by a click (the TV's remote too); the next Kolo published still takes over */}
               <Box sx={{flex: "none", display: "flex", gap: "8px"}}>
@@ -711,54 +722,66 @@ export function KoloFullscreen({t, onClose}: {t: AdminTournament; onClose: (kolo
             <CloseRoundedIcon />
           </IconCircleButton>
         </Box>
-        <Box sx={{flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0,3fr) minmax(0,2fr)", gap: "20px", p: "0 24px 24px"}}>
-          <Card component="section" aria-label={`Kolo ${kolo}`} sx={{minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px"}}>
-            <Box ref={areaRef} sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column"}}>
-              {rows.length === 0 ? (
-                <EmptyState>Ovo kolo nema stolova.</EmptyState>
-              ) : (
-                <Box
-                  component="ul"
-                  aria-label={`Kolo ${kolo}: ${count(rows.length, NOUN.stol)}`}
-                  sx={{
-                    listStyle: "none",
-                    m: 0,
-                    p: 0,
-                    flex: 1,
-                    minHeight: 0,
-                    overflowY: "auto",
-                    display: "grid",
-                    gridTemplateColumns: twoColumns ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1fr)",
-                    alignContent: "start",
-                    ...(twoColumns && {"& > li:nth-of-type(odd)": {borderRight: `1px solid ${color.divider}`}}),
-                  }}
-                >
-                  {rows.map((row) => (
-                    <DesktopTableRow key={row.id} t={row} dense={false} />
-                  ))}
-                </Box>
-              )}
-            </Box>
-          </Card>
-          <Card component="section" aria-label="Poredak" sx={{minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px"}}>
-            <Box sx={headCard}>
-              <Box component="h3" sx={{m: 0, fontFamily: font.display, fontSize: 24, fontWeight: 800}}>
-                Poredak
-              </Box>
-              <Box component="span" sx={{fontSize: 14, color: color.ink2}}>
-                {t.completed_kolos === 0 ? "Prije prvog kola" : `Nakon ${t.completed_kolos} od ${t.kolo_count} kola`}
-              </Box>
-            </Box>
-            {standings.length === 0 ? (
-              <EmptyState>Poredak će biti ovdje kad počne prvo kolo.</EmptyState>
+        {stage && playoffRound ? (
+          <PlayoffTree stage={stage} kolos={t.results.kolos} />
+        ) : (
+          <Box sx={{flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(0,3fr) minmax(0,2fr)", gap: "20px", p: "0 24px 24px"}}>
+            {columns ? (
+              <KoloColumns kolo={kolo} columns={columns} />
             ) : (
-              <Box sx={{flex: 1, minHeight: 0, overflowY: "auto"}}>
-                {/* every px goes to the names, so NER goes out while nobody has a draw */}
-                <StandingsGrid rows={standings} dense columns={standings.some((r) => r.draws > 0) ? ["wins", "draws", "losses"] : ["wins", "losses"]} caption={`Poredak turnira ${t.name}`} />
-              </Box>
+              <Card component="section" aria-label={`Kolo ${kolo}`} sx={{minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px"}}>
+                <Box ref={areaRef} sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column"}}>
+                  {rows.length === 0 ? (
+                    <EmptyState>Ovo kolo nema stolova.</EmptyState>
+                  ) : (
+                    <Box
+                      component="ul"
+                      aria-label={`Kolo ${kolo}: ${count(rows.length, NOUN.stol)}`}
+                      sx={{
+                        listStyle: "none",
+                        m: 0,
+                        p: 0,
+                        flex: 1,
+                        minHeight: 0,
+                        overflowY: "auto",
+                        display: "grid",
+                        gridTemplateColumns: twoColumns ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1fr)",
+                        alignContent: "start",
+                        ...(twoColumns && {"& > li:nth-of-type(odd)": {borderRight: `1px solid ${color.divider}`}}),
+                      }}
+                    >
+                      {rows.map((row) => (
+                        <DesktopTableRow key={row.id} t={row} dense={false} />
+                      ))}
+                    </Box>
+                  )}
+                </Box>
+              </Card>
             )}
-          </Card>
-        </Box>
+            {stage ? (
+              <ScreenStandings t={t} />
+            ) : (
+              <Card component="section" aria-label="Poredak" sx={{minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px"}}>
+                <Box sx={headCard}>
+                  <Box component="h3" sx={{m: 0, fontFamily: font.display, fontSize: 24, fontWeight: 800}}>
+                    Poredak
+                  </Box>
+                  <Box component="span" sx={{fontSize: 14, color: color.ink2}}>
+                    {t.completed_kolos === 0 ? "Prije prvog kola" : `Nakon ${t.completed_kolos} od ${t.kolo_count} kola`}
+                  </Box>
+                </Box>
+                {standings.length === 0 ? (
+                  <EmptyState>Poredak će biti ovdje kad počne prvo kolo.</EmptyState>
+                ) : (
+                  <Box sx={{flex: 1, minHeight: 0, overflowY: "auto"}}>
+                    {/* every px goes to the names, so NER goes out while nobody has a draw */}
+                    <StandingsGrid rows={standings} dense columns={standings.some((r) => r.draws > 0) ? ["wins", "draws", "losses"] : ["wins", "losses"]} caption={`Poredak turnira ${t.name}`} />
+                  </Box>
+                )}
+              </Card>
+            )}
+          </Box>
+        )}
       </Box>
     </Dialog>
   );

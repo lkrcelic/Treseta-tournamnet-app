@@ -37,6 +37,11 @@ export async function setRepechage(a: Admin, id: number, teamId: number, on: boo
   await ok(await a.patch(`${admin(id)}/teams/${teamId}`, {data: {repechage: on}}), `Repasaž ${on ? "uključen" : "isključen"} ekipi ${teamId}`);
 }
 
+// Objavi for a Kolo waiting as a draft (Kolo 3 of the seeded tournament), through its route
+export async function publishKolo(a: Admin, id: number, kolo: number) {
+  await ok(await a.post(`${admin(id)}/kola/${kolo}/publish`), `Objavi Kolo ${kolo}`);
+}
+
 // The teams a Kolo's tables seat (not the bye, team 0)
 export async function seatedIn(db: Db, id: number, kolo: number): Promise<number[]> {
   return (await koloTables(db, id, kolo)).flatMap((r) => [r.team1_id, r.team2_id]).filter((x) => x !== 0).sort((x, y) => x - y);
