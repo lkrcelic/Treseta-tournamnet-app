@@ -52,7 +52,7 @@ import {
 } from "@/app/_ui/sp";
 import {BackPill} from "@/app/_ui/sp/BackPill";
 import {LeagueStandingsBody} from "@/app/_ui/league/LeagueStandingsBody";
-import {dailyTabBackLabel, dailyTabFixed, dailyTabFromQuery, dailyTabQuery, dailyTabs, OVERALL_TAB} from "@/app/_lib/ui/dailyTabs";
+import {dailyTabBackLabel, dailyTabFixed, dailyTabFromQuery, dailyTabOnDate, dailyTabQuery, dailyTabs, OVERALL_TAB} from "@/app/_lib/ui/dailyTabs";
 import {DesktopTableRow, PhoneRoundTables, TABLE_ROW_HEIGHT, TableTarget} from "@/app/league/[leagueId]/daily-standings/ui/RoundTables";
 import {ConfirmRemove, EditToggle, NewTableButton, PairDialog, PairSheet, RoundAdmin, RowActions, useTableEdits} from "@/app/league/[leagueId]/daily-standings/ui/RoundEditing";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
@@ -101,7 +101,6 @@ export default function DailyStandings() {
   // another date or tab
   const highlightTeamId = highlightParam(searchParams.get("team"));
   const teamQuery = highlightTeamId != null ? `&team=${highlightTeamId}` : "";
-  const goDate = (d: string | null) => d && router.router.replace(`/league/${leagueId}/daily-standings?date=${d}${teamQuery}`);
 
   // a night played at two places: Sve, or one place's teams and tables (LOCATIONS_PLAN.md, decision 17)
   const leagueNights = useLeagueNights(leagueId);
@@ -158,6 +157,8 @@ export default function DailyStandings() {
     // the tab is in the address, so Back from a table (or a team) comes back to it
     if (date) replaceAddress(`/league/${leagueId}/daily-standings?date=${date}${dailyTabQuery(k)}${teamQuery}`);
   };
+  // another date: Ukupni poredak stays open on it (the season table after that night), a Kolo goes back to the night's table
+  const goDate = (d: string | null) => d && router.router.replace(`/league/${leagueId}/daily-standings?date=${d}${dailyTabQuery(dailyTabOnDate(tab))}${teamQuery}`);
   // the name a Team or table page opened from here shows on its back pill: "‹ Kolo 3" from a round's tab
   const nav = useNavStack(dailyTabBackLabel(tab));
   // the admin's phone keeps its own top row (Back, Osvježi, editing)
@@ -166,7 +167,8 @@ export default function DailyStandings() {
   // table from here
   const tabs: TabItem<number>[] = dailyTabs(roundNumbers, roundsLive);
   const overall = tab === OVERALL_TAB;
-  const season = useLeagueStandings(overall ? leagueId : null);
+  // the season table as it was after the night shown, so the date arrows move it with the night's table and Kolos
+  const season = useLeagueStandings(overall ? leagueId : null, date || null);
   const seasonRows = useMemo(() => toStandingsRows(season.standings, {myTeamNames, highlightTeamId, conferenceOf: conferences.of}), [season.standings, myTeamNames, highlightTeamId, conferences]);
   const seasonScroller = useScrollMemory("daily-overall");
   const leagueName = leagues.find((l) => l.id === leagueId)?.name ?? "";

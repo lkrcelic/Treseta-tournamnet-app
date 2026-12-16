@@ -39,3 +39,9 @@ export function dailyTabBackLabel(tab: number): string {
 export function dailyTabFixed(tab: number, highlightTeamId: number | null): boolean {
   return tab !== 0 || highlightTeamId != null;
 }
+
+// The tab another date opens on (the date arrows): Ukupni poredak stays, showing the season table as it was after that
+// night; a Kolo's tab goes back to the night's table, as that night's Kolos are others
+export function dailyTabOnDate(tab: number): number {
+  return tab === OVERALL_TAB ? OVERALL_TAB : 0;
+}

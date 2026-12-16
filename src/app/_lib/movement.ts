@@ -40,24 +40,66 @@ export function rankMovement(
   );
 }
 
-// The season table as it was after a night (YYYY-MM-DD), from the league's closed tables (leagueTables): each team's
-// tables played on or before it (a table without a date counts as earlier, as in TeamScore), its points by
-// leaguePoints and its difference. The bye gets no row. The same numbers as standingsUntil's SQL and TeamScore
-// (db/standings.test.ts), without reading the season a second time (#98).
-export function totalsUntil(
-  tables: (LeagueTable & {round_date: string | null})[],
-  night: string
-): Map<number, Omit<TeamTotals, "team_id" | "name">> {
-  const totals = new Map<number, Omit<TeamTotals, "team_id" | "name">>();
+// A team's season record after a night: its numbers (TeamTotals) and the tables it won, drew and lost, as TeamScore
+// counts them (update_team_score: a table is won when the team won more of its matches)
+export type TeamRecord = Omit<TeamTotals, "team_id" | "name"> & {wins: number; draws: number; losses: number};
+
+type DatedTable = LeagueTable & {round_date: string | null};
+
+const played = (t: DatedTable, night: string) => t.round_date == null || t.round_date <= night;
+
+// The season record of each team after a night (YYYY-MM-DD), from the league's closed tables (leagueTables): its
+// tables played on or before it (a table without a date counts as earlier, as in TeamScore). The bye gets no row.
+export function recordsUntil(tables: DatedTable[], night: string): Map<number, TeamRecord> {
+  const records = new Map<number, TeamRecord>();
   const add = (team_id: number, won: number, lost: number, diff: number) => {
     if (team_id === BYE_TEAM_ID) return;
-    const t = totals.get(team_id) ?? {rounds_played: 0, score: 0, point_difference: 0};
-    totals.set(team_id, {rounds_played: t.rounds_played + 1, score: t.score + leaguePoints(won, lost), point_difference: t.point_difference + diff});
+    const t = records.get(team_id) ?? {rounds_played: 0, score: 0, point_difference: 0, wins: 0, draws: 0, losses: 0};
+    records.set(team_id, {
+      rounds_played: t.rounds_played + 1,
+      score: t.score + leaguePoints(won, lost),
+      point_difference: t.point_difference + diff,
+      wins: t.wins + (won > lost ? 1 : 0),
+      draws: t.draws + (won === lost ? 1 : 0),
+      losses: t.losses + (won < lost ? 1 : 0),
+    });
   };
   for (const t of tables) {
-    if (t.round_date != null && t.round_date > night) continue;
+    if (!played(t, night)) continue;
     add(t.team1_id, t.team1_wins, t.team2_wins, t.diff);
     add(t.team2_id, t.team2_wins, t.team1_wins, -t.diff);
   }
-  return totals;
+  return records;
+}
+
+// The season table as it was after a night (YYYY-MM-DD): recordsUntil's points, difference and tables played. The
+// same numbers as standingsUntil's SQL and TeamScore (db/standings.test.ts), without reading the season a second time
+// (#98).
+export function totalsUntil(tables: DatedTable[], night: string): Map<number, Omit<TeamTotals, "team_id" | "name">> {
+  return new Map(Array.from(recordsUntil(tables, night), ([team_id, {rounds_played, score, point_difference}]) => [team_id, {rounds_played, score, point_difference}]));
+}
+
+// Ukupni poredak as it was after an earlier night of the league (Dnevni poredak's first tab, on that night): the
+// league's teams (each with its name; the ones without a table by then with zeros) with their records by then, in the
+// league's order with the head-to-head of the tables played by then, and the +/− since the league's night before it
+// (none on its first night). nights: the league's nights in date order.
+export function seasonAfterNight<R extends {team_id: number; team: {team_name: string}}>(
+  teams: R[],
+  tables: DatedTable[],
+  nights: string[],
+  night: string
+): {rows: (R & TeamRecord & {movement: number | null})[]; show: boolean; since: string | null} {
+  const records = recordsUntil(tables, night);
+  const zero: TeamRecord = {rounds_played: 0, score: 0, point_difference: 0, wins: 0, draws: 0, losses: 0};
+  const numbers = (r: R & TeamRecord): TeamTotals => ({team_id: r.team_id, name: r.team.team_name, score: r.score, point_difference: r.point_difference, rounds_played: r.rounds_played});
+  const ranked = rankLeague(
+    teams.map((t) => ({...t, ...zero, ...records.get(t.team_id)})),
+    numbers,
+    tables.filter((t) => played(t, night))
+  );
+  // the league was still on then: the +/− from its night before (movementShown), as Ukupni poredak showed it that night
+  const {show, since} = movementShown(nights.filter((n) => n <= night), false);
+  if (!show || since == null) return {rows: ranked.map((r) => ({...r, movement: null})), show: false, since: null};
+  const movement = rankMovement(ranked.map(numbers), totalsUntil(tables, since), tables.filter((t) => played(t, since)));
+  return {rows: ranked.map((r) => ({...r, movement: movement.get(r.team_id) ?? null})), show: true, since};
 }

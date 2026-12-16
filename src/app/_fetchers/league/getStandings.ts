@@ -1,7 +1,8 @@
 import {apiFetch, responseErrorMessage} from "@/app/_fetchers/errorMessage";
 
-export async function getLeagueStandingsAPI(leagueId: number): Promise<unknown> {
-  const response = await apiFetch(`/api/leagues/${leagueId}/standings`);
+// night (YYYY-MM-DD): Ukupni poredak as it was after that night; left out, as it is now
+export async function getLeagueStandingsAPI(leagueId: number, night?: string | null): Promise<unknown> {
+  const response = await apiFetch(`/api/leagues/${leagueId}/standings${night ? `?date=${night}` : ""}`);
 
   if (!response.ok) {
     throw new Error(await responseErrorMessage(response, "Poredak se nije učitao."));

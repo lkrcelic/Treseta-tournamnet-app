@@ -4,8 +4,8 @@ import {prisma} from "@/app/_lib/prisma";
 import {finishOngoingMatch} from "@/app/_lib/service/match/finishOngoingMatch";
 import {closeRound} from "@/app/_lib/service/round/finish";
 import {createByeMatches} from "@/app/_lib/service/round/insertPairRounds";
-import {getLeagueStandings, leagueTables, standingsUntil} from "@/app/_lib/service/league/getStandings";
-import {totalsUntil} from "@/app/_lib/movement";
+import {getLeagueStandings, getLeagueStandingsWithMovement, leagueTables, standingsUntil} from "@/app/_lib/service/league/getStandings";
+import {recordsUntil, totalsUntil} from "@/app/_lib/movement";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 
@@ -111,4 +111,41 @@ test("getLeagueStandings: points, then the difference, and a team that hasn't pl
     [C, 1, -87],
     [F, 0, 0],
   ]);
+});
+
+test("Ukupni poredak after an earlier night (Dnevni poredak's first tab): that night's numbers, and the last night's is the table now", async () => {
+  const [A, B, C, D, E, F] = teams;
+  // recordsUntil counts a won, drawn and lost table as update_team_score does
+  const records = recordsUntil(await leagueTables(leagueId), night2);
+  const scores = await prisma.teamScore.findMany({where: {league_id: leagueId, team_id: {not: BYE_TEAM_ID}}, select: {team_id: true, wins: true, draws: true, losses: true}});
+  for (const {team_id, ...wdl} of scores) {
+    const r = records.get(team_id)!;
+    assert.deepEqual({wins: r.wins, draws: r.draws, losses: r.losses}, wdl, `team ${team_id}`);
+  }
+
+  // after night 1 (night 2's tables not counted): A 2 and 802, E 2 and 602 (the bye), D and C a draw each, F with
+  // zeros above B's loss; no +/− on the league's first night
+  const then = await getLeagueStandingsWithMovement(leagueId, night1);
+  assert.deepEqual(then.standings.map((r) => [r.team_id, r.score, r.point_difference, r.wins, r.draws, r.losses]), [
+    [A, 2, 802, 1, 0, 0],
+    [E, 2, 602, 1, 0, 0],
+    [D, 1, 100, 0, 1, 0],
+    [C, 1, -100, 0, 1, 0],
+    [F, 0, 0, 0, 0, 0],
+    [B, 0, -802, 0, 0, 1],
+  ]);
+  assert.deepEqual([then.showMovement, then.movementSince], [false, null]);
+  assert.deepEqual(Object.fromEntries(then.standings.map((r) => [r.team_id, {rounds_played: r.rounds_played, score: r.score, point_difference: r.point_difference}]).filter(([, t]) => (t as {rounds_played: number}).rounds_played > 0)), Object.fromEntries(await standingsUntil(leagueId, night1)));
+
+  // the league's last night is the table now
+  const now = await getLeagueStandingsWithMovement(leagueId);
+  assert.deepEqual(await getLeagueStandingsWithMovement(leagueId, night2), now);
+  assert.deepEqual(now.standings.map((r) => r.team_id), (await getLeagueStandings(leagueId)).map((r) => r.team_id));
+
+  // a league that is over (its end date behind us) has no +/− (DECISIONS 104), and its last night reads as the table
+  // now, without it; an earlier night still has the +/− it had then (none here: night 1 is the first)
+  await prisma.league.update({where: {league_id: leagueId}, data: {end_date: new Date(`${night2}T00:00:00Z`)}});
+  const over = await getLeagueStandingsWithMovement(leagueId, night2);
+  assert.deepEqual([over.showMovement, over.movementSince], [false, null]);
+  assert.deepEqual(over, await getLeagueStandingsWithMovement(leagueId));
 });

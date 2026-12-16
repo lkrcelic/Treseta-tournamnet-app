@@ -3,7 +3,7 @@ import {Prisma, TeamScore} from "@prisma/client";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import {leaguesEnded} from "@/app/_lib/service/league/ended";
 import {LEAGUE_DRAW_POINTS, LEAGUE_WIN_POINTS, LeagueRow, LeagueTable, needsHeadToHead, rankLeague} from "@/app/_lib/leagueOrder";
-import {movementShown, rankMovement, TeamTotals, totalsUntil} from "@/app/_lib/movement";
+import {movementShown, rankMovement, seasonAfterNight, TeamTotals, totalsUntil} from "@/app/_lib/movement";
 import {getRoundDatesByLeagueId} from "@/app/_lib/service/league/getRoundDatesById";
 
 export type LeagueStandingsRow = Omit<TeamScore, "id"> & {id: number | null; team: {team_name: string}};
@@ -92,7 +92,9 @@ export type LeagueStandingsWithMovement = {
 
 const isoDate = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 
-export async function getLeagueStandingsWithMovement(league_id: number): Promise<LeagueStandingsWithMovement> {
+// night (YYYY-MM-DD): the table as it was after that night (Dnevni poredak's Ukupni poredak on an earlier night,
+// seasonAfterNight); left out, or the league's last night or later, the table now.
+export async function getLeagueStandingsWithMovement(league_id: number, night?: string | null): Promise<LeagueStandingsWithMovement> {
   const [unordered, tables, nights, league] = await Promise.all([
     standingsRows(league_id),
     leagueTables(league_id),
@@ -102,6 +104,11 @@ export async function getLeagueStandingsWithMovement(league_id: number): Promise
       select: {end_date: true, nights: {select: {night: true}, orderBy: {night: "desc"}, take: 1}},
     }),
   ]);
+  const last = nights[nights.length - 1];
+  if (night && last && night < last) {
+    const then = seasonAfterNight(unordered, tables, nights, night);
+    return {standings: then.rows, showMovement: then.show, movementSince: then.since};
+  }
   const rows = rankLeague(unordered, numbersOf, tables);
   // over once its last night is (DECISIONS 104): then the +/− goes
   const ended = (await leaguesEnded([{league_id, end_date: isoDate(league?.end_date), last_night: isoDate(league?.nights[0]?.night)}])).get(league_id) ?? false;

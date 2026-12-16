@@ -105,7 +105,8 @@ export function useDailyData(leagueId: MaybeLeague, date: string | null, slot: n
 
 // Season table of a league, with its +/− since the league's previous night (movement: whether it is shown and from
 // which night)
-export function useLeagueStandings(leagueId: MaybeLeague) {
+// night: the table as it was after that night (Dnevni poredak's Ukupni poredak); left out, as it is now
+export function useLeagueStandings(leagueId: MaybeLeague, night?: string | null) {
   const [standings, setStandings] = useState<StandingsItem[] | null>(null);
   const [movement, setMovement] = useState<StandingsMovement>(NO_MOVEMENT);
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +118,7 @@ export function useLeagueStandings(leagueId: MaybeLeague) {
     setMovement(NO_MOVEMENT);
     setError(null);
     if (leagueId == null) return;
-    getLeagueStandingsAPI(leagueId)
+    getLeagueStandingsAPI(leagueId, night)
       .then((data) => {
         if (cancelled) return;
         const {items, movement} = readLeagueStandings(data);
@@ -130,7 +131,7 @@ export function useLeagueStandings(leagueId: MaybeLeague) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, nonce]);
+  }, [leagueId, night, nonce]);
 
   return {standings, movement, loading: standings == null && !error, error, reload: () => setNonce((n) => n + 1)};
 }
