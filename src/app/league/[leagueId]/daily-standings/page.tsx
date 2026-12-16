@@ -17,7 +17,7 @@ import useStartGame from "@/app/_hooks/useStartGame";
 import {useLeagueSponsors} from "@/app/_hooks/useSponsors";
 import LiveRoundSponsors from "@/app/_ui/sponsors/LiveRoundSponsors";
 import useAuthStore from "@/app/_store/authStore";
-import {useDailyData, useRoundDates} from "@/app/_hooks/useStandings";
+import {useDailyData, useLeagueStandings, useRoundDates} from "@/app/_hooks/useStandings";
 import {leagueNightString} from "@/app/_lib/dates";
 import {ConferenceOf} from "@/app/_lib/conferences";
 import {highlightParam, inConference, nightMedalsUp, splitPodium, standingsTeamHref, toStandingsRows} from "@/app/_lib/ui/standings";
@@ -51,6 +51,8 @@ import {
   tabPanelProps,
 } from "@/app/_ui/sp";
 import {BackPill} from "@/app/_ui/sp/BackPill";
+import {LeagueStandingsBody} from "@/app/_ui/league/LeagueStandingsBody";
+import {dailyTabBackLabel, dailyTabFixed, dailyTabFromQuery, dailyTabQuery, dailyTabs, OVERALL_TAB} from "@/app/_lib/ui/dailyTabs";
 import {DesktopTableRow, PhoneRoundTables, TABLE_ROW_HEIGHT, TableTarget} from "@/app/league/[leagueId]/daily-standings/ui/RoundTables";
 import {ConfirmRemove, EditToggle, NewTableButton, PairDialog, PairSheet, RoundAdmin, RowActions, useTableEdits} from "@/app/league/[leagueId]/daily-standings/ui/RoundEditing";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
@@ -135,8 +137,8 @@ export default function DailyStandings() {
 
   // tab 0 is the night's table, then one tab per round; the desktop opens on the round being played,
   // or on ?round= (coming back from a table's scorepad); opened for a team, on the night's table where it is highlighted
-  const roundParam = Number(searchParams.get("round")) || 0;
-  const tabFixed = roundParam > 0 || highlightTeamId != null;
+  const roundParam = dailyTabFromQuery({tab: searchParams.get("tab"), round: searchParams.get("round")});
+  const tabFixed = dailyTabFixed(roundParam, highlightTeamId);
   const [tabPicked, setTab] = useState(roundParam);
   const [tabTouched, setTabTouched] = useState(tabFixed);
   useEffect(() => {
@@ -154,13 +156,33 @@ export default function DailyStandings() {
     setTab(k);
     setTabTouched(true);
     // the tab is in the address, so Back from a table (or a team) comes back to it
-    if (date) replaceAddress(`/league/${leagueId}/daily-standings?date=${date}${k ? `&round=${k}` : ""}${teamQuery}`);
+    if (date) replaceAddress(`/league/${leagueId}/daily-standings?date=${date}${dailyTabQuery(k)}${teamQuery}`);
   };
   // the name a Team or table page opened from here shows on its back pill: "‹ Kolo 3" from a round's tab
-  const nav = useNavStack(tab ? `Kolo ${tab}` : "Dnevni poredak");
+  const nav = useNavStack(dailyTabBackLabel(tab));
   // the admin's phone keeps its own top row (Back, Osvježi, editing)
   const fromTeam = highlightTeamId != null && signedIn && !adminPhone;
-  const tabs: TabItem<number>[] = [{key: 0, label: "Tablica okupljanja"}, ...roundNumbers.map((n) => ({key: n, label: `Kolo ${n}`, live: roundsLive(n)}))];
+  // Ukupni poredak first, on every night: anyone who opened a night (a player outside the league too) reads the season
+  // table from here
+  const tabs: TabItem<number>[] = dailyTabs(roundNumbers, roundsLive);
+  const overall = tab === OVERALL_TAB;
+  const season = useLeagueStandings(overall ? leagueId : null);
+  const seasonRows = useMemo(() => toStandingsRows(season.standings, {myTeamNames, highlightTeamId, conferenceOf: conferences.of}), [season.standings, myTeamNames, highlightTeamId, conferences]);
+  const seasonScroller = useScrollMemory("daily-overall");
+  const leagueName = leagues.find((l) => l.id === leagueId)?.name ?? "";
+  const seasonTable = (desktop: boolean) => (
+    <LeagueStandingsBody
+      desktop={desktop}
+      rows={seasonRows}
+      movement={season.movement}
+      loading={season.loading || !conferences.ready}
+      error={season.error}
+      onRetry={season.reload}
+      leagueName={leagueName}
+      rowHref={signedIn ? standingsTeamHref : undefined}
+      scrollRef={seasonScroller.ref}
+    />
+  );
   const roundRows = useMemo(
     () => toTableRows(nightTables.filter((r) => r.round_number === tab), myTeamNames, conferences.of),
     [nightTables, tab, myTeamNames, conferences]
@@ -179,7 +201,7 @@ export default function DailyStandings() {
   const placeName = place != null && nightPlaces ? nightPlaces[place - 1] : null;
   // a table's edits know its place; in Sve on a two-place night the tables are edited from their place's view
   const editable = !nightPlaces || place != null;
-  const placeSwitch = nightPlaces && !loadErrorOf(datesError, daily.error) && (
+  const placeSwitch = nightPlaces && !overall && !loadErrorOf(datesError, daily.error) && (
     <LocationFilter
       places={nightPlaces}
       value={place}
@@ -237,7 +259,7 @@ export default function DailyStandings() {
         right={
           <>
             <LeagueMenuButton leagues={leagues} value={leagueId} onChange={changeLeague} />
-            {tabs.length > 1 && <HeaderTabs items={tabs} value={tab} onChange={pickTab} />}
+            <HeaderTabs items={tabs} value={tab} onChange={pickTab} />
             {arrows}
           </>
         }
@@ -246,7 +268,9 @@ export default function DailyStandings() {
         <Box {...tabPanelProps("daily", tab)} sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "20px"}}>
           {placeSwitch}
           {tab === 0 && !nightPlaces && !loadError && !noNights && <ConferenceFilter conferences={conferences.conferences} value={conf} onChange={setConf} sx={{flex: "none"}} />}
-          {loadError ? (
+          {overall ? (
+            seasonTable(true)
+          ) : loadError ? (
             <ErrorNote onRetry={datesError ? reloadDates : daily.reload}>{loadError}</ErrorNote>
           ) : noNights ? (
             <Card>
@@ -304,11 +328,13 @@ export default function DailyStandings() {
         {arrows}
       </Box>
       {placeSwitch}
-      {tabs.length > 1 && <PillTabs items={tabs} value={tab} onChange={pickTab} label="Prikaz" idPrefix="daily" />}
+      <PillTabs items={tabs} value={tab} onChange={pickTab} label="Prikaz" idPrefix="daily" />
       {tab === 0 && !nightPlaces && !loadError && !noNights && <ConferenceFilter conferences={conferences.conferences} value={conf} onChange={setConf} sx={{flex: "none"}} />}
 
       <Box {...tabPanelProps("daily", tab)} sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "14px"}}>
-        {loadError ? (
+        {overall ? (
+          seasonTable(false)
+        ) : loadError ? (
           <ErrorNote onRetry={datesError ? reloadDates : daily.reload}>{loadError}</ErrorNote>
         ) : noNights ? (
           <Card>

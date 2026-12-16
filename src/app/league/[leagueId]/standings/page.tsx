@@ -11,31 +11,23 @@ import useNavStack from "@/app/_hooks/useNavStack";
 import useShortWindow from "@/app/_hooks/useShortWindow";
 import {useLeagueStandings} from "@/app/_hooks/useStandings";
 import {leagueStatusLine} from "@/app/_lib/ui/profiles";
-import {highlightParam, inConference, splitPodium, standingsTeamHref, toStandingsRows} from "@/app/_lib/ui/standings";
+import {highlightParam, inConference, standingsTeamHref, toStandingsRows} from "@/app/_lib/ui/standings";
 import {color} from "@/app/_styles/tokens";
 import {ConferenceFilter} from "@/app/_ui/league/ConferenceFilter";
 import {
-  Card,
   DesktopShell,
   Display,
-  EmptyState,
-  ErrorNote,
   IconCircleButton,
   LeagueEyebrowButton,
   LeagueMenuButton,
-  LoadingRows,
-  MovementNote,
-  Podium,
   PrimaryButton,
   Screen,
-  ScrollCard,
   scrollIntoMiddle,
   PageBar,
   ActionBar,
-  StandingsGrid,
-  StandingsRows,
 } from "@/app/_ui/sp";
 import {DesktopFrame} from "@/app/_ui/profiles/PageParts";
+import {LeagueStandingsBody} from "@/app/_ui/league/LeagueStandingsBody";
 import ChevronLeftRoundedIcon from "@mui/icons-material/ChevronLeftRounded";
 import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
 import useAuthStore from "@/app/_store/authStore";
@@ -80,7 +72,6 @@ function LeagueStandings() {
   const rows = useMemo(() => inConference(allRows, conf), [allRows, conf]);
   // the +/− is the whole league's change of place: a conference's view (ranked from 1) doesn't show it
   const movement = conf == null ? leagueMovement : {...leagueMovement, show: false};
-  const {podium, rest} = splitPodium(rows);
   const leagueName = leagues.find((l) => l.id === leagueId)?.name ?? "";
   const tableName = confName ? `${leagueName} · ${confName}` : leagueName;
   const filter = !error && <ConferenceFilter conferences={conferences.conferences} value={conf} onChange={setConf} sx={{flex: "none"}} />;
@@ -117,64 +108,20 @@ function LeagueStandings() {
     scrollIntoMiddle(row, box, pinned?.offsetHeight ?? 0);
   }, [highlightTeamId, leagueId, isDesktop, loading, rows, scroller]);
 
-  const content = (desktop: boolean) => {
-    if (error) return <ErrorNote onRetry={reload}>{error}</ErrorNote>;
-    // the conferences too, so the rows don't show up without their dots first
-    if (loading || !conferences.ready) {
-      return desktop ? (
-        <Card sx={{flex: 1, overflow: "hidden"}}>
-          <LoadingRows rows={10} height={56} />
-        </Card>
-      ) : (
-        <ScrollCard>
-          <LoadingRows rows={8} />
-        </ScrollCard>
-      );
-    }
-    if (rows.length === 0) {
-      return (
-        <Card>
-          <EmptyState>{conf ? "Ova konferencija još nema ekipa." : "Još nema rezultata u ovoj ligi."}</EmptyState>
-        </Card>
-      );
-    }
-    if (desktop) {
-      // the +/− (since the league's previous night) is the last column, a pill on the podium and a note under the
-      // table, which stays put while the rows scroll
-      const grid = (
-        <StandingsGrid
-          rows={podium.length ? rest : rows}
-          columns={["played", "wins", "draws", "losses"]}
-          showLive={false}
-          showMovement={movement.show}
-          caption={`Ukupni poredak: ${tableName}`}
-          rowHref={rowHref}
-        />
-      );
-      return (
-        <>
-          <Podium rows={podium} showMovement={movement.show} rowHref={rowHref} />
-          {movement.show && movement.since ? (
-            <Card sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden", borderRadius: "24px"}}>
-              <Box ref={scroller.ref} sx={{flex: 1, minHeight: 0, overflowY: "auto"}}>
-                {grid}
-              </Box>
-              <MovementNote since={movement.since} />
-            </Card>
-          ) : (
-            <Card ref={scroller.ref} sx={{flex: 1, minHeight: 0, overflowY: "auto", borderRadius: "24px"}}>
-              {grid}
-            </Card>
-          )}
-        </>
-      );
-    }
-    return (
-      <ScrollCard ref={scroller.ref} aria-label={`Ukupni poredak: ${tableName}`}>
-        <StandingsRows rows={podium.length ? rest : rows} podium={podium} withPlayed head showMovement={movement.show} rowHref={rowHref} />
-      </ScrollCard>
-    );
-  };
+  const content = (desktop: boolean) => (
+    <LeagueStandingsBody
+      desktop={desktop}
+      rows={rows}
+      movement={movement}
+      loading={loading || !conferences.ready}
+      error={error}
+      onRetry={reload}
+      leagueName={tableName}
+      emptyText={conf ? "Ova konferencija još nema ekipa." : undefined}
+      rowHref={rowHref}
+      scrollRef={scroller.ref}
+    />
+  );
 
   // the league's name over the title (13d), once the list is in
   const eyebrow = settled ? leagueName || "\u00a0" : "\u00a0";
