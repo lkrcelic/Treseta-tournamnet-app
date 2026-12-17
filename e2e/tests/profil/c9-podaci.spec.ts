@@ -225,8 +225,9 @@ test("Odjava: the phone is logged out, the profile asks for Prijava, and the old
   await page.getByRole("button", {name: "Odjava"}).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("button", {name: "Prijavi se"})).toBeVisible();
+  // Prijava keeps the way back to the profile (Gost i poziv's ?next=, as Bela's)
   await page.goto("/profile");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
 
   // the session behind the old cookie is gone, not only the cookie: put back, it logs nobody in
   await page.context().addCookies(login);

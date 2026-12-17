@@ -114,7 +114,7 @@ for (const {choice, from, partner, other} of CASES) {
     // the player in Igračići with no photo in its data
     const guest = await as("guest");
     await guest.goto(`/players/${me.id}`);
-    await expect(guest).toHaveURL(/\/login$/);
+    await expect(guest).toHaveURL(new RegExp(`/login\\?next=%2Fplayers%2F${me.id}$`));
     await expect(guest.getByRole("button", {name: "Prijavi se"})).toBeVisible();
     expect(await statusFor(guest, url)).toBe(401);
     await guest.goto(`/turniri/${tournament}/ekipe`);

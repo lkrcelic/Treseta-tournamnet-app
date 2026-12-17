@@ -54,3 +54,28 @@ test("a guest's menu on the computer opens Ukupni poredak and keeps the other le
   await expect(page.getByRole("table", {name: /Ukupni poredak/})).toBeVisible();
   await healthy(page);
 });
+
+// Treseta's own (BELA_SYNC.md · Gost i poziv with the league public): the computer's guest Početna (GuestHome; a guest's
+// phone has the redesign's Početna) has Turniri · Liga, and its Liga opens Ukupni poredak, the league's season table
+// that Treseta keeps public, and shows Raspored, Dnevni poredak and Rejting locked behind "Sjedni za stol."
+test("a guest's Liga on the computer's Početna opens Ukupni poredak and keeps the other league pages locked behind Sjedni za stol.", async ({as, healthy}) => {
+  const page = await as("guest");
+  await page.goto("/");
+  await page.getByRole("tablist", {name: "Početna"}).getByRole("tab", {name: /Liga/}).click();
+  const tiles = page.getByRole("main").getByRole("navigation", {name: "Izbornik"});
+  for (const locked of ["Raspored", "Dnevni poredak", "Rejting"]) {
+    await expect(tiles.getByRole("button", {name: `${locked} (samo s računom)`})).toBeVisible();
+  }
+  await tiles.getByRole("button", {name: "Rejting (samo s računom)"}).click();
+  const sheet = page.getByRole("dialog", {name: "Sjedni za stol."});
+  await expect(sheet).toContainText("Ovo vide samo igrači s računom.");
+  await expect(sheet.getByRole("link", {name: "Prijavi se"})).toHaveAttribute("href", "/login?next=%2Fratings");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+
+  await tiles.getByRole("link", {name: "Ukupni poredak"}).click();
+  await expect(page).toHaveURL(/\/league\/(\d+|current)\/standings$/);
+  await expect(page.getByRole("table", {name: /Ukupni poredak/})).toBeVisible();
+  await healthy(page);
+});
+

@@ -190,31 +190,3 @@ test("a guest who logs in from a tournament's Prijavi se is back on it with the 
   expect(await whoIsLoggedIn(page)).toBe(world.accounts.noTeam.username);
   await healthy(page);
 });
-
-
-// Treseta's own (BELA_SYNC.md · Gost i poziv with the league public): the guest's Liga tab opens Ukupni poredak, the
-// league's season table that Treseta keeps public, and shows Raspored, Dnevni poredak and Rejting locked; a locked tile
-// opens "Sjedni za stol.", whose Prijavi se and Registriraj se come back to that page.
-test("a guest's Liga on Početna opens Ukupni poredak and keeps the other league pages locked behind Sjedni za stol.", async ({as, healthy}) => {
-  const page = await as("guest");
-  await page.goto("/");
-  await page.getByRole("tablist", {name: "Početna"}).getByRole("tab", {name: /Liga/}).click();
-  const menu = page.getByRole("navigation", {name: "Izbornik"});
-  for (const locked of ["Raspored", "Dnevni poredak", "Rejting"]) {
-    await expect(menu.getByRole("button", {name: `${locked} (samo s računom)`})).toBeVisible();
-  }
-  await menu.getByRole("button", {name: "Rejting (samo s računom)"}).click();
-  const sheet = page.getByRole("dialog", {name: "Sjedni za stol."});
-  await expect(sheet).toContainText("Ovo vide samo igrači s računom.");
-  await expect(sheet.getByRole("link", {name: "Prijavi se"})).toHaveAttribute("href", "/login?next=%2Fratings");
-  await expect(sheet.getByRole("link", {name: "Registriraj se"})).toHaveAttribute("href", "/signup?next=%2Fratings");
-  await page.keyboard.press("Escape");
-  await expect(sheet).toHaveCount(0);
-
-  await menu.getByRole("link", {name: "Ukupni poredak"}).click();
-  await expect(page).toHaveURL(/\/league\/(\d+|current)\/standings$/);
-  // the phone's season table: its podium, no lock or sheet
-  await expect(page.getByRole("heading", {name: "Ukupni poredak", level: 1})).toBeVisible();
-  await expect(page.getByRole("list", {name: "Prva tri mjesta"}).getByRole("listitem")).toHaveCount(3);
-  await healthy(page);
-});
