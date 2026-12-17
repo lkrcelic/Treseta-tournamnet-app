@@ -6,7 +6,7 @@
 // difference; from Kolo 2 neighbours in the standings meet, nobody twice, and with an odd number the lowest team that
 // hasn't had a bye gets Slobodna runda. Once the last Kolo is played the tournament is over and its first team wins.
 import {BYE_MATCH_POINTS} from "@/app/_lib/game/scoring";
-import {closeSignUps, expect, freeTeams, handsTo, koloTables, playTable, publishNextKolo, test, type KoloTable, type Team} from "../../helpers/c3";
+import {closeSignUps, expect, freeTeams, handsTo, type KoloTable, koloTables, markArrived, playTable, publishNextKolo, type Team, test} from "../../helpers/c3";
 import {escape} from "../../helpers/scorepad";
 
 // the table won by `winner`, `w : l`, as the round's sides store it
@@ -27,6 +27,8 @@ test("Kolo 2 pairs the teams by the standings with Slobodna runda for the lowest
   test.setTimeout(180_000);
   const teams = await freeTeams(db, 5, {size: 2});
   const id = await own.make({name: "Švicarski sustav", rounds: 2}, teams);
+  // only a team that confirmed arrival is drawn into a Kolo (Bela's DECISIONS 103): Označi dolazak for each
+  await markArrived(own.admin, id, teams);
   await closeSignUps(own.admin, id);
   await publishNextKolo(own.admin, id);
 
@@ -110,6 +112,8 @@ test("Početna reads the player's table again every 30 s while their tournament 
   const teams = await freeTeams(db, 4, {size: 2});
   const id = await own.make({name: "Kup na Početnoj", rounds: 2}, teams);
   const {tournament_name: name} = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
+  // only a team that confirmed arrival is drawn into a Kolo (Bela's DECISIONS 103): Označi dolazak for each
+  await markArrived(own.admin, id, teams);
   await closeSignUps(own.admin, id);
   await publishNextKolo(own.admin, id);
   const kolo1 = await koloTables(db, id, 1, teams);
@@ -181,6 +185,8 @@ test("Odlazimo on Početna between a tournament's Kolos asks first, makes the te
   const teams = await freeTeams(db, 4, {size: 2});
   const id = await own.make({name: "Odlazak s Početne", rounds: 3}, teams);
   const {tournament_name: name} = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
+  // only a team that confirmed arrival is drawn into a Kolo (Bela's DECISIONS 103): Označi dolazak for each
+  await markArrived(own.admin, id, teams);
   await closeSignUps(own.admin, id);
   await publishNextKolo(own.admin, id);
   const kolo1 = await koloTables(db, id, 1, teams);
@@ -213,6 +219,8 @@ test("Odlazimo on Početna between a tournament's Kolos asks first, makes the te
 test("a bye's match is won by the team that has the bye (winner_side), as a no-show's is", async ({db, own}) => {
   const teams = await freeTeams(db, 3, {size: 2});
   const id = await own.make({name: "Slobodna runda"}, teams);
+  // only a team that confirmed arrival is drawn into a Kolo (Bela's DECISIONS 103): Označi dolazak for each
+  await markArrived(own.admin, id, teams);
   await closeSignUps(own.admin, id);
   await publishNextKolo(own.admin, id);
   const bye = (await koloTables(db, id, 1, teams)).find((t) => t.team2 == null)!;

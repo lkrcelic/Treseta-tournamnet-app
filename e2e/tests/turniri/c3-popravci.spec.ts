@@ -8,7 +8,7 @@
 // the no-show's matches are gone, the team it put out is back and its Kolo 1 ban lifted.
 import {NO_SHOW_SCORE} from "@/app/_lib/tournamentDay";
 import type {Locator, Page} from "@playwright/test";
-import {closeSignUps, expect, freeTeams, koloTables, publishedAgo, publishNextKolo, syncClock, test} from "../../helpers/c3";
+import {closeSignUps, expect, freeTeams, koloTables, markArrived, publishedAgo, publishNextKolo, syncClock, test} from "../../helpers/c3";
 import {escape} from "../../helpers/scorepad";
 
 // The rows of Kolo 2's Statusi stolova on tournaments.live, on the admin's phone
@@ -51,13 +51,16 @@ test("Uredi ishod gives a skipped table to a team (5 : 0, the other out, the ban
   test.setTimeout(120_000);
   const teams = await freeTeams(db, 6);
   const id = await own.make({name: "Popravci", matches_per_round: 2}, teams);
+  // only a team that confirmed arrival is drawn into a Kolo (Bela's DECISIONS 103): Označi dolazak for each
+  await markArrived(own.admin, id, teams);
   await closeSignUps(own.admin, id);
   await publishNextKolo(own.admin, id);
   const [noShow, skipped, playing] = await koloTables(db, id, 1, teams);
   // Kolo 1: Ne, nisu došli at the first table, nobody at the second for 10 minutes
   await publishedAgo(db, [noShow.id], 7);
   const answer = await (await api(noShow.team1.phone)).post(`/api/rounds/${noShow.id}/attendance`, {data: {answer: "NO_SHOW"}});
-  expect(await answer.json()).toEqual({outcome: "NO_SHOW"});
+  // mine: the answering team reported the no-show first (Bela's #60, Javi organizatoru)
+  expect(await answer.json()).toEqual({outcome: "NO_SHOW", mine: true});
   await publishedAgo(db, [skipped.id], 11);
   await syncClock(own.admin, id);
 
@@ -85,7 +88,8 @@ test("Uredi ishod gives a skipped table to a team (5 : 0, the other out, the ban
   await expect(sheet).toBeHidden();
   const given = states.getByRole("link", {name: new RegExp(`^Stol ${skipped.table} Dodijeljena pobjeda `)});
   await expect(given).toContainText(`Odluka admina: pobjeđuju ${winner.name} · ${NO_SHOW_SCORE[0]} : ${NO_SHOW_SCORE[1]} po partiji · ${loser.name} isključeni`);
-  await expect(page.getByRole("link", {name: new RegExp(`^Stol ${skipped.table}: ${escape(loser.name)} 0, ${escape(winner.name)} 2, završeno, razlika −10 : \\+10\\. Otvori stol$`)})).toBeVisible();
+  // a table that wasn't played says its state (Dodijeljena pobjeda), not Završeno with a difference (Bela's DECISIONS 118)
+  await expect(page.getByRole("link", {name: new RegExp(`^Stol ${skipped.table}: ${escape(loser.name)} 0, ${escape(winner.name)} 2, dodijeljena pobjeda\\. Otvori stol$`)})).toBeVisible();
 
   const decided = await db.round.findUniqueOrThrow({where: {id: skipped.id}, include: {matches: {orderBy: {id: "asc"}}}});
   expect({

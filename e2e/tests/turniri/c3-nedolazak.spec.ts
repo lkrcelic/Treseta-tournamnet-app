@@ -1,79 +1,71 @@
-// C3 · Kolo 1 and Nedolazak za stol on the phone. Kolo 1 is made and published from the admin's phone on the world's
-// "Turnir spreman za start" (tournaments.ready, put back afterwards); the no-show times run on a tournament of the
-// test's own (removed afterwards), with time moved by shifting each table's published_at.
+// C3 · Kolo 1 and Nedolazak za stol on the phone. Kolo 1 is made and published from the admin's phone on a tournament of
+// the test's own; the no-show times run on another one (both removed afterwards), with time moved by shifting each table's published_at.
 // Expected values (BELA_SYNC.md · Turniri, src/app/_lib/tournamentDay.ts, master 86e5154b): the question "Jesu li … za
 // stolom?" comes 4 minutes after the Kolo went out and "Da, tu su" works at once; "Ne, nisu došli" from 6 minutes (the
 // server refuses it earlier); a table with no game and no answer is skipped at 10 minutes, not scored, and both teams
 // are out. A no-show is won 5 : 0 every match (NO_SHOW_SCORE, a bye's score) with Match.winner_side, the absent team is
 // out, and in Kolo 1 it gets a month's sign-up ban (both teams of a skipped table too).
 import {NO_SHOW_SCORE} from "@/app/_lib/tournamentDay";
-import {closeSignUps, clock, expect, freeTeams, koloTables, monthAfter, plusMinutes, publishedAgo, publishNextKolo, test, tick, zagrebDay} from "../../helpers/c3";
+import {KOLO_1_TEXT} from "@/app/_interfaces/tournament";
+import {clock, closeSignUps, expect, freeTeams, koloTables, makeReady, markArrived, monthAfter, pickTeams, plusMinutes, publishedAgo, publishNextKolo, test, tick, zagrebDay} from "../../helpers/c3";
 import {escape} from "../../helpers/scorepad";
 
-test.describe("Kolo 1", () => {
-  // tournaments.ready as the seed left it: no Kolo, not started
-  test.afterEach(async ({db, world}) => {
-    const id = world.tournaments.ready.id;
-    const ids = (await db.round.findMany({where: {tournamentRounds: {some: {tournament_id: id}}}, select: {id: true}})).map((r) => r.id);
-    await db.ongoingMatch.deleteMany({where: {round_id: {in: ids}}});
-    await db.match.deleteMany({where: {round_id: {in: ids}}});
-    await db.round.deleteMany({where: {id: {in: ids}}});
-    await db.tournament.update({where: {tournament_id: id}, data: {started_at: null, arrival_closed_at: null, registrations_open: false}});
-  });
+// Kolo 1 on a tournament of the test's own, as Bela's (its makeReady: today, six teams signed up and here, sign-ups
+// closed): the world's "Turnir spreman za start" starts at 00:00, so after midnight its start has passed and the page
+// shows the day's switches instead of Prijave
+test("the admin makes Kolo 1 of a tournament ready to start (Složi Kolo 1, Objavi kolo) and the players see their table", async ({as, db, admin, tournaments, healthy}) => {
+  const teams = await pickTeams(db, 6);
+  const {id, name} = await makeReady(tournaments.make, admin, teams);
+  const entries = await db.tournamentTeam.findMany({where: {tournament_id: id}, include: {team: true}});
+  // six teams in, all here, sign-ups closed: three tables
+  expect(entries).toHaveLength(6);
+  expect(entries.every((e) => e.status === "REGISTERED" && e.active && e.arrived_at != null)).toBe(true);
 
-  test("the admin makes Kolo 1 of a tournament ready to start (Složi Kolo 1, Objavi kolo) and the players see their table", async ({as, db, world, healthy}) => {
-    const {id, name} = world.tournaments.ready;
-    const entries = await db.tournamentTeam.findMany({where: {tournament_id: id}, include: {team: true}});
-    // six teams in, all here, sign-ups closed: three tables
-    expect(entries).toHaveLength(6);
-    expect(entries.every((e) => e.status === "REGISTERED" && e.active && e.arrived_at != null)).toBe(true);
+  const page = await as("admin");
+  await page.goto(`/turniri/${id}/upravljanje`);
+  await expect(page.getByRole("heading", {name, level: 1})).toBeVisible();
+  await expect(page.getByRole("switch", {name: /^Prijave zatvorene 6 od 8 ekipa/})).not.toBeChecked();
+  await page.getByRole("tab", {name: "Kola"}).click();
+  const kola = page.getByRole("tabpanel", {name: "Kola"});
+  // only the teams that confirmed arrival are drawn (Bela's DECISIONS 103)
+  await expect(kola.getByText(KOLO_1_TEXT)).toBeVisible();
+  await kola.getByRole("button", {name: "Složi Kolo 1"}).click();
 
-    const page = await as("admin");
-    await page.goto(`/turniri/${id}/upravljanje`);
-    await expect(page.getByRole("heading", {name, level: 1})).toBeVisible();
-    await expect(page.getByRole("switch", {name: /^Prijave zatvorene 6 od 8 ekipa/})).not.toBeChecked();
-    await page.getByRole("tab", {name: "Kola"}).click();
-    const kola = page.getByRole("tabpanel", {name: "Kola"});
-    await expect(kola.getByText("Prijave su zatvorene: Kolo 1 se slaže nasumično.")).toBeVisible();
-    await kola.getByRole("button", {name: "Složi Kolo 1"}).click();
+  // Skica kola: three tables, every team once, nothing out to the players yet
+  await expect(page.getByRole("heading", {name: "Skica kola"})).toBeVisible();
+  const draft = page.getByRole("list", {name: "Skica Kola 1, stolovi"}).getByRole("listitem");
+  await expect(draft).toHaveCount(3);
+  const tables = () =>
+    db.round.findMany({where: {tournamentRounds: {some: {tournament_id: id}}}, orderBy: {table_number: "asc"}, include: {team1: true, team2: true}});
+  const drafted = await tables();
+  expect(drafted.map((r) => [r.round_number, r.status])).toEqual([
+    [1, "DRAFT"],
+    [1, "DRAFT"],
+    [1, "DRAFT"],
+  ]);
+  expect(drafted.flatMap((r) => [r.team1_id, r.team2_id]).sort()).toEqual(entries.map((e) => e.team_id).sort());
+  await expect(draft).toHaveText(drafted.map((r) => new RegExp(`^${r.table_number}\\s*${escape(r.team1.team_name)}\\s*vs\\s*${escape(r.team2.team_name)}$`)));
+  await expect(page.getByText("Igrači ne vide stolove dok ne objaviš kolo.")).toBeVisible();
 
-    // Skica kola: three tables, every team once, nothing out to the players yet
-    await expect(page.getByRole("heading", {name: "Skica kola"})).toBeVisible();
-    const draft = page.getByRole("list", {name: "Skica Kola 1, stolovi"}).getByRole("listitem");
-    await expect(draft).toHaveCount(3);
-    const tables = () =>
-      db.round.findMany({where: {tournamentRounds: {some: {tournament_id: id}}}, orderBy: {table_number: "asc"}, include: {team1: true, team2: true}});
-    const drafted = await tables();
-    expect(drafted.map((r) => [r.round_number, r.status])).toEqual([
-      [1, "DRAFT"],
-      [1, "DRAFT"],
-      [1, "DRAFT"],
-    ]);
-    expect(drafted.flatMap((r) => [r.team1_id, r.team2_id]).sort()).toEqual(entries.map((e) => e.team_id).sort());
-    await expect(draft).toHaveText(drafted.map((r) => new RegExp(`^${r.table_number}\\s*${escape(r.team1.team_name)}\\s*vs\\s*${escape(r.team2.team_name)}$`)));
-    await expect(page.getByText("Igrači ne vide stolove dok ne objaviš kolo.")).toBeVisible();
+  // Objavi kolo: Kolo 1 is out, the tournament has started, its tables not begun
+  await page.getByRole("button", {name: "Objavi kolo"}).click();
+  await expect(page.getByRole("heading", {name: "Kolo 1", level: 1})).toBeVisible();
+  for (const r of drafted) {
+    await expect(page.getByRole("link", {name: `Stol ${r.table_number}: ${r.team1.team_name} 0, ${r.team2.team_name} 0, nije počelo. Otvori stol`})).toBeVisible();
+  }
+  const published = await tables();
+  expect(published.map((r) => [r.id, r.status, r.open, r.published_at != null, r.matches_per_round])).toEqual(drafted.map((r) => [r.id, "PUBLISHED", true, true, 1]));
+  const t = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
+  expect({started: t.started_at != null, signUps: t.registrations_open}).toEqual({started: true, signUps: false});
+  await healthy(page);
 
-    // Objavi kolo: Kolo 1 is out, the tournament has started, its tables not begun
-    await page.getByRole("button", {name: "Objavi kolo"}).click();
-    await expect(page.getByRole("heading", {name: "Kolo 1", level: 1})).toBeVisible();
-    for (const r of drafted) {
-      await expect(page.getByRole("link", {name: `Stol ${r.table_number}: ${r.team1.team_name} 0, ${r.team2.team_name} 0, nije počelo. Otvori stol`})).toBeVisible();
-    }
-    const published = await tables();
-    expect(published.map((r) => [r.id, r.status, r.open, r.published_at != null, r.matches_per_round])).toEqual(drafted.map((r) => [r.id, "PUBLISHED", true, true, 1]));
-    const t = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
-    expect({started: t.started_at != null, signUps: t.registrations_open}).toEqual({started: true, signUps: false});
-    await healthy(page);
-
-    // a player of the first table finds it on Početna (their own team named first)
-    const [first] = published;
-    const player = await db.player.findFirstOrThrow({where: {active: true, birth_date: {not: null}, smoker_answered: true, teamPlayers: {some: {team_id: {in: [first.team1_id, first.team2_id]}}}}});
-    const phone = await as(player.username);
-    await phone.goto("/");
-    await expect(
-      phone.getByRole("button", {name: new RegExp(`^STOL ${first.table_number} (?=.*${escape(first.team1.team_name)})(?=.*${escape(first.team2.team_name)}).*Započni igru$`)}),
-    ).toBeVisible();
-  });
+  // a player of the first table finds it on Početna (their own team named first)
+  const [first] = published;
+  const phone = await as(teams.find((t) => t.id === first.team1_id)!.phone);
+  await phone.goto("/");
+  await expect(
+    phone.getByRole("button", {name: new RegExp(`^STOL ${first.table_number} (?=.*${escape(first.team1.team_name)})(?=.*${escape(first.team2.team_name)}).*Započni igru$`)}),
+  ).toBeVisible();
 });
 
 test("Nedolazak za stol: the question at 4 minutes with Da, tu su at once, Ne, nisu došli from 6 (5 : 0 every match, the absent team out and banned), a table nobody answered skipped at 10", async ({
@@ -86,6 +78,8 @@ test("Nedolazak za stol: the question at 4 minutes with Da, tu su at once, Ne, n
   test.setTimeout(120_000);
   const teams = await freeTeams(db, 6);
   const id = await own.make({name: "Nedolazak", matches_per_round: 2}, teams);
+  // only a team that confirmed arrival is drawn into a Kolo (Bela's DECISIONS 103): Označi dolazak for each
+  await markArrived(own.admin, id, teams);
   await closeSignUps(own.admin, id);
   await publishNextKolo(own.admin, id);
   const [present, absent, skipped] = await koloTables(db, id, 1, teams);

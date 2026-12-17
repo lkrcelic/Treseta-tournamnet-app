@@ -3,12 +3,14 @@
 // no raise of the target; the players' Custom key is Kaput, a normal hand of 11 : 0 to the picked team, and the server
 // refuses a player's custom hand; teams level at or above 41 play one more hand ("Izjednačeno · još jedna igra"), and
 // then the team with more points wins, 50 : 49 included (s ovim dosta would play on to 51).
-import {expect, freeTeams, closeSignUps, enterKaput, koloTables, publishNextKolo, test} from "../../helpers/c3";
+import {closeSignUps, enterKaput, expect, freeTeams, koloTables, markArrived, publishNextKolo, test} from "../../helpers/c3";
 import {addHands, enterHand, expectTotal, finishMatch, handRow, handRows, dostaQuestion, startMatch, type ApiHand} from "../../helpers/scorepad";
 
 test("na prolaz: Kaput is the players' custom key (11 : 0), a level 44 : 44 plays one more hand without a raise, and 50 : 49 wins", async ({as, api, db, own, healthy}) => {
   const teams = await freeTeams(db, 2, {size: 2});
   const id = await own.make({name: "Na prolaz", match_end: "NA_PROLAZ"}, teams);
+  // only a team that confirmed arrival is drawn into a Kolo (Bela's DECISIONS 103): Označi dolazak for each
+  await markArrived(own.admin, id, teams);
   await closeSignUps(own.admin, id);
   await publishNextKolo(own.admin, id);
   const [table] = await koloTables(db, id, 1, teams);

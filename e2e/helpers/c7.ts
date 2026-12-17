@@ -153,12 +153,22 @@ export async function makeOwnTournament(organizer: APIRequestContext, db: Db, {a
     const added = await organizer.post(`/api/admin/tournaments/${id}/teams`, {data: {team_id: team.id}});
     expect(added.status(), `Dodaj ekipu ${team.name}: ${await added.text()}`).toBe(201);
   }
-  if (kolo1) await publishKolo1(organizer, id);
+  if (kolo1) await publishKolo1(organizer, id, sides);
   return {id, name, teams: sides};
 }
 
 // Prijave zatvorene, Složi Kolo 1, Objavi kolo: the organizer's three taps that start their tournament
-export async function publishKolo1(organizer: APIRequestContext, id: number) {
+// Označi dolazak (the organizer's, as for a team without a phone): only a team that confirmed is drawn into a Kolo
+// (Bela's DECISIONS 103, with the sync of 11 Dec; Bela's ce3bdb63)
+export async function markArrived(organizer: APIRequestContext, id: number, teams: Side[]) {
+  for (const team of teams) {
+    const marked = await organizer.patch(`/api/admin/tournaments/${id}/teams/${team.id}`, {data: {arrived: true}});
+    expect(marked.ok(), `Označi dolazak ${team.name}: ${await marked.text()}`).toBeTruthy();
+  }
+}
+
+export async function publishKolo1(organizer: APIRequestContext, id: number, teams: Side[]) {
+  await markArrived(organizer, id, teams);
   const closed = await organizer.patch(`/api/admin/tournaments/${id}/registrations`, {data: {open: false}});
   expect(closed.ok(), `Prijave zatvorene: ${await closed.text()}`).toBeTruthy();
   const made = await organizer.post(`/api/admin/tournaments/${id}/kola`, {data: {}});

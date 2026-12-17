@@ -10,7 +10,8 @@
 // Each test makes its own tournament of today as the organizer (the `own` fixture: Novi turnir, Dodaj ekipu through the
 // organizer's routes) and the fixture removes it afterwards.
 import {NO_SHOW_SCORE} from "@/app/_lib/tournamentDay";
-import {expect, koloTables, tableOutFor, test, zagrebClock} from "../../helpers/c7";
+import {KOLO_1_TEXT} from "@/app/_interfaces/tournament";
+import {expect, koloTables, markArrived, tableOutFor, test, zagrebClock} from "../../helpers/c7";
 import {enterHand, handRow} from "../../helpers/scorepad";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -58,7 +59,7 @@ test("on the day the organizer marks the teams that came with Označi dolazak an
   await healthy(page);
 });
 
-test("the organizer closes sign-ups, makes Kolo 1 with Složi Kolo 1 and publishes it", async ({as, own, db, healthy}) => {
+test("the organizer closes sign-ups, makes Kolo 1 with Složi Kolo 1 and publishes it", async ({as, own, organizer, db, healthy}) => {
   // no start time: the sign-ups close with the switch, and Kolo 1 is made after that
   const t = await own({teams: 4});
   const page = await as("organizer");
@@ -68,8 +69,11 @@ test("the organizer closes sign-ups, makes Kolo 1 with Složi Kolo 1 and publish
   await open.click();
   await expect(page.getByRole("switch", {name: /^Prijave zatvorene 4 od 4 ekipe/})).not.toBeChecked();
 
+  // only a team that confirmed arrival is drawn (Bela's DECISIONS 103): Označi dolazak for the four
+  await markArrived(organizer, t.id, t.teams);
+  await page.reload();
   await page.getByRole("tab", {name: "Kola"}).click();
-  await expect(page.getByText("Prijave su zatvorene: Kolo 1 se slaže nasumično.")).toBeVisible();
+  await expect(page.getByText(KOLO_1_TEXT)).toBeVisible();
   await page.getByRole("button", {name: "Složi Kolo 1"}).click();
 
   // Skica kola: two tables, every team once, nobody sees them yet
