@@ -93,6 +93,9 @@ model Player {
   sessions                       Session[]
   luciaSessions                  LuciaSession[]
   accounts                       Account[]
+  complaints                     Complaint[]           @relation("ComplaintAuthor")
+  complaintsResolved             Complaint[]           @relation("ComplaintResolver")
+  complaintMessages              ComplaintMessage[]
   createRoundDrafts              CreateRoundDraft[]
   photo                          PlayerPhoto?
   teamPhotosUpdated              Team[]                          @relation("TeamPhotoUpdater")
@@ -1112,4 +1115,50 @@ model Saying {
 
   @@index([status, decided_at])
   @@index([author_id, status])
+}
+
+// Knjiga žalbi (KNJIGA_ZALBI_PLAN.md, DECISIONS 167): a player's complaint to the admin, a thread of messages between
+// the two. Only its author and whoever has complaint.manage read it; only the latter closes it (RESOLVED).
+enum ComplaintStatus {
+  OPEN
+  RESOLVED
+}
+
+model Complaint {
+  id              Int             @id @default(autoincrement())
+  player_id       Int
+  // 1–60 characters (CHECK)
+  title           String          @db.VarChar(60)
+  status          ComplaintStatus @default(OPEN)
+  created_at      DateTime        @default(now())
+  // the newest message's time and side: the lists sort and mark by them without reading the messages
+  last_message_at DateTime        @default(now())
+  last_from_admin Boolean         @default(false)
+  // when the author last opened it: an admin message after this is "Novi odgovor"
+  player_read_at  DateTime        @default(now())
+  resolved_at     DateTime?
+  resolved_by     Int?
+
+  player   Player             @relation("ComplaintAuthor", fields: [player_id], references: [id], onDelete: Cascade)
+  resolver Player?            @relation("ComplaintResolver", fields: [resolved_by], references: [id], onDelete: SetNull)
+  messages ComplaintMessage[]
+
+  @@index([player_id, last_message_at])
+  @@index([status, last_from_admin])
+}
+
+model ComplaintMessage {
+  id           Int      @id @default(autoincrement())
+  complaint_id Int
+  // who wrote it; null once their account is deleted (from_admin still says which side)
+  author_id    Int?
+  from_admin   Boolean
+  // 1–1000 characters (CHECK)
+  text         String   @db.VarChar(1000)
+  created_at   DateTime @default(now())
+
+  complaint Complaint @relation(fields: [complaint_id], references: [id], onDelete: Cascade)
+  author    Player?   @relation(fields: [author_id], references: [id], onDelete: SetNull)
+
+  @@index([complaint_id, created_at])
 }

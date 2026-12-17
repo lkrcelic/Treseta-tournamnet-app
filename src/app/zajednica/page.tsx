@@ -1,12 +1,17 @@
 "use client";
 
 import {KindPicker} from "@/app/burza/ui/BurzaParts";
+import useCan from "@/app/_hooks/useCan";
 import {useMyRating} from "@/app/_hooks/useRatings";
+import {useAllComplaints, useMyComplaints} from "@/app/_hooks/useZalbe";
+import {waitingCount, zajednicaRow} from "@/app/_lib/zalbe/rules";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import useAuthStore from "@/app/_store/authStore";
 import {color, tint} from "@/app/_styles/tokens";
 import {PlayerTabPage} from "@/app/_ui/shell/PlayerTabPage";
 import {buttonBase, Card} from "@/app/_ui/sp";
+import {CountBadge} from "@/app/_ui/zalbe/ZalbeParts";
+import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
@@ -18,7 +23,8 @@ import React, {useState} from "react";
 
 // Zajednica, the player's fourth tab on the phone ("Belatronika — navigacija" ZajE, REDESIGN_PLAN.md package 4): only a
 // way to the community's pages, nothing counted (answer 12). Burza igrača as the main card, then the rows: Igrači and
-// Ekipe (to read, for a signed-in player: DECISIONS 114), Rejting (a signed-in player's) and Karta (everyone). Public.
+// Ekipe (to read, for a signed-in player: DECISIONS 114), Rejting (a signed-in player's), Karta (everyone) and, last,
+// Knjiga žalbi (a signed-in player's, DECISIONS 167: the one row with a count, of the admin's new answers). Public.
 // The computer goes to its Burza igrača.
 export default function ZajednicaPage() {
   const router = useTransitionRouter();
@@ -50,6 +56,7 @@ export default function ZajednicaPage() {
         {signedIn && <Row href="/teams" icon={<GroupsOutlinedIcon />} title="Ekipe" sub="Sve ekipe i njihovi igrači" />}
         {signedIn && <RatingRow />}
         <Row href="/zajednica/karta" icon={<PlaceOutlinedIcon />} title="Karta" sub="Gdje se igraju lige i turniri" />
+        {signedIn && <ComplaintsRow />}
       </Card>
 
       <KindPicker
@@ -87,8 +94,22 @@ function RatingRow() {
   return <Row href="/ratings" icon={<LeaderboardOutlinedIcon />} title="Rejting" sub={me ? `Ti si ${me.rank}. · ${me.rating}` : "Poredak svih igrača"} />;
 }
 
+// Knjiga žalbi: what is new in the player's complaints (rules.ts zajednicaRow); for the admin, how many wait
+function ComplaintsRow() {
+  const manages = useCan("complaint.manage");
+  const mine = useMyComplaints({enabled: !manages});
+  const all = useAllComplaints();
+  if (manages) {
+    const n = all.rows ? waitingCount(all.rows) : 0;
+    return <Row href="/zalbe" icon={<MenuBookOutlinedIcon />} title="Žalbe" sub={all.rows ? (n > 0 ? `${n} čeka odgovor` : "Nijedna ne čeka odgovor") : "Žalbe igrača"} badge={n} />;
+  }
+  const {sub, badge} = mine.rows ? zajednicaRow(mine.rows) : {sub: "Pošalji žalbu adminu", badge: 0};
+  return <Row href="/zalbe" icon={<MenuBookOutlinedIcon />} title="Knjiga žalbi" sub={sub} badge={badge} />;
+}
+
 // a row of the card: a cream tile with the icon, the page's name and a line under it, and the chevron
-function Row({href, icon, title, sub}: {href: string; icon: React.ReactNode; title: string; sub: string}) {
+// (badge: the red count before the chevron, when there is something new)
+function Row({href, icon, title, sub, badge = 0}: {href: string; icon: React.ReactNode; title: string; sub: string; badge?: number}) {
   return (
     <Box
       component={TransitionLink}
@@ -106,6 +127,7 @@ function Row({href, icon, title, sub}: {href: string; icon: React.ReactNode; tit
           {sub}
         </Box>
       </Box>
+      {badge > 0 && <CountBadge n={badge} label={`${badge} novo`} />}
       <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 22, color: color.faint}} />
     </Box>
   );

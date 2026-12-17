@@ -10,6 +10,7 @@ import {createCtx, type Ctx} from "./context";
 import {createIds, syncSequences, TableWriter} from "./play";
 import {seedBans} from "./scenarios/bans";
 import {seedBlok} from "./scenarios/blok";
+import {seedZalbe} from "./scenarios/zalbe";
 import {seedBurza} from "./scenarios/burza";
 import {pastNights, playLeagueHistory} from "./scenarios/history";
 import {type BuiltLeague, createLeague, leagueSpecs, pickLeagueTeams} from "./scenarios/leagues";
@@ -118,6 +119,7 @@ async function main() {
   await seedBurza(ctx, people, current, leagues.past2);
   // last, so no other id of the world moves
   await seedBlok(ctx);
+  await seedZalbe(ctx);
 
   // the suite (e2e/local/app.sh) gives each section its own manifest folder
   const outDir = process.env.E2E_SEED_OUT ?? join(__dirname, "out");

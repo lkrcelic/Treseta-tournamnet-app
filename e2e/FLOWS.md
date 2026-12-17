@@ -420,10 +420,14 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Dopiši odigranu igru meču bez pobjednika (računalo) | admin | `liga/c5-dopisi-igru.racunalo.spec.ts` › admin dopisuje odigranu igru Meču 1 ostalom bez pobjednika: Meč… |
 | Otključaj partiju na turnirskom stolu kad se meč ne može vratiti | admin | `liga/c5-otkljucaj.spec.ts` › stol Kola 1 kad je Kolo 2 objavljeno: upozorenje kaže… |
 
+## Knjiga žalbi (DECISIONS 167)
 ## Liga: adminov ispravak odigranog stola
 
+## Nema testa
 | Tok | Uloga | Test |
 | --- | --- | --- |
+| Igrač iz Zajednice šalje žalbu (bez naslova ne ide), admin je nađe pod Čekaju (red Žalbe na Večeri broji), odgovori; igrač vidi točku na Zajednici i broj na redu, pročita i piše natrag; admin je označi riješenom, igrač je čita bez polja za pisanje | igrač, admin | `zalbe/knjiga-zalbi.spec.ts` › Knjiga žalbi: igrač šalje žalbu, admin odgovara… |
+| Admin na računalu: Žalbe u izborniku s brojem, žalba pokraj popisa, odgovor je seli iz Čekaju, zatvaranje; igrač ima Knjigu žalbi u izborniku s brojem novih odgovora | admin, igrač | `zalbe/knjiga-zalbi.racunalo.spec.ts` › Žalbe na računalu: izbornik broji… |
 | Sat partije na semaforu (Do kraja partije, Još m:ss jednom po meču) | igrač | `liga/c4-sat.spec.ts` › sat na semaforu pokazuje preostalo vrijeme iz baze, a Još m:ss do kraja partije pojavi… |
 | Vrijeme isteklo s otvorenom pločom: meč zatvoren s upisanim rezultatom, Meč 2, Kraj kola | igrač | `liga/c4-istek.spec.ts` › vrijeme istekne dok je ploča otvorena: meč se zatvara s… |
 | Igra spremljena nakon isteka se ne broji (Meč je već završen, Na meč, e721909) | igrač | `liga/c4-istek.spec.ts` › igra spremljena nakon isteka vremena se ne broji: Spremi kaže Meč je… (e721909) |

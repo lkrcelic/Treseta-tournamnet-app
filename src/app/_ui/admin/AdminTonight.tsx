@@ -33,6 +33,7 @@ import TuneRoundedIcon from "@mui/icons-material/TuneRounded";
 import {Box} from "@mui/material";
 import React, {useEffect, useMemo, useState} from "react";
 import {AdminTabBar} from "./AdminTabBar";
+import {AdminComplaintsRow} from "@/app/_ui/zalbe/AdminComplaintsRow";
 
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
@@ -349,6 +350,8 @@ export default function AdminTonight() {
           </Box>
         </Box>
       )}
+
+      <AdminComplaintsRow />
 
       {leagueId != null && (
         <LeagueNotes leagueId={leagueId} label="Bilješke lige" sx={{flex: "none", minHeight: 0, "& textarea": {minHeight: 96, flex: "none", borderRadius: "22px"}}} />

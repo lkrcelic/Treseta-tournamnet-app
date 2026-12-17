@@ -39,6 +39,9 @@ import React, {useEffect, useRef, useState} from "react";
 import {buttonBase, ellipsis, mergeSx} from "./base";
 import {GhostIconButton, IconCircleButton} from "./Buttons";
 import {LiveDot} from "./Live";
+import {useAllComplaints, useMyComplaints} from "@/app/_hooks/useZalbe";
+import {unreadForPlayer, waitingCount} from "@/app/_lib/zalbe/rules";
+import MenuBookRoundedIcon from "@mui/icons-material/MenuBookRounded";
 import {useScrollArrows} from "./ScrollArrows";
 import {Spinner} from "./States";
 import {InitialsAvatar} from "./Surface";
@@ -64,6 +67,8 @@ export type NavKey =
   | "sponsors"
   | "locations"
   | "sayings"
+  | "complaints"
+  | "complaintsAdmin"
   | "profile";
 
 // Desktop page frame: menu button + eyebrow/title header, right-hand controls, content filling the viewport. Without a
@@ -183,7 +188,8 @@ export function DesktopShell({
 // leaguePage: a page of the picked league, or of the one being played now (its href is filled in when it is known)
 // cap: the item shows only for whoever may do that (permissions.ts). A new role needs no change here: it shows the
 // items its capabilities allow (DECISIONS #86).
-type NavItem = {key: NavKey; label: string; icon: React.ReactNode; href?: string; leaguePage?: LeaguePage; head?: string; cap?: Capability};
+// notCap: the item hides for whoever may do that (a player's Knjiga žalbi, where the admin has Žalbe).
+type NavItem = {key: NavKey; label: string; icon: React.ReactNode; href?: string; leaguePage?: LeaguePage; head?: string; cap?: Capability; notCap?: Capability};
 
 // a guest's menu: these open (Treseta: the league's season table too), and these are shown locked
 const GUEST_OPEN = new Set<NavKey>(["home", "league", "tournaments", "burza"]);
@@ -198,6 +204,8 @@ const NAV: NavItem[] = [
   {key: "raspored", label: "Raspored", icon: <EventRoundedIcon />, href: "/raspored"},
   {key: "burza", label: "Burza igrača", icon: <PersonSearchRoundedIcon />, href: "/burza"},
   {key: "tournaments", label: "Turniri", icon: <MilitaryTechRoundedIcon />, href: "/turniri"},
+  // Knjiga žalbi: a signed-in player's own complaints, with the count of the admin's new answers (DECISIONS 167)
+  {key: "complaints", label: "Knjiga žalbi", icon: <MenuBookRoundedIcon />, href: "/zalbe", notCap: "complaint.manage"},
   {key: "manageTournaments", label: "Turniri", icon: <MilitaryTechRoundedIcon />, href: "/turniri/upravljanje", head: "Admin", cap: "tournament.manage.own"},
   {key: "manageLeague", label: "Upravljanje ligom", icon: <TuneRoundedIcon />, leaguePage: "manage", cap: "league.manage"},
   {key: "createLeague", label: "Nova liga", icon: <LibraryAddRoundedIcon />, href: "/league/new", cap: "league.manage"},
@@ -207,6 +215,8 @@ const NAV: NavItem[] = [
   {key: "locations", label: "Lokacije", icon: <PlaceRoundedIcon />, href: "/lokacije", cap: "location.manage"},
   // Trešeta blok's Izreka dana: the sayings players send wait here for the admin (REDESIGN_PLAN.md answer 40)
   {key: "sayings", label: "Izreke", icon: <FormatQuoteRoundedIcon />, href: "/izreke", cap: "saying.manage"},
+  // every player's complaints, with the count of those waiting for an answer
+  {key: "complaintsAdmin", label: "Žalbe", icon: <MenuBookRoundedIcon />, href: "/zalbe", cap: "complaint.manage"},
   {key: "profile", label: "Moj profil", icon: <AccountCircleRoundedIcon />, href: "/profile", head: "Račun"},
 ];
 
@@ -217,6 +227,14 @@ export function NavDrawer({open, onClose, active}: {open: boolean; onClose: () =
   const [liveToday, setLiveToday] = useState(false);
   const leagueId = useSelectedLeagueId();
   const signedIn = user != null;
+  // the counts beside Knjiga žalbi (the admin's new answers) and Žalbe (the complaints waiting for the admin)
+  const managesComplaints = signedIn && userCan(user, "complaint.manage");
+  const myComplaints = useMyComplaints({enabled: open && signedIn && !managesComplaints});
+  const allComplaints = useAllComplaints();
+  const counts: Partial<Record<NavKey, number>> = {
+    complaints: myComplaints.rows?.filter(unreadForPlayer).length ?? 0,
+    complaintsAdmin: allComplaints.rows ? waitingCount(allComplaints.rows) : 0,
+  };
 
   // the red dot on Dnevni poredak: is any table of tonight being played right now
   useEffect(() => {
@@ -236,7 +254,9 @@ export function NavDrawer({open, onClose, active}: {open: boolean; onClose: () =
 
   // signed out ("Gost i poziv"): Početna, the season table, the tournaments and Burza igrača open; Dnevni poredak,
   // Rejting and Raspored shown locked, opening "Sjedni za stol."
-  const items = NAV.filter((n) => (signedIn ? !n.cap || userCan(user, n.cap) : GUEST_OPEN.has(n.key) || GUEST_LOCKED.has(n.key))).map((n) =>
+  const items = NAV.filter((n) =>
+    signedIn ? (!n.cap || userCan(user, n.cap)) && !(n.notCap && userCan(user, n.notCap)) : GUEST_OPEN.has(n.key) || GUEST_LOCKED.has(n.key)
+  ).map((n) =>
     n.leaguePage ? {...n, href: currentLeagueHref(n.leaguePage, leagueId)} : n
   );
   const showGuestSheet = useGuestSheet((s) => s.show);
@@ -337,6 +357,7 @@ export function NavDrawer({open, onClose, active}: {open: boolean; onClose: () =
                     {n.label}
                   </Box>
                   {n.key === "daily" && liveToday && <LiveDot label="uživo" />}
+                  {(counts[n.key] ?? 0) > 0 && <NavCount n={counts[n.key]!} on={on} />}
                 </Box>
               ) : (
                 <Box component="button" type="button" onClick={start} disabled={starting} aria-busy={starting || undefined} sx={itemSx(on)}>
@@ -379,5 +400,18 @@ export function NavDrawer({open, onClose, active}: {open: boolean; onClose: () =
         </Box>
       )}
     </Drawer>
+  );
+}
+
+// the red count of a menu item (Žalbe, Knjiga žalbi): a small circle, wider for two digits
+function NavCount({n, on}: {n: number; on: boolean}) {
+  return (
+    <Box
+      component="span"
+      aria-label={`${n} novo`}
+      sx={{flex: "none", minWidth: 20, height: 20, px: "6px", boxSizing: "border-box", borderRadius: "10px", background: on ? color.white : color.red, color: on ? color.navy : color.white, fontSize: 12, fontWeight: 700, lineHeight: 1, display: "inline-flex", alignItems: "center", justifyContent: "center"}}
+    >
+      {n}
+    </Box>
   );
 }

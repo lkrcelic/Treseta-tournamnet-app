@@ -1,6 +1,9 @@
 "use client";
 
+import useCan from "@/app/_hooks/useCan";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
+import {useMyComplaints} from "@/app/_hooks/useZalbe";
+import {unreadForPlayer} from "@/app/_lib/zalbe/rules";
 import useAuthStore from "@/app/_store/authStore";
 import useLiveNowStore from "@/app/_store/liveNowStore";
 import {TabBar, type TabBarItem} from "@/app/_ui/sp/TabBar";
@@ -33,13 +36,19 @@ const TABS: TabBarItem<PlayerTab>[] = [
 
 // The player's bottom bar on the phone ("Belatronika — navigacija", REDESIGN_PLAN.md package 1): Početna, Natjecanja,
 // Blok and Zajednica, for a guest too ("1a-gost"). Natjecanja has the red dot while the player's own competition is
-// played (liveNowStore, set by Početna's status 3). No count on Zajednica for now (the plan's answer 12). The
+// played (liveNowStore, set by Početna's status 3). Zajednica has it while the admin's answer to one of the player's
+// complaints is unread (Knjiga žalbi, DECISIONS 167; otherwise nothing is counted there, the plan's answer 12). The
 // redesign is for the phone only: the computer keeps its desktop menu, so there is no bar there.
 export function PlayerTabBar({active}: {active: PlayerTab}) {
   const isDesktop = useIsDesktop();
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const live = useLiveNowStore((s) => userId != null && s.userId === userId && s.live);
+  const manages = useCan("complaint.manage");
+  const complaints = useMyComplaints({enabled: !isDesktop && userId != null && !manages});
+  const answered = complaints.rows?.some(unreadForPlayer) ?? false;
   if (isDesktop) return null;
-  const tabs = TABS.map((t) => (t.key === "natjecanja" && live ? {...t, dot: "igraš uživo"} : t));
+  const tabs = TABS.map((t) =>
+    t.key === "natjecanja" && live ? {...t, dot: "igraš uživo"} : t.key === "zajednica" && answered ? {...t, dot: "novi odgovor na žalbu"} : t
+  );
   return <TabBar label="Glavna" tabs={tabs} active={active} />;
 }

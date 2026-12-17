@@ -26,6 +26,8 @@ export type Catalog = {
   places: Record<string, {id: number; name: string}>;
   // the blok specs' own players, in no team (scenarios/blok.ts)
   blok: {id: number; username: string; name: string}[];
+  // the complaint specs' own players, in no team (scenarios/zalbe.ts)
+  zalbe: {id: number; username: string; name: string}[];
 };
 
 export type Ctx = {
@@ -48,7 +50,7 @@ export function createCtx(seed: number, now = new Date()): Ctx {
     tonight: leagueNight(now),
     tonightString: leagueNightString(now),
     today: leagueDate(now),
-    catalog: {accounts: {}, leagues: {}, teams: {}, tournaments: {}, tables: {}, ads: {}, bans: {}, sponsors: {}, places: {}, blok: []},
+    catalog: {accounts: {}, leagues: {}, teams: {}, tournaments: {}, tables: {}, ads: {}, bans: {}, sponsors: {}, places: {}, blok: [], zalbe: []},
     log: (line) => console.log(line),
   };
 }
