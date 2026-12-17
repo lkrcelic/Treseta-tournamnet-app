@@ -440,6 +440,18 @@ const ROWS: Row[] = [
   {method: "GET", route: "/api/burza/mine", guard: "user", allowed: status(200)},
   {method: "GET", route: "/api/burza/availability", guard: "user", allowed: status(200)},
 
+  // ---------- Knjiga žalbi (DECISIONS 167): a player's own complaints; every player's are complaint.manage, the admin's ----------
+  // the world has no complaint (each complaint spec writes its own), so the rows aim at one that isn't there: someone
+  // else's complaint answers a player the same, "Žalba ne postoji.", and nothing is written. Whose complaint is read is
+  // the db test zalbe's and the zalbe specs'
+  {method: "GET", route: "/api/zalbe", guard: "user", allowed: status(200)},
+  {method: "POST", route: "/api/zalbe", body: INVALID, guard: "user", allowed: status(400)},
+  {method: "GET", route: "/api/zalbe/[id]", note: "žalba koja ne postoji", params: () => ({id: NONE}), guard: "user", allowed: refused(404, "Žalba ne postoji.")},
+  // a valid message: the complaint is looked up, and isn't there, before anything is written
+  {method: "POST", route: "/api/zalbe/[id]/poruke", note: "žalba koja ne postoji", params: () => ({id: NONE}), body: {text: "Kad je sljedeća večer?"}, guard: "user", allowed: refused(404, "Žalba ne postoji.")},
+  {method: "GET", route: "/api/admin/zalbe", guard: {can: "complaint.manage"}, allowed: status(200)},
+  {method: "PATCH", route: "/api/admin/zalbe/[id]", note: "žalba koja ne postoji", params: () => ({id: NONE}), body: {status: "RESOLVED"}, guard: {can: "complaint.manage"}, allowed: refused(404, "Žalba ne postoji.")},
+
   // ---------- the session itself, and the clock ----------
   {method: "POST", route: "/api/login", note: "nothing typed", body: INVALID, guard: "public", allowed: refused(400, "Upiši korisničko ime i lozinku.")},
   // ends this row's own session only (every test logs its roles in afresh)
