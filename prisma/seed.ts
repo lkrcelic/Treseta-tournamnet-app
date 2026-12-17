@@ -94,11 +94,12 @@ async function main() {
   const today = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
   const lastThursday = today.getTime() - ((today.getUTCDay() + 3) % 7) * DAY;
   const nights = Array.from({length: 16}, (_, i) => new Date(lastThursday + (i - 5) * 7 * DAY));
-  // Lokacije: the league plays at Kartaš; Lanterna is there for a night on two places (LOCATIONS_PLAN.md)
+  // Lokacije: the league plays at Kartaš; Lanterna is there for a night on two places (LOCATIONS_PLAN.md). Both with
+  // Karta's coordinates (Zajednica), as saving a place reads them from a full Maps link; the seed's links have none
   const kartas = await prisma.location.create({
-    data: {name: "Caffe bar Kartaš", address: "Ilica 128, Zagreb", url: "https://maps.app.goo.gl/kartas"},
+    data: {name: "Caffe bar Kartaš", address: "Ilica 128, Zagreb", url: "https://maps.app.goo.gl/kartas", lat: 45.8125, lng: 15.9606},
   });
-  const lanterna = await prisma.location.create({data: {name: "Lanterna", address: "Savska cesta 52, Zagreb"}});
+  const lanterna = await prisma.location.create({data: {name: "Lanterna", address: "Savska cesta 52, Zagreb", lat: 45.7999, lng: 15.9617}});
   const league = await prisma.league.create({
     data: {
       league_name: "Trešeta liga 2026",

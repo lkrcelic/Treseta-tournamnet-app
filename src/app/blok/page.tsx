@@ -87,16 +87,16 @@ function ScoreSheet() {
           </Box>
         </Box>
         <Box sx={{...cols, flex: 1, gridAutoRows: "min-content", rowGap: "4px", fontSize: 10, lineHeight: 1.2, color: color.ink2}}>
-          {[162, 0, 40, 122, 92, 90].map((n, i) => (
+          {[7, 4, 5, 6, 11, 0].map((n, i) => (
             <span key={i}>{n}</span>
           ))}
         </Box>
         <Box sx={{...cols, fontFamily: font.display, fontSize: 13, fontWeight: 800, lineHeight: 1, pt: "5px", borderTop: `1px solid ${tint.navy[20]}`}}>
           <Box component="span" sx={{color: color.green}}>
-            294
+            23
           </Box>
           <Box component="span" sx={{color: color.red}}>
-            212
+            10
           </Box>
         </Box>
       </Box>

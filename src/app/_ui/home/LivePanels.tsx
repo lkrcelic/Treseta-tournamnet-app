@@ -11,7 +11,7 @@ import {toTableRows, type TableRow} from "@/app/_lib/ui/tables";
 import {kolaLabel, mineFirst, openPill, placeKola, placeMark, swipeTo, tableCue} from "@/app/_lib/ui/livePanel";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {Card, ellipsis, EmptyState, ErrorNote, InitialsAvatar, LoadingRows, PillTabs, tabPanelProps} from "@/app/_ui/sp";
+import {Card, EmptyState, ErrorNote, InitialsAvatar, LoadingRows, PillTabs, tabPanelProps, TeamLabel} from "@/app/_ui/sp";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
 import {PhoneRoundTables, type TableTarget} from "@/app/league/[leagueId]/daily-standings/ui/RoundTables";
 import {Box} from "@mui/material";
@@ -222,9 +222,8 @@ function Line({r, own, medal, trophy}: {r: StandingsRow; own: boolean; medal: bo
         )}
         <InitialsAvatar name={r.name} src={r.photo} size={28} variant="paper" sx={{fontSize: 11, boxShadow: `inset 0 0 0 1px ${tint.navy[12]}`}} />
       </Box>
-      <Box component="span" sx={{fontSize: 15, fontWeight: own ? 800 : 700, ...ellipsis}}>
-        {r.name}
-      </Box>
+      {/* Treseta: the team's conference dot after its name, as Ukupni and Dnevni poredak have it */}
+      <TeamLabel name={r.name} conference={r.conference} sx={{fontSize: 15, fontWeight: own ? 800 : 700, minWidth: 0}} />
       <Box component="span" sx={{textAlign: "right", fontSize: 14, fontWeight: 700, color: color.navy, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap"}}>
         {r.diff}
       </Box>
