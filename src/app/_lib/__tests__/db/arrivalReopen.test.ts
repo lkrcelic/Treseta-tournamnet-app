@@ -7,7 +7,7 @@ import {adminAddTeam} from "@/app/_lib/service/tournament/entries";
 import {adminSetArrival} from "@/app/_lib/service/tournament/day";
 import {makeKoloDraft, publishKolo} from "@/app/_lib/service/tournament/kola";
 import {syncTournament} from "@/app/_lib/service/tournament/clock";
-import {leagueMoment} from "@/app/_lib/dates";
+import {leagueDateString, leagueMoment} from "@/app/_lib/dates";
 import {TournamentRequest} from "@/app/_interfaces/tournament";
 import {playoffDefaults} from "@/app/_lib/tournamentFormat";
 
@@ -187,19 +187,21 @@ test("a later Početak on the same date opens Potvrda dolaska again, keeps the t
   assert.deepEqual(await tournamentOf(id), {arrival_closed_at: null, registrations_open: true});
 });
 
-test("Podaci saved after Kolo 1 went out before Početak leave the switch as it ran", async () => {
+test("Podaci saved after Kolo 1 went out before Početak leave the switch as it ran", {skip: new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Zagreb", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).format(new Date()) >= "23:58"}, async () => {
   const [h, i, j] = [await team("H"), await team("I"), await team("J")];
-  const id = await make({max_teams: 3});
+  // on its day, Početak at 23:59 still to come (a Kolo goes out only on the tournament's day, DECISIONS 175)
+  const onItsDay = {max_teams: 3, date: leagueDateString(), gathering_time: "00:00", start_time: "23:59"};
+  const id = await make(onItsDay);
   for (const t of [h, i, j]) await adminAddTeam(id, t);
   await adminSetArrival(id, h, true);
   await adminSetArrival(id, i, true);
-  // Kolo 1 goes out a week before Početak: the switch runs with it (J didn't come) and the tournament has started
+  // Kolo 1 goes out before Početak: the switch runs with it (J didn't come) and the tournament has started
   await makeKoloDraft(id);
   await publishKolo(id, 1);
   const started = await tournamentOf(id);
   assert.notEqual(started.arrival_closed_at, null);
 
-  await updateTournament(id, request({max_teams: 3, name: `${tag} drugo ime`}));
+  await updateTournament(id, request({...onItsDay, name: `${tag} drugo ime`}));
   assert.deepEqual(await tournamentOf(id), started);
   assert.equal((await entriesOf(id))[j].active, false);
 });

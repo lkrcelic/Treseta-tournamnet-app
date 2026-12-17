@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {leagueClock, leagueMoment} from "@/app/_lib/dates";
-import {admittedFromWaiting, arrivalPhase, arrivalWindow, DayEntry, hasRoom, isTournamentDay, koloTeams, noShowStep, noShowTimes, startSwitch, tournamentTimesErrors} from "@/app/_lib/tournamentDay";
+import {admittedFromWaiting, arrivalPhase, arrivalWindow, beforeTournamentDay, DayEntry, hasRoom, isTournamentDay, koloBeforeDayNote, koloTeams, noShowStep, noShowTimes, startSwitch, tournamentTimesErrors} from "@/app/_lib/tournamentDay";
 import {addToDay, banActive, banDay, banDaysLeft, banUntil, leagueBanLine, untilLabel} from "@/app/_lib/bans";
 import {tableState, StateTable} from "@/app/_lib/tableState";
 
@@ -38,6 +38,23 @@ test("a tournament played past midnight keeps its day until 08:00 the next morni
   // 08:00: Sunday only
   assert.equal(isTournamentDay(saturday, new Date("2026-11-22T07:00:00Z")), false);
   assert.equal(isTournamentDay(new Date("2026-11-22T00:00:00.000Z"), new Date("2026-11-22T07:00:00Z")), true);
+});
+
+test("before the tournament's day a Kolo is only a sketch: the day starts at midnight of its date, and a past date is never before (DECISIONS 175)", () => {
+  const sunday = new Date("2026-11-22T00:00:00.000Z");
+  // Saturday 07:59, 12:00 and 23:59 in Zagreb (winter time, UTC+1): not yet
+  assert.equal(beforeTournamentDay(sunday, new Date("2026-11-21T06:59:00Z")), true);
+  assert.equal(beforeTournamentDay(sunday, new Date("2026-11-21T11:00:00Z")), true);
+  assert.equal(beforeTournamentDay(sunday, new Date("2026-11-21T22:59:00Z")), true);
+  // Sunday from midnight, its night until Monday 08:00, and after it: the day has come
+  assert.equal(beforeTournamentDay(sunday, new Date("2026-11-21T23:00:00Z")), false);
+  assert.equal(beforeTournamentDay(sunday, new Date("2026-11-22T17:00:00Z")), false);
+  assert.equal(beforeTournamentDay(sunday, new Date("2026-11-23T06:59:00Z")), false);
+  assert.equal(beforeTournamentDay(sunday, new Date("2026-11-30T12:00:00Z")), false);
+  // a week ahead
+  assert.equal(beforeTournamentDay(new Date("2026-11-29T00:00:00.000Z"), new Date("2026-11-22T17:00:00Z")), true);
+  // the organizer's note on the sketch says the day
+  assert.equal(koloBeforeDayNote("2026-11-22"), "Samo skica, od svih prijavljenih ekipa. Kolo se objavljuje na dan turnira (ned 22. 11.): tada ga složi ponovo, od ekipa koje potvrde dolazak.");
 });
 
 test("Tu smo opens at Okupljanje and closes at Početak; without Okupljanje half an hour before", () => {
@@ -103,6 +120,20 @@ test("a Kolo pairs only teams that confirmed arrival, also a Kolo 1 made before 
   assert.deepEqual(koloTeams(entries, 4, {confirmation: true, switched: true}), [1, 3]);
   // a tournament without a start time has no Potvrda dolaska: its playing teams as they are
   assert.deepEqual(koloTeams(entries, 4, {confirmation: false, switched: false}), [1, 2, 3]);
+});
+
+test("before the tournament's day nobody can confirm, so Kolo 1's sketch has every team signed up and active, confirmed or not, and none of the waiting list (DECISIONS 175)", () => {
+  const entries = [
+    entry(1, "REGISTERED", 1, true),
+    entry(2, "REGISTERED", 2, false),
+    entry(3, "REGISTERED", 3, false),
+    entry(4, "REGISTERED", 4, false, {active: false}),
+    entry(5, "REGISTERED", 5, false, {excluded: true}),
+    entry(10, "WAITING", 6, true),
+  ];
+  assert.deepEqual(koloTeams(entries, 3, {confirmation: true, switched: false, before: true}), [1, 2, 3]);
+  // on its day the same teams give only the confirmed one, and the confirmed waiting team takes a free place
+  assert.deepEqual(koloTeams(entries, 3, {confirmation: true, switched: false}), [1, 10]);
 });
 
 test("during the tournament a place freed lets the first confirmed waiting team in", () => {

@@ -156,6 +156,8 @@ export const TeamIdValidation = z.object({team_id: z.number().int()});
 export const RegistrationsOpenValidation = z.object({open: z.boolean()});
 // Složi Kolo 1's card when it can be made: whenever the admin wants, from the teams that confirmed arrival (DECISIONS 103)
 export const KOLO_1_TEXT = "Kolo 1 se slaže nasumično, od ekipa koje su potvrdile dolazak.";
+// before the tournament's day (DECISIONS 175): a sketch from every team signed up, to see how it goes
+export const KOLO_1_BEFORE_DAY_TEXT = "Do dana turnira Kolo 1 je samo skica, od svih prijavljenih ekipa. Objavljuje se na dan turnira.";
 
 // Složi Kolo N, Složi ponovo (redo) and Skica kola's Pušački stolovi (smoking_tables, empty: none; DECISIONS 127)
 export const KoloRequestValidation = z.object({redo: z.boolean().optional(), smoking_tables: SmokingTablesValidation.optional()});
@@ -501,6 +503,8 @@ export type AdminTournament = TournamentCard & {
   next_kolo: {number: number; ready: boolean; reason: string | null} | null;
   // the waiting draft (of any Kolo) seats other teams than the ones that play now: it has to be made again before it is published
   stale_draft: boolean;
+  // the tournament's day hasn't come: a Kolo is only a sketch, from every team signed up, and Objavi kolo waits (DECISIONS 175)
+  before_day: boolean;
   organizer_phone: string | null;
   // who pressed Otkaži
   cancelled_by: string | null;

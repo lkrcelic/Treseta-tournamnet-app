@@ -20,7 +20,8 @@ import {
 } from "@/app/_fetchers/tournament";
 import useNavStack from "@/app/_hooks/useNavStack";
 import {useAdminTournament} from "@/app/_hooks/useTournaments";
-import {AdminTournament, KOLO_1_TEXT, TournamentEntryView} from "@/app/_interfaces/tournament";
+import {AdminTournament, KOLO_1_BEFORE_DAY_TEXT, KOLO_1_TEXT, TournamentEntryView} from "@/app/_interfaces/tournament";
+import {koloBeforeDayNote} from "@/app/_lib/tournamentDay";
 import {isByeTeam} from "@/app/_lib/bye";
 import {leagueDateString} from "@/app/_lib/dates";
 import {KoloPair} from "@/app/_lib/matching/tournamentPairing";
@@ -737,7 +738,7 @@ function KolaTab({t, onOpen, onChanged}: {t: AdminTournament; onOpen: (kolo: num
       {toMake && t.phase !== "finished" && t.phase !== "cancelled" && (
         <Box sx={{...adminCardSx, gap: "10px"}}>
           <Box component="span" sx={{fontSize: 15, lineHeight: 1.45}}>
-            {toMake.reason ?? (toMake.number === 1 ? KOLO_1_TEXT : `${koloTitle(stage, toMake.number - 1)} je odigrano.`)}
+            {toMake.reason ?? (toMake.number === 1 ? (t.before_day ? KOLO_1_BEFORE_DAY_TEXT : KOLO_1_TEXT) : `${koloTitle(stage, toMake.number - 1)} je odigrano.`)}
           </Box>
           <PrimaryButton icon={<AutoAwesomeRoundedIcon />} loading={busy === "make"} disabled={!toMake.ready || busy != null} onClick={make} height={56}>
             Složi {stage ? koloTitle(stage, toMake.number) : `Kolo ${toMake.number}`}
@@ -995,14 +996,18 @@ function KoloPhone({t, kolo, onBack, onChanged, reload}: {t: AdminTournament; ko
               {`Ponovo igraju jer drugačije nije moguće: ${repeats.map(([a, b]) => (isByeTeam(b) ? `${names.get(a) ?? a} (druga slobodna runda)` : `${names.get(a) ?? a} – ${names.get(b) ?? b}`)).join(", ")}.`}
             </Box>
           )}
-          <Box component="span" sx={{px: "4px", fontSize: 13.5, lineHeight: 1.35, color: color.ink2}}>
-            Igrači ne vide stolove dok ne objaviš kolo.
-          </Box>
+          {t.before_day ? (
+            <InfoNote icon={<InfoRoundedIcon />}>{koloBeforeDayNote(t.date)}</InfoNote>
+          ) : (
+            <Box component="span" sx={{px: "4px", fontSize: 13.5, lineHeight: 1.35, color: color.ink2}}>
+              Igrači ne vide stolove dok ne objaviš kolo.
+            </Box>
+          )}
           <Box sx={{display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: "10px"}}>
             <OutlineButton height={60} onClick={redo} disabled={busy != null} aria-label="Složi ponovo" sx={{width: 60, borderWidth: "1.5px", borderColor: tint.navy[25], background: color.white, "& svg": {fontSize: 24}}}>
               {busy === "redo" ? <Spinner size={22} /> : <RefreshRoundedIcon />}
             </OutlineButton>
-            <PrimaryButton icon={<PublishRoundedIcon />} onClick={publish} loading={busy === "publish"} disabled={busy != null || t.stale_draft}>
+            <PrimaryButton icon={<PublishRoundedIcon />} onClick={publish} loading={busy === "publish"} disabled={busy != null || t.stale_draft || t.before_day}>
               Objavi kolo
             </PrimaryButton>
           </Box>

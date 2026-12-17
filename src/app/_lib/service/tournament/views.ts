@@ -21,7 +21,7 @@ import {waitingList} from "@/app/_lib/tournamentEntries";
 import {draftIsStale, draftSmokers, entriesHidden, koloTimes, lastKoloMade, signUpsOpenNow} from "@/app/_lib/tournaments";
 import {leagueClock} from "@/app/_lib/dates";
 import {displayName} from "@/app/_lib/players/names";
-import {arrivalPhase, DayEntry, isTournamentDay, koloTeams, startSwitch, TOO_FEW_TEAMS} from "@/app/_lib/tournamentDay";
+import {arrivalPhase, beforeTournamentDay, DayEntry, isTournamentDay, koloTeams, startSwitch, TOO_FEW_TEAMS} from "@/app/_lib/tournamentDay";
 import {tableState} from "@/app/_lib/tableState";
 import {dayClosed, windowOf} from "./day";
 import {LoadedEntry, LoadedPlayer, LoadedTable, Snapshot, tableStarted, toResult} from "./load";
@@ -422,9 +422,10 @@ export function resultsView(s: Snapshot, viewer: Viewer | null): TournamentResul
   };
 }
 
-// The teams the next Kolo is made from: playing and confirmed (koloTeams, as kola.ts's playingTeams)
+// The teams the next Kolo is made from: playing and confirmed (koloTeams, as kola.ts's playingTeams), before the
+// tournament's day all that play (DECISIONS 175)
 const koloTeamsOf = (s: Snapshot) =>
-  koloTeams(dayEntries(s), s.tournament.max_teams, {confirmation: windowOf(s.tournament) != null, switched: dayClosed(s.tournament)});
+  koloTeams(dayEntries(s), s.tournament.max_teams, {confirmation: windowOf(s.tournament) != null, switched: dayClosed(s.tournament), before: beforeTournamentDay(s.tournament.date)});
 
 // The teams at the waiting draft (of any Kolo) are not the teams that play now (draftIsStale). Švicarac + playoff: not
 // the teams its plan seats (Glavna and Repasaž, the playoff's seeds), as publishKolo checks (DECISIONS 168)
@@ -472,6 +473,7 @@ export function adminView(s: Snapshot, viewer: Viewer): AdminTournament {
     results: resultsView(s, viewer),
     next_kolo: nextKolo(s),
     stale_draft: staleDraft(s),
+    before_day: beforeTournamentDay(t.date),
     organizer_phone: t.organizer_phone,
     cancelled_by: t.canceller ? displayName(t.canceller) : null,
     arrival_summary: arrivalSummary(s),

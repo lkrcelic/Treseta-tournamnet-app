@@ -6,7 +6,7 @@
 // tested.
 import {leagueDateString, leagueMoment, leagueNightString} from "@/app/_lib/dates";
 import {BYE_MATCH_POINTS} from "@/app/_lib/game/scoring";
-import {isStartTime} from "@/app/_lib/nights";
+import {isStartTime, nightLabel} from "@/app/_lib/nights";
 
 export const TIME_ERROR = "Vrijeme mora biti od 00:00 do 23:59.";
 export const GATHERING_REQUIRED = "Upiši vrijeme okupljanja.";
@@ -34,6 +34,18 @@ export function tournamentDays(now: Date = new Date()): Date[] {
 }
 
 export const isTournamentDay = (date: Date, now: Date = new Date()) => tournamentDays(now).some((d) => d.getTime() === date.getTime());
+
+// The tournament's day hasn't come: its date is after today's (a tournament of today is on its day from midnight). Until
+// then its Kolo is only a sketch (Skica), never published, made from the signed-up teams as they are since nobody can
+// confirm arrival yet; on the day it is made again from the teams that confirm (the user, 17.12.: "Može slagati kolo
+// tako da vidi kako radi, ali samo skicu, nema objave. Ovo je generalno."; DECISIONS 175)
+export const beforeTournamentDay = (date: Date, now: Date = new Date()) => date.getTime() > Math.max(...tournamentDays(now).map((d) => d.getTime()));
+
+export const KOLO_BEFORE_DAY = "Kolo se objavljuje na dan turnira. Do tada je samo skica.";
+
+// Skica kola before the tournament's day (date: ISO): when it goes out, and that it is made again then
+export const koloBeforeDayNote = (date: string) =>
+  `Samo skica, od svih prijavljenih ekipa. Kolo se objavljuje na dan turnira (${nightLabel(date)}): tada ga složi ponovo, od ekipa koje potvrde dolazak.`;
 
 // without an Okupljanje the confirmation opens this long before the start
 export const ARRIVAL_DEFAULT_MS = 30 * 60_000;
@@ -96,9 +108,10 @@ export const TOO_FEW_TEAMS = "Za kolo trebaju barem dvije aktivne ekipe s potvr�
 // that hasn't confirmed is never paired, whenever the Kolo is made (DECISIONS 103). Before the start time's switch has
 // run (a Kolo 1 made before Početak) that is who the switch would leave playing: the confirmed teams in, and the
 // confirmed waiting ones while there is room; publishing that Kolo runs the switch. A tournament without a start time
-// has no Potvrda dolaska (nobody can confirm), so its playing teams are paired as they are.
-export function koloTeams(entries: DayEntry[], maxTeams: number | null, at: {confirmation: boolean; switched: boolean}): number[] {
-  if (!at.confirmation) return entries.filter(playing).sort(byTime).map((e) => e.teamId);
+// has no Potvrda dolaska (nobody can confirm), so its playing teams are paired as they are, and so are a tournament's
+// before its day (`before`: only a sketch, DECISIONS 175).
+export function koloTeams(entries: DayEntry[], maxTeams: number | null, at: {confirmation: boolean; switched: boolean; before?: boolean}): number[] {
+  if (!at.confirmation || at.before) return entries.filter(playing).sort(byTime).map((e) => e.teamId);
   let after = entries;
   if (!at.switched) {
     const {inactive, admitted} = startSwitch(entries, maxTeams);

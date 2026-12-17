@@ -5,10 +5,13 @@ import {adminAddTeam, admitTeam, setRegistrationsOpen, SIGN_UPS_CLOSED, signOff,
 import {ensureNextKoloDraft, makeKoloDraft, publishKolo, STALE_DRAFT_ERROR, StaleDraftError} from "@/app/_lib/service/tournament/kola";
 import {adminSetActive, adminSetArrival, closeArrival} from "@/app/_lib/service/tournament/day";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
+import {leagueDateString} from "@/app/_lib/dates";
+import {KOLO_BEFORE_DAY} from "@/app/_lib/tournamentDay";
 
 // Tournament sign-ups and Kolos against a real Postgres: the limit and the waiting list, sign-off promoting the first
 // team waiting, a player in two entries, a stale Kolo 1 draft, the next Kolo made only once the previous one is over,
-// two taps making one draft, and a Kolo made before Početak pairing only the teams that confirmed arrival. Run with `npm run test:db` and DATABASE_URL on a throwaway database with the
+// two taps making one draft, a Kolo made before Početak pairing only the teams that confirmed arrival, and before the
+// tournament's day only a sketch of every team signed up, never published (DECISIONS 175). Run with `npm run test:db` and DATABASE_URL on a throwaway database with the
 // migrations applied (it adds its own tournaments, teams and players and removes them afterwards). Never point it at
 // production.
 
@@ -18,6 +21,11 @@ const teams: number[] = [];
 const players: number[] = [];
 
 const day = (offset: number) => new Date(`${new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)}T00:00:00.000Z`);
+// the tournament's day (Zagreb's): a Kolo goes out only from it (DECISIONS 175). With Okupljanje 00:00 and Početak 23:59
+// the start time is still to come all day, except in its last minutes, when the tests that need it wait for tomorrow
+const today = () => new Date(`${leagueDateString()}T00:00:00.000Z`);
+const onItsDay = {date: today(), gathering_time: "00:00", start_time: "23:59"};
+const lastMinutes = new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/Zagreb", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).format(new Date()) >= "23:58";
 
 async function player(name: string, active = true) {
   const p = await prisma.player.create({
@@ -43,7 +51,7 @@ async function team(name: string, playerIds: number[]) {
   return t.team_id;
 }
 
-async function tournament(data: {max_teams?: number | null; rounds?: number; registrations_open?: boolean; open_signups?: boolean; gathering_time?: string; start_time?: string}) {
+async function tournament(data: {max_teams?: number | null; rounds?: number; registrations_open?: boolean; open_signups?: boolean; gathering_time?: string; start_time?: string; date?: Date}) {
   const t = await prisma.tournament.create({data: {tournament_name: `${tag} turnir`, date: day(7), rounds: 3, matches_per_round: 1, ...data}});
   tournaments.push(t.tournament_id);
   return t.tournament_id;
@@ -165,7 +173,7 @@ test("refused: a player already in another entry, a team with one active player,
 });
 
 test("Kolos: a stale Kolo 1 draft is refused, the next Kolo waits for the open tables, two taps make one draft", async () => {
-  const id = await tournament({max_teams: null, rounds: 3});
+  const id = await tournament({max_teams: null, rounds: 3, date: today()});
   for (const [teamId, by] of [[t.A, p[0]], [t.B, p[2]], [t.C, p[4]]] as const) await signUp(id, viewer(by), {team_id: teamId});
   const D = await team("D", [p[6], p[7]]);
   await signUp(id, viewer(p[6]), {team_id: D});
@@ -230,9 +238,9 @@ const seatedIn = async (tournamentId: number, kolo: number) =>
 
 const sorted = (ids: number[]) => [...ids].sort((a, b) => a - b);
 
-test("Kolo 1 made before Početak with sign-ups open: only the confirmed teams are drawn, a later confirmation makes it stale, Objavi runs the start switch, and a team the admin switches on after it is in Kolo 2", async () => {
-  // a week ahead, so the start time is far off; sign-ups stay open (no Otvorene prijave)
-  const id = await tournament({max_teams: 3, rounds: 2, gathering_time: "09:30", start_time: "10:00"});
+test("Kolo 1 made before Početak with sign-ups open: only the confirmed teams are drawn, a later confirmation makes it stale, Objavi runs the start switch, and a team the admin switches on after it is in Kolo 2", {skip: lastMinutes}, async () => {
+  // on its day, Početak still to come; sign-ups stay open (no Otvorene prijave)
+  const id = await tournament({max_teams: 3, rounds: 2, ...onItsDay});
   const G = await team("G", [await player("p13"), await player("p14")]);
   for (const teamId of [t.A, t.B, t.C]) assert.equal(await adminAddTeam(id, teamId), "REGISTERED");
   assert.equal(await adminAddTeam(id, G), "WAITING");
@@ -266,8 +274,8 @@ test("Kolo 1 made before Početak with sign-ups open: only the confirmed teams a
   assert.deepEqual(await seatedIn(id, 2), sorted([t.A, t.B, t.C, G]));
 });
 
-test("Otvorene prijave: a Kolo 1 made before Početak also pairs only the confirmed teams", async () => {
-  const id = await tournament({max_teams: null, rounds: 2, open_signups: true, gathering_time: "09:30", start_time: "10:00"});
+test("Otvorene prijave: a Kolo 1 made before Početak also pairs only the confirmed teams", {skip: lastMinutes}, async () => {
+  const id = await tournament({max_teams: null, rounds: 2, open_signups: true, ...onItsDay});
   for (const teamId of [t.A, t.B, t.C]) await adminAddTeam(id, teamId);
   for (const teamId of [t.A, t.B]) await adminSetArrival(id, teamId, true);
   await makeKoloDraft(id);
@@ -277,8 +285,9 @@ test("Otvorene prijave: a Kolo 1 made before Početak also pairs only the confir
   await assert.rejects(makeKoloDraft(id, {redo: true}), /barem dvije aktivne ekipe s potvrđenim dolaskom/);
 });
 
-test("after Početak's switch the admin's Ubaci and Aktivna mark a team's arrival, so it is drawn; before the switch Ubaci doesn't", async () => {
-  const id = await tournament({max_teams: 2, rounds: 2, gathering_time: "09:30", start_time: "10:00"});
+test("after Početak's switch the admin's Ubaci and Aktivna mark a team's arrival, so it is drawn; before the switch Ubaci doesn't", {skip: lastMinutes}, async () => {
+  // on its day (before it a sketch takes every team signed up, DECISIONS 175), Početak still to come until the switch
+  const id = await tournament({max_teams: 2, rounds: 2, ...onItsDay});
   const H = await team("H", [await player("p15"), await player("p16")]);
   const I = await team("I", [await player("p17"), await player("p18")]);
   for (const teamId of [t.A, t.B]) assert.equal(await adminAddTeam(id, teamId), "REGISTERED");
@@ -306,8 +315,8 @@ test("after Početak's switch the admin's Ubaci and Aktivna mark a team's arriva
   assert.deepEqual(await seatedIn(id, 1), sorted([t.A, t.B, t.C, H, I]));
 });
 
-test("reopening sign-ups keeps a Kolo 1 draft; a team that signs up and confirms after it makes the draft stale", async () => {
-  const id = await tournament({max_teams: null, rounds: 2, gathering_time: "09:30", start_time: "10:00"});
+test("reopening sign-ups keeps a Kolo 1 draft; a team that signs up and confirms after it makes the draft stale", {skip: lastMinutes}, async () => {
+  const id = await tournament({max_teams: null, rounds: 2, ...onItsDay});
   for (const teamId of [t.A, t.B]) await adminAddTeam(id, teamId);
   for (const teamId of [t.A, t.B]) await adminSetArrival(id, teamId, true);
   await setRegistrationsOpen(id, false);
@@ -320,4 +329,32 @@ test("reopening sign-ups keeps a Kolo 1 draft; a team that signs up and confirms
   await adminAddTeam(id, t.C);
   await adminSetArrival(id, t.C, true);
   await assert.rejects(publishKolo(id, 1), (e: Error) => e instanceof StaleDraftError);
+});
+
+test("before its day a tournament's Kolo 1 is only a sketch of every team signed up: Objavi is refused and nothing starts; on its day the sketch is stale against the teams that confirmed, made again and published (DECISIONS 175)", {skip: lastMinutes}, async () => {
+  // next Sunday's tournament, made today: nobody can confirm arrival yet
+  const id = await tournament({max_teams: 3, rounds: 2, date: day(7), gathering_time: "00:00", start_time: "23:59"});
+  const J = await team("J", [await player("p19"), await player("p20")]);
+  for (const teamId of [t.A, t.B, t.C]) assert.equal(await adminAddTeam(id, teamId), "REGISTERED");
+  assert.equal(await adminAddTeam(id, J), "WAITING");
+
+  // Složi Kolo 1 to see how it goes: the three signed up, none of the waiting list
+  await makeKoloDraft(id);
+  assert.deepEqual(await seatedIn(id, 1), sorted([t.A, t.B, t.C]));
+  await assert.rejects(publishKolo(id, 1), {message: KOLO_BEFORE_DAY});
+  const waiting = await prisma.tournament.findUniqueOrThrow({where: {tournament_id: id}, include: {tournamentTeams: true}});
+  assert.deepEqual([waiting.started_at, waiting.arrival_closed_at, waiting.registrations_open], [null, null, true]);
+  assert.ok(waiting.tournamentTeams.every((e) => e.active && e.arrived_at == null));
+  assert.ok((await tables(id)).every((r) => r.status === "DRAFT"));
+
+  // its day: A and B and the waiting J confirm, C doesn't. The sketch seats C and not J, so Objavi wants it made again
+  await prisma.tournament.update({where: {tournament_id: id}, data: {date: today()}});
+  for (const teamId of [t.A, t.B, J]) await adminSetArrival(id, teamId, true);
+  await assert.rejects(publishKolo(id, 1), (e: Error) => e instanceof StaleDraftError);
+  await makeKoloDraft(id, {redo: true});
+  assert.deepEqual(await seatedIn(id, 1), sorted([t.A, t.B, J]));
+  await publishKolo(id, 1);
+  const started = await prisma.tournament.findUniqueOrThrow({where: {tournament_id: id}});
+  assert.ok(started.started_at);
+  assert.equal((await entryOf(id, t.C)).active, false);
 });

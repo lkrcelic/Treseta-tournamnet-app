@@ -39,6 +39,8 @@ async function team(name: string, playerIds: number[]) {
 // 00:00 and Početak 23:59 when the team's own Tu smo has to be open
 const zagreb = (options: Intl.DateTimeFormatOptions, locale = "en-GB") => new Intl.DateTimeFormat(locale, {timeZone: "Europe/Zagreb", ...options}).format(new Date());
 const zagrebToday = () => new Date(`${zagreb({}, "en-CA")}T00:00:00.000Z`);
+// Početak 23:59 has passed in the day's last minutes: the tests that need it before them wait for tomorrow
+const lastMinutes = zagreb({hour: "2-digit", minute: "2-digit", hourCycle: "h23"}) >= "23:58";
 async function tournament(max_teams: number | null, {today = false} = {}) {
   const when = today ? {date: zagrebToday(), gathering_time: "00:00", start_time: "23:59"} : {date: day(7), gathering_time: "09:30", start_time: "10:00"};
   const t = await prisma.tournament.create({data: {tournament_name: `${tag} turnir`, rounds: 3, matches_per_round: 1, max_teams, ...when}});
@@ -167,8 +169,9 @@ test("Otišli after the start time's switch, before Kolo 1: the team stops playi
   assert.ok(back && back.status === "WAITING" && back.arrived_at && back.left_at == null);
 });
 
-test("Otišli once Kolo 1 is out: excluded as Otišla (LEFT) after Kolo 1; Potvrdi dolazak is refused and Vrati ekipu (restoreTeam) brings it back", async () => {
-  const id = await tournament(null);
+test("Otišli once Kolo 1 is out: excluded as Otišla (LEFT) after Kolo 1; Potvrdi dolazak is refused and Vrati ekipu (restoreTeam) brings it back", {skip: lastMinutes}, async () => {
+  // on its day: a Kolo goes out only then (DECISIONS 175)
+  const id = await tournament(null, {today: true});
   for (const teamId of [t.A, t.B, t.C, t.D]) {
     await adminAddTeam(id, teamId);
     await adminSetArrival(id, teamId, true);
@@ -212,7 +215,6 @@ test("the team's own Odlazimo after the start time shows Otišla with the time; 
 });
 
 // the window is today's 00:00 to 23:59, so not in its last minutes
-const lastMinutes = zagreb({hour: "2-digit", minute: "2-digit", hourCycle: "h23"}) >= "23:58";
 
 test("the team's own Tu smo after the admin's Otišli: here again, no longer Otišla", {skip: lastMinutes}, async () => {
   const id = await tournament(null, {today: true});

@@ -2,7 +2,8 @@
 
 import {addKoloAPI, addKoloTableAPI, deleteKoloAPI, makeKoloAPI, publishKoloAPI} from "@/app/_fetchers/tournament";
 import {LeagueTeam} from "@/app/_hooks/useLeagueTeams";
-import {AdminTournament, KOLO_1_TEXT, KoloView} from "@/app/_interfaces/tournament";
+import {AdminTournament, KOLO_1_BEFORE_DAY_TEXT, KOLO_1_TEXT, KoloView} from "@/app/_interfaces/tournament";
+import {koloBeforeDayNote} from "@/app/_lib/tournamentDay";
 import {isByeTeam} from "@/app/_lib/bye";
 import {KoloPair} from "@/app/_lib/matching/tournamentPairing";
 import {nightLabel} from "@/app/_lib/nights";
@@ -504,13 +505,15 @@ function SideCard({
       <Box component="section" sx={{...card, background: color.cream}}>
         {title(`Skica ${koloOf(stage, kolo)}`)}
         {text(
-          kolo === 1
-            ? "Prvo kolo je složeno nasumično. Igrači ne vide stolove dok ne objaviš kolo."
-            : stage?.kolos[kolo - 1]?.playoff
-              ? "Parovi su složeni po kosturu playoffa: najbolji nositelj igra s najslabijim. Provjeri pa objavi."
-              : stage
-                ? `Parovi su složeni po poretku Glavne i Repasaža nakon ${kolo - 1} kola. Provjeri pa objavi.`
-                : `Parovi su složeni po poretku nakon ${kolo - 1} kola. Provjeri pa objavi.`
+          t.before_day
+            ? koloBeforeDayNote(t.date)
+            : kolo === 1
+              ? "Prvo kolo je složeno nasumično. Igrači ne vide stolove dok ne objaviš kolo."
+              : stage?.kolos[kolo - 1]?.playoff
+                ? "Parovi su složeni po kosturu playoffa: najbolji nositelj igra s najslabijim. Provjeri pa objavi."
+                : stage
+                  ? `Parovi su složeni po poretku Glavne i Repasaža nakon ${kolo - 1} kola. Provjeri pa objavi.`
+                  : `Parovi su složeni po poretku nakon ${kolo - 1} kola. Provjeri pa objavi.`
         )}
         {t.stale_draft && (
           <Box role="alert" sx={{display: "flex", gap: "8px", p: "10px 12px", borderRadius: "14px", background: tint.red[10], color: color.red, fontSize: 14, lineHeight: 1.4, fontWeight: 600, "& svg": {fontSize: 20, flex: "none"}}}>
@@ -524,7 +527,7 @@ function SideCard({
             {`Ponovo igraju jer drugačije nije moguće: ${repeats.map(([a, b]) => (isByeTeam(b) ? `${names.get(a) ?? a} (druga slobodna runda)` : `${names.get(a) ?? a} – ${names.get(b) ?? b}`)).join(", ")}.`}
           </Box>
         )}
-        <PrimaryButton icon={<VisibilityRoundedIcon />} loading={busy === "publish"} disabled={busy != null || t.stale_draft} onClick={onPublish}>
+        <PrimaryButton icon={<VisibilityRoundedIcon />} loading={busy === "publish"} disabled={busy != null || t.stale_draft || t.before_day} onClick={onPublish}>
           Objavi kolo
         </PrimaryButton>
         <OutlineButton height={50} onClick={() => onMake(true)} disabled={busy != null} sx={{fontSize: 15, borderWidth: "1.5px", background: color.white}}>
@@ -567,7 +570,7 @@ function SideCard({
   return (
     <Card component="section" sx={card}>
       {title(name(kolo))}
-      {text(isNext ? (next!.reason ?? (kolo === 1 ? KOLO_1_TEXT : "Prethodno kolo je odigrano.")) : `${name(kolo)} dolazi nakon ${koloOf(stage, kolo - 1)}.`)}
+      {text(isNext ? (next!.reason ?? (kolo === 1 ? (t.before_day ? KOLO_1_BEFORE_DAY_TEXT : KOLO_1_TEXT) : "Prethodno kolo je odigrano.")) : `${name(kolo)} dolazi nakon ${koloOf(stage, kolo - 1)}.`)}
       {isNext && (
         <PrimaryButton icon={<AutoAwesomeRoundedIcon />} loading={busy === "make"} disabled={!next!.ready || busy != null} onClick={() => onMake(false)}>
           Složi {name(kolo)}

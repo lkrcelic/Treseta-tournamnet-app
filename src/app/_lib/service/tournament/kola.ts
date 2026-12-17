@@ -10,7 +10,7 @@ import {seatRounds, smokingRecords} from "@/app/_lib/matching/smokingTables";
 import {teamSmokers} from "@/app/_lib/service/team/smokers";
 import {toSmokingTable} from "@/app/_lib/service/round/smoking";
 import {draftIsStale, KOLO_MAX, nextKoloOnlyError, opponentsOf, rankTeams, TableResult, tournamentTotals} from "@/app/_lib/tournaments";
-import {koloTeams, TOO_FEW_TEAMS} from "@/app/_lib/tournamentDay";
+import {beforeTournamentDay, KOLO_BEFORE_DAY, koloTeams, TOO_FEW_TEAMS} from "@/app/_lib/tournamentDay";
 import {dayClosed, dayEntries, runStartSwitch, windowOf} from "./day";
 import {lockTournament} from "./lock";
 import {TOURNAMENT_NOT_FOUND} from "./tournaments";
@@ -72,9 +72,10 @@ const roundSelect = {
 type KoloTournament = {tournament_id: number; max_teams: number | null; date: Date; gathering_time: string | null; start_time: string | null; arrival_closed_at: Date | null; started_at: Date | null};
 
 // The teams a Kolo is made from: in the tournament, active (Aktivna), not excluded and confirmed (koloTeams). Before the
-// start time's switch, the ones it would leave playing.
+// start time's switch, the ones it would leave playing; before the tournament's day, all of them (a sketch, DECISIONS
+// 175).
 export async function playingTeams(tx: Tx, t: KoloTournament): Promise<number[]> {
-  return koloTeams(await dayEntries(tx, t.tournament_id), t.max_teams, {confirmation: windowOf(t) != null, switched: dayClosed(t)});
+  return koloTeams(await dayEntries(tx, t.tournament_id), t.max_teams, {confirmation: windowOf(t) != null, switched: dayClosed(t), before: beforeTournamentDay(t.date)});
 }
 
 async function tournamentRounds(tx: Tx, tournamentId: number) {
@@ -266,16 +267,17 @@ export async function makeKoloDraft(tournamentId: number, {redo = false, smoking
   }, {timeout: 30_000});
 }
 
-// Objavi kolo: the draft's tables go out to the players. Publishing Kolo 1 starts the tournament: sign-ups are closed
-// for good (not with Otvorene prijave), and if Početak hasn't come yet its switch runs now: the teams that didn't
-// confirm become inactive and the confirmed waiting teams come in while there is room, the same teams the draft was
-// made from.
+// Objavi kolo: the draft's tables go out to the players, from the tournament's day on (before it a Kolo is only a
+// sketch, DECISIONS 175). Publishing Kolo 1 starts the tournament: sign-ups are closed for good (not with Otvorene
+// prijave), and if Početak hasn't come yet its switch runs now: the teams that didn't confirm become inactive and the
+// confirmed waiting teams come in while there is room, the same teams the draft was made from.
 export async function publishKolo(tournamentId: number, number: number): Promise<{publishedAt: string}> {
   return prisma.$transaction(async (tx) => {
     await lockTournament(tx, tournamentId);
     const t = await tx.tournament.findUnique({where: {tournament_id: tournamentId}});
     if (!t) throw new NotFoundError(TOURNAMENT_NOT_FOUND);
     if (t.cancelled_at) throw new InvalidResultError("Turnir je otkazan.");
+    if (beforeTournamentDay(t.date)) throw new InvalidResultError(KOLO_BEFORE_DAY);
     const rounds = await tournamentRounds(tx, tournamentId);
     const tables = rounds.filter((r) => r.round_number === number && r.status !== "PUBLISHED");
     if (tables.length === 0) throw new NotFoundError("Skica tog kola ne postoji.");
