@@ -11,7 +11,7 @@ import useAuthStore from "@/app/_store/authStore";
 import {color, font, tint} from "@/app/_styles/tokens";
 import {LocationPicker} from "@/app/_ui/locations/LocationPicker";
 import {NightLocation} from "@/app/_lib/nights";
-import {buttonBase, Field, mergeSx, TextField, TextInput, TimeField} from "@/app/_ui/sp";
+import {buttonBase, Field, inputSx, mergeSx, TextField, TextInput, TimeField} from "@/app/_ui/sp";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import DeleteRoundedIcon from "@mui/icons-material/DeleteRounded";
 import {Box, SxProps, Theme} from "@mui/material";
@@ -280,6 +280,22 @@ function SectionTitle({children}: {children: React.ReactNode}) {
 
 const rule = {height: "1px", background: color.line, border: 0, m: "4px 0"} as const;
 
+// A place's other prizes, one per line: the player's Nagrade card shows each line (and each "," or "+") as its own row
+function PrizeExtras({label, value, onChange}: {label: string; value: string; onChange: (v: string) => void}) {
+  return (
+    <Box
+      component="textarea"
+      aria-label={label}
+      placeholder={"Još nagrada, svaka u svoj red\nnpr. Pehar\nMedalje"}
+      maxLength={200}
+      rows={Math.min(5, Math.max(2, value.split("\n").length))}
+      value={value}
+      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => onChange(e.target.value)}
+      sx={mergeSx(inputSx, {height: "auto", minHeight: 48, py: "12px", lineHeight: 1.35, resize: "vertical", background: color.paper2})}
+    />
+  );
+}
+
 // The prizes: one row per place (1., 2., …), with Dodaj nagradu
 function PrizeRows({prizes, onChange, compact}: {prizes: PrizeDraft[]; onChange: (p: PrizeDraft[]) => void; compact: boolean}) {
   const setRow = (i: number, k: keyof PrizeDraft, v: string) => onChange(prizes.map((p, j) => (j === i ? {...p, [k]: v} : p)));
@@ -288,30 +304,30 @@ function PrizeRows({prizes, onChange, compact}: {prizes: PrizeDraft[]; onChange:
       {prizes.map((p, i) => (
         <Box
           key={i}
-          sx={{display: "grid", gridTemplateColumns: compact ? "36px minmax(0,1fr) 40px" : "36px minmax(0,0.8fr) minmax(0,1.2fr) 40px", gap: "8px", alignItems: "center"}}
+          sx={{display: "grid", gridTemplateColumns: compact ? "36px minmax(0,1fr) 40px" : "36px minmax(0,0.8fr) minmax(0,1.2fr) 40px", gap: "8px", alignItems: "start"}}
         >
           <Box
             component="span"
             aria-hidden
-            sx={{width: 36, height: 36, borderRadius: "10px", background: i < 3 ? color.medalBg[i] : color.lineFill, color: i < 3 ? color.medal[i] : color.muted, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", ...(compact && {gridRow: "span 2"})}}
+            sx={{width: 36, height: 36, borderRadius: "10px", background: i < 3 ? color.medalBg[i] : color.lineFill, color: i < 3 ? color.medal[i] : color.muted, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", mt: "6px", ...(compact && {gridRow: "span 2"})}}
           >
             {i + 1}
           </Box>
           <TextInput soft aria-label={`${i + 1}. mjesto · nagrada`} placeholder="npr. 300 €" maxLength={100} value={p.prize} onChange={(e) => setRow(i, "prize", e.target.value)} sx={{height: 48}} />
           {!compact && (
-            <TextInput soft aria-label={`${i + 1}. mjesto · opis`} placeholder="npr. Pehar i medalje" maxLength={200} value={p.description} onChange={(e) => setRow(i, "description", e.target.value)} sx={{height: 48}} />
+            <PrizeExtras label={`${i + 1}. mjesto · opis`} value={p.description} onChange={(v) => setRow(i, "description", v)} />
           )}
           <Box
             component="button"
             type="button"
             onClick={() => onChange(prizes.filter((_, j) => j !== i))}
             aria-label={`Makni nagradu za ${i + 1}. mjesto`}
-            sx={{...buttonBase, width: 40, height: 40, borderRadius: "12px", color: color.faint, display: "flex", alignItems: "center", justifyContent: "center", "&:hover": {background: tint.red[10], color: color.red}, ...(compact && {gridRow: "span 2"})}}
+            sx={{...buttonBase, width: 40, height: 40, borderRadius: "12px", color: color.faint, display: "flex", alignItems: "center", justifyContent: "center", mt: "4px", "&:hover": {background: tint.red[10], color: color.red}, ...(compact && {gridRow: "span 2"})}}
           >
             <DeleteRoundedIcon sx={{fontSize: 20}} />
           </Box>
           {compact && (
-            <TextInput soft aria-label={`${i + 1}. mjesto · opis`} placeholder="npr. Pehar i medalje" maxLength={200} value={p.description} onChange={(e) => setRow(i, "description", e.target.value)} sx={{height: 48}} />
+            <PrizeExtras label={`${i + 1}. mjesto · opis`} value={p.description} onChange={(v) => setRow(i, "description", v)} />
           )}
         </Box>
       ))}

@@ -196,9 +196,12 @@ function PostBody({post, desktop, closing, onClose, notice, error}: {post: Burza
               </Box>
             )}
             {post.phone_hidden && (
-              <ContactLink onClick={onSignIn} icon={<LockRoundedIcon />} primary>
-                Prijavi se da vidiš broj
-              </ContactLink>
+              // In a row like Nazovi / WhatsApp: ContactLink's flex: 1 in the Card's column would squash it to 24 px.
+              <Box sx={{display: "flex"}}>
+                <ContactLink onClick={onSignIn} icon={<LockRoundedIcon />} primary>
+                  Prijavi se da vidiš broj
+                </ContactLink>
+              </Box>
             )}
           </Card>
         </>

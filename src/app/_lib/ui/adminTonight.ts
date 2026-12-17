@@ -1,7 +1,7 @@
 // The admin's Večer lige on the phone (admin-mobile 01): how the night is going and which night's rounds wait to be
 // published. Framework free so it can be unit tested.
 
-import {nightsLeftLabel} from "../nights";
+import {nightLabelLong, nightsLeftLabel} from "../nights";
 import {count, NOUN, plural} from "./text";
 
 // A league's round (all its tables) as the admin's Kola list gives it (LeagueRoundSummary); slot: its place on a
@@ -225,4 +225,38 @@ export function nightCardAction(state: TonightState, draftTonight: boolean, toni
   if (state.kind !== "none") return "daily";
   if (draftTonight) return "draft";
   return !tonight && nextNight ? "dates" : "create";
+}
+
+// The grey line under Večer lige: tonight's date and how many teams and tables play, the next night's date when none
+// is published yet, or that there are no more nights. tonight at two places names both. loading: tonight's tables or
+// the league's rounds are still on their way; nights: null until the league's nights are in. Until all are in the line
+// is empty: "no nights yet" read as "Sezona je završila" and the league's team count stood in for tonight's (#39).
+// Večer lige waits (the card's spinner, the empty line) until the league is known and tonight's tables, the rounds and
+// the nights are in; nights that failed to load don't keep it waiting (#39)
+export function tonightLoading(o: {leagueKnown: boolean; tablesLoading: boolean; roundsLoaded: boolean; nightsLoaded: boolean; nightsFailed: boolean}): boolean {
+  return !o.leagueKnown || o.tablesLoading || !o.roundsLoaded || (!o.nightsLoaded && !o.nightsFailed);
+}
+
+export type TonightSubInput = {
+  tonight: string;
+  nights: {date: string; time?: string | null}[] | null;
+  loading: boolean;
+  state: TonightState;
+  places: boolean;
+  time: string | null;
+  teamCount: number | null | undefined;
+  playingTeams: number;
+};
+export function tonightSub(o: TonightSubInput): string[] {
+  if (o.nights == null || o.loading) return [];
+  const teams = o.teamCount != null ? count(o.teamCount, NOUN.ekipa) : null;
+  const next = o.nights?.find((n) => n.date >= o.tonight) ?? null;
+  const line = o.places
+    ? [nightLabelLong(o.tonight), o.time, teams, "2 lokacije"]
+    : o.state.kind === "none"
+      ? next
+        ? [nightLabelLong(next.date), next.time, teams]
+        : [noNextNight(o.nights?.length ?? null).sub]
+      : [nightLabelLong(o.tonight), o.state.kind === "playing" ? count(o.playingTeams, NOUN.ekipa) : null, o.state.kind === "playing" ? count(o.state.tables, NOUN.stol) : null];
+  return line.filter((s): s is string => !!s);
 }

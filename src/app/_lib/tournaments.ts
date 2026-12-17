@@ -574,8 +574,24 @@ function placesLabel(n: number): string {
   return `prvih ${n} mjesta`;
 }
 
-// The closed Nagrade card's line: "Ukupno 600 € · prva tri mjesta" when every prize is an amount in euros, else the
-// prizes themselves ("Pehar, Medalje · prva tri mjesta"); null without prizes
+// One place's prizes, one per line of the open Nagrade card: the prize and its description, split where the organizer
+// listed several (a new line, a comma, ";" or "+"), each without a leading "i" / "+" and with a capital first letter.
+// A decimal comma between digits ("150,50 €", "1,5 kg") is part of the number, not a split.
+// "200 € + pehar", "i medalje" → ["200 €", "Pehar", "Medalje"]
+export function prizeItems(p: Pick<Prize, "prize" | "description">): string[] {
+  return [p.prize, p.description]
+    .flatMap((text) => text.split(/\r?\n|[;+]|(?<!\d),|,(?!\d)/))
+    .map((item) => item.trim().replace(/^(i|te|plus)\s+/i, "").trim())
+    .filter(Boolean)
+    .map((item) => item.charAt(0).toLocaleUpperCase("hr") + item.slice(1));
+}
+
+// The longest the closed card's list of prize names may be before it says how many prizes there are instead
+const SUMMARY_NAMES_MAX = 32;
+
+// The closed Nagrade card's line: "Ukupno 600 € · prva tri mjesta" when every place's prize is an amount in euros, else
+// the prizes themselves ("Pehar, Medalje · prva tri mjesta") when there are no descriptions and they fit one short
+// line, else how many prizes there are ("7 nagrada · prva tri mjesta"); null without prizes
 export function prizeSummary(prizes: Prize[]): string | null {
   if (prizes.length === 0) return null;
   const places = placesLabel(prizes.length);
@@ -584,8 +600,10 @@ export function prizeSummary(prizes: Prize[]): string | null {
     const total = amounts.reduce((sum, m) => sum + Number(m![1].replace(",", ".")), 0);
     return `Ukupno ${Number.isInteger(total) ? total : total.toFixed(2).replace(".", ",")} € · ${places}`;
   }
-  const names = Array.from(new Set(prizes.map((p) => p.prize.trim()).filter(Boolean)));
-  return `${names.join(", ")} · ${places}`;
+  const items = prizes.flatMap(prizeItems);
+  const line = Array.from(new Set(items)).join(", ");
+  if (prizes.every((p) => !p.description.trim()) && line.length <= SUMMARY_NAMES_MAX) return `${line} · ${places}`;
+  return `${items.length} ${plural(items.length, "nagrada", "nagrade", "nagrada")} · ${places}`;
 }
 
 // "22 / 24" with a limit, "22" without one

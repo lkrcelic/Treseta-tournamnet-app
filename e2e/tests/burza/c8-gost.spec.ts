@@ -90,3 +90,30 @@ test("a guest gets no phone number, and logging in from an ad brings its number 
   await expect(page.getByText("Broj vide igrači s računom.", {exact: true})).toHaveCount(0);
   await healthy(page);
 });
+
+// #142: "Sjedni za stol." is mounted once in the layout, so it outlived the page that opened it: Back went to the
+// Burza list and left the sheet open there, its Prijavi se still pointing to the ad. Like every other sheet, Back
+// closes it first and stays on the ad; the next Back leaves the ad with no sheet.
+test("Back zatvara Sjedni za stol. otvoren s oglasa i ostaje na oglasu, a sljedeći Back vodi na Burzu bez njega (#142)", async ({as, db, world, healthy}) => {
+  const ad = world.ads.availablePartner;
+  const {player} = await db.marketPost.findUniqueOrThrow({where: {id: ad.id}, include: {player: true}});
+  const page = await as("guest");
+  await page.goto("/burza");
+  await page.getByRole("tabpanel", {name: "Sve"}).getByRole("link", {name: `${player.first_name} ${player.last_name}`}).click();
+  await expect(page).toHaveURL(new RegExp(`/burza/${ad.id}$`));
+  const prijavi = page.getByRole("button", {name: "Prijavi se da vidiš broj"});
+  await prijavi.click();
+  const sheet = page.getByRole("dialog", {name: "Sjedni za stol."});
+  await expect(sheet).toBeVisible();
+
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`/burza/${ad.id}$`));
+  await expect(prijavi).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/burza$/);
+  await expect(page.getByRole("tabpanel", {name: "Sve"})).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await healthy(page);
+});

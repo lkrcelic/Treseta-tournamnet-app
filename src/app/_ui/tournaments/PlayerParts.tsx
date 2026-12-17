@@ -5,7 +5,7 @@ import {MyMatch, MyResult, TournamentCard, TournamentDetail, TournamentEntryView
 import useAuthStore from "@/app/_store/authStore";
 import useGuestSheet from "@/app/_store/guestSheetStore";
 import {isSafeUrl, nightLabel} from "@/app/_lib/nights";
-import {daysUntilLabel, feeLabel, formatLabel, formatRow, liveProgressLabel, prizeSummary, repechageRow, rulesChips, rulesLabel} from "@/app/_lib/tournaments";
+import {daysUntilLabel, feeLabel, formatLabel, formatRow, liveProgressLabel, prizeItems, prizeSummary, repechageRow, rulesChips, rulesLabel} from "@/app/_lib/tournaments";
 import {teamInitial} from "@/app/_lib/ui/profiles";
 import {formatChange} from "@/app/_lib/ui/ratings";
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
@@ -334,25 +334,54 @@ export function PrizesCard({prizes, startsOpen = false}: {prizes: TournamentPriz
       {open && (
         <Box component="ol" sx={{listStyle: "none", m: 0, p: "0 0 12px", display: "flex", flexDirection: "column", gap: "6px"}}>
           {prizes.map((p, i) => (
-            <Box component="li" key={p.place} sx={{display: "flex", alignItems: "center", gap: "12px", p: "8px 10px", borderRadius: "14px", background: i < 3 ? color.medalBg[i] : color.paper2}}>
-              <Box component="span" sx={{flex: "none", width: 28, fontFamily: font.display, fontSize: 18, fontWeight: 800, color: i < 3 ? color.medal[i] : color.muted, textAlign: "center"}}>
+            <Box
+              component="li"
+              key={p.place}
+              aria-label={`${p.place}. mjesto`}
+              sx={{display: "flex", alignItems: "flex-start", gap: "12px", p: "10px 12px 10px 10px", borderRadius: "14px", background: i < 3 ? color.medalBg[i] : color.paper2}}
+            >
+              <Box component="span" aria-hidden sx={{flex: "none", width: 28, lineHeight: "22px", fontFamily: font.display, fontSize: 18, fontWeight: 800, color: i < 3 ? color.medal[i] : color.muted, textAlign: "center"}}>
                 {p.place}
               </Box>
-              <Box sx={{minWidth: 0, display: "flex", flexDirection: "column"}}>
-                <Box component="span" sx={{fontSize: 15, fontWeight: 700}}>
-                  {p.prize}
-                </Box>
-                {p.description && (
-                  <Box component="span" sx={{fontSize: 13, color: color.ink2}}>
-                    {p.description}
-                  </Box>
-                )}
-              </Box>
+              <PrizeList prize={p.prize} description={p.description} />
             </Box>
           ))}
         </Box>
       )}
     </Card>
+  );
+}
+
+// One place's prizes, one under the other (prizeItems): the prizes bold, what the description adds below them. A place
+// with more than one prize gets a dot before each, so the list reads as a list on the phone.
+function PrizeList({prize, description}: {prize: string; description: string}) {
+  const main = prizeItems({prize, description: ""});
+  const extra = prizeItems({prize: "", description});
+  const dots = main.length + extra.length > 1;
+  const row = (text: string, strong: boolean, k: string) => (
+    <Box
+      component="li"
+      key={k}
+      sx={{
+        display: "flex",
+        alignItems: "baseline",
+        gap: "8px",
+        fontSize: strong ? 15 : 14,
+        fontWeight: strong ? 700 : 500,
+        lineHeight: "22px",
+        color: strong ? color.ink : color.ink2,
+        overflowWrap: "anywhere",
+        ...(dots && {"&::before": {content: '""', flex: "none", width: 6, height: 6, borderRadius: "50%", background: "currentColor", opacity: 0.55, transform: "translateY(-2px)"}}),
+      }}
+    >
+      {text}
+    </Box>
+  );
+  return (
+    <Box component="ul" sx={{flex: 1, minWidth: 0, listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
+      {main.map((t, j) => row(t, true, `m${j}`))}
+      {extra.map((t, j) => row(t, false, `e${j}`))}
+    </Box>
   );
 }
 

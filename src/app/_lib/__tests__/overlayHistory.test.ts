@@ -158,3 +158,23 @@ test("a reload on a sheet's entry: the entry counts as spent", () => {
   tab.history.back();
   assert.equal(closed, 1);
 });
+
+// #142: the sheet's Prijavi se goes to Prijava, which loads the page it came for in full (a new document). What was
+// spent before that load is kept (sessionStorage), so Back past the page still leaves it in one step.
+test("a sheet spent by leaving its page, then a full page load: Back returns to the page, then leaves it", () => {
+  const tab = fakeTab();
+  let kept: string[] = [];
+  const saved = {read: () => kept, write: (keys: string[]) => (kept = keys)};
+  const before = createOverlayHistory({history: () => tab.history, saved});
+  const h = before.opened(() => {}, () => false);
+  before.closed(h);
+  tab.nav("login");
+  tab.replace("pad?prijava=1");
+  const loaded = createOverlayHistory({history: () => tab.history, saved});
+  tab.listen(() => loaded.popped());
+  loaded.loaded();
+  tab.history.back();
+  assert.equal(tab.page(), "pad");
+  tab.history.back();
+  assert.equal(tab.page(), "prev");
+});

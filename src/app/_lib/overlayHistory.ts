@@ -9,6 +9,8 @@
 // from here could cancel a navigation the app starts at the same moment (Next.js drops a pending push on popstate).
 // The entry is "spent" instead: opening an overlay again on it reuses it, and when Back lands below a spent entry
 // (the entry under it is marked {belaBelow: key}) it goes back once more, so that Back still leaves the page.
+// The spent keys are kept for the tab (sessionStorage), so this still holds after a page loads in full in between,
+// as Prijava does when it comes back to the page that sent the guest there (issue 142).
 // The logic takes the history as a parameter (tested in __tests__/overlayHistory.test.ts).
 
 export type HistoryLike = {
@@ -28,9 +30,23 @@ function marks(state: unknown): Marks {
   return state != null && typeof state === "object" ? (state as Marks) : {};
 }
 
-export function createOverlayHistory(env: {history: () => HistoryLike; afterPop?: (closed: boolean) => void}) {
+type SpentStore = {read: () => string[]; write: (keys: string[]) => void};
+
+export function createOverlayHistory(env: {history: () => HistoryLike; afterPop?: (closed: boolean) => void; saved?: SpentStore}) {
   const open: Overlay[] = [];
-  const spent = new Set<string>();
+  const spent = new Set<string>(env.saved?.read() ?? []);
+  // a tab's spent entries are few; the newest 30 are plenty
+  const save = () => env.saved?.write(Array.from(spent).slice(-30));
+  const spend = (key: string) => {
+    spent.delete(key);
+    spent.add(key);
+    save();
+  };
+  const unspend = (key: string) => {
+    const was = spent.delete(key);
+    if (was) save();
+    return was;
+  };
   let seq = 0;
   const newKey = () => `${Date.now().toString(36)}.${++seq}`;
 
@@ -47,7 +63,7 @@ export function createOverlayHistory(env: {history: () => HistoryLike; afterPop?
     const here = marks(env.history().state);
     const reuse = typeof here.belaSheet === "string" && spent.has(here.belaSheet) && here.belaDepth === depth;
     const key = reuse ? (here.belaSheet as string) : newKey();
-    spent.delete(key);
+    unspend(key);
     const o: Overlay = {key, depth, onBack, busy};
     open.push(o);
     if (!reuse) pushEntry(o);
@@ -59,7 +75,7 @@ export function createOverlayHistory(env: {history: () => HistoryLike; afterPop?
     const i = open.findIndex((o) => o.key === handle.key);
     if (i < 0) return;
     open.splice(i, 1);
-    spent.add(handle.key);
+    spend(handle.key);
   }
 
   // Back (or Forward) landed on an entry: close what is above it, or go on back past a spent overlay's entry
@@ -79,13 +95,13 @@ export function createOverlayHistory(env: {history: () => HistoryLike; afterPop?
       return;
     }
     env.afterPop?.(false);
-    if (typeof here.belaBelow === "string" && spent.delete(here.belaBelow)) env.history().back();
+    if (typeof here.belaBelow === "string" && unspend(here.belaBelow)) env.history().back();
   }
 
   // A page loaded on an overlay's entry (a reload with a sheet open) has no overlay: the entry is spent
   function loaded() {
     const here = marks(env.history().state);
-    if (typeof here.belaSheet === "string") spent.add(here.belaSheet);
+    if (typeof here.belaSheet === "string") spend(here.belaSheet);
   }
 
   return {opened, closed, popped, loaded, openCount: () => open.length};
@@ -97,9 +113,28 @@ let shared: ReturnType<typeof createOverlayHistory> | null = null;
 
 export function overlayHistory(afterPop?: (closed: boolean) => void) {
   if (!shared) {
-    shared = createOverlayHistory({history: () => window.history, afterPop});
+    shared = createOverlayHistory({history: () => window.history, afterPop, saved: tabStore("bela.spentOverlays")});
     shared.loaded();
     window.addEventListener("popstate", () => shared!.popped());
   }
   return shared;
+}
+
+// the tab's sessionStorage, quietly empty where it can't be used (private mode, storage off)
+function tabStore(name: string): SpentStore {
+  return {
+    read: () => {
+      try {
+        const keys: unknown = JSON.parse(window.sessionStorage.getItem(name) ?? "[]");
+        return Array.isArray(keys) ? keys.filter((k): k is string => typeof k === "string") : [];
+      } catch {
+        return [];
+      }
+    },
+    write: (keys) => {
+      try {
+        window.sessionStorage.setItem(name, JSON.stringify(keys));
+      } catch {}
+    },
+  };
 }

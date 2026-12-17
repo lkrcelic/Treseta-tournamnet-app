@@ -6,8 +6,8 @@ import useLeagueRounds from "@/app/_hooks/useLeagueRounds";
 import useLeagues, {useSelectedLeagueId} from "@/app/_hooks/useLeagues";
 import {useDailyData} from "@/app/_hooks/useStandings";
 import {leagueNightString} from "@/app/_lib/dates";
-import {nightLabel, nightLabelLong} from "@/app/_lib/nights";
-import {draftNight, nightCardAction, noNextNight, PlaceTonight, placesTonight, tonightEyebrow, tonightState, TonightState, waitingLabel} from "@/app/_lib/ui/adminTonight";
+import {nightLabel} from "@/app/_lib/nights";
+import {draftNight, nightCardAction, noNextNight, PlaceTonight, placesTonight, tonightEyebrow, tonightState, TonightState, tonightLoading, tonightSub, waitingLabel} from "@/app/_lib/ui/adminTonight";
 import useNightSplit from "@/app/_hooks/useNightSplit";
 import useLocationFilter from "@/app/_hooks/useLocationFilter";
 import {getLeagueArrivalsAPI} from "@/app/_fetchers/league/arrival";
@@ -49,7 +49,7 @@ export default function AdminTonight() {
   const league = leagues.find((l) => l.id === leagueId);
   // the night Novo kolo is for: until 08:00 it is still the evening before
   const tonight = useMemo(() => leagueNightString(), []);
-  const {nights} = useLeagueNights(leagueId);
+  const {nights, error: nightsError} = useLeagueNights(leagueId);
   const daily = useDailyData(leagueId, leagueId != null ? tonight : null);
   const leagueRounds = useLeagueRounds(leagueId);
 
@@ -111,13 +111,25 @@ export default function AdminTonight() {
   const base = leagueId != null ? `/league/${leagueId}` : null;
   const current = state.kind === "playing" ? rows.filter((t) => t.round === state.round) : [];
   const playingTeams = current.reduce((n, t) => n + (t.bye ? 1 : 2), 0);
-  const sub = placeNames
-    ? [nightLabelLong(tonight), time, league?.teamCount != null ? count(league.teamCount, NOUN.ekipa) : null, "2 lokacije"]
-    : state.kind === "none"
-      ? nextNight
-        ? [nightLabelLong(nextNight.date), nextNight.time, league?.teamCount != null ? count(league.teamCount, NOUN.ekipa) : null]
-        : [noNextNight(nights?.length ?? null).sub]
-      : [nightLabelLong(tonight), state.kind === "playing" ? count(playingTeams, NOUN.ekipa) : null, state.kind === "playing" ? count(state.tables, NOUN.stol) : null];
+  // the line and the card wait for tonight's tables, the rounds and the nights (which say whether a night is coming):
+  // before, the line read "Sezona je završila" and the league's team count until they were in (#39)
+  const loading = tonightLoading({
+    leagueKnown: leagueId !== undefined,
+    tablesLoading: daily.loading,
+    roundsLoaded: leagueRounds.rounds != null,
+    nightsLoaded: nights != null,
+    nightsFailed: nightsError != null,
+  });
+  const sub = tonightSub({
+    tonight,
+    nights,
+    loading,
+    state,
+    places: placeNames != null,
+    time,
+    teamCount: league?.teamCount,
+    playingTeams,
+  });
   // the tables still playing: of the round being played, or at two places of each place's round
   const stillPlaying = places
     ? rows.filter((t) => !t.done && places.some((p) => p.slot === t.slot && p.state.kind === "playing" && p.state.round === t.round))
@@ -173,12 +185,12 @@ export default function AdminTonight() {
         </Box>
       </Box>
       {leagueId != null && (
-        <Box sx={{flex: "none", px: "4px", mt: "-6px", fontSize: 15, color: color.muted}}>{sub.filter(Boolean).join(" · ")}</Box>
+        <Box sx={{flex: "none", px: "4px", mt: "-6px", fontSize: 15, color: color.muted}}>{sub.join(" · ") || "\u00a0"}</Box>
       )}
 
       {daily.error && !daily.data ? (
         <ErrorNote onRetry={daily.reload}>{daily.error}</ErrorNote>
-      ) : leagueId === undefined || daily.loading || leagueRounds.rounds == null ? (
+      ) : loading ? (
         <Box sx={{height: 196, flex: "none", borderRadius: "24px", background: color.navy, display: "flex", alignItems: "center", justifyContent: "center"}}>
           <Spinner tone="white" label="Učitavanje" />
         </Box>

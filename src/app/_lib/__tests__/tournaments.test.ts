@@ -18,6 +18,7 @@ import {
   koloTimes,
   liveKolo,
   opponentsOf,
+  prizeItems,
   prizeSummary,
   rankTeams,
   repechageRow,
@@ -497,6 +498,32 @@ test("the prizes' summary: the total of amounts in euros, else the prizes", () =
   assert.equal(prizeSummary([p(1, "150€")]), "Ukupno 150 € · prvo mjesto");
   assert.equal(prizeSummary([p(1, "Pehar"), p(2, "Medalje"), p(3, "Medalje")]), "Pehar, Medalje · prva tri mjesta");
   assert.equal(prizeSummary([]), null);
+});
+
+test("the prizes' summary counts the prizes when a place has more than one or the names don't fit one short line", () => {
+  const p = (place: number, prize: string, description = "") => ({place, prize, description});
+  assert.equal(prizeSummary([p(1, "Pršut", "Pehar\nMedalje"), p(2, "Vino")]), "4 nagrade · prva dva mjesta");
+  assert.equal(prizeSummary([p(1, "Pršut, vino, sir"), p(2, "Kobasice i čvarci"), p(3, "Dvije boce vina")]), "5 nagrada · prva tri mjesta");
+  assert.equal(prizeSummary([p(1, "Pehar, medalje")]), "Pehar, Medalje · prvo mjesto");
+  // the names fit up to 32 characters, one more and they are counted
+  assert.equal(prizeSummary([p(1, "Pehar"), p(2, "Medalje"), p(3, "Boca vina, Pršut")]), "Pehar, Medalje, Boca vina, Pršut · prva tri mjesta");
+  assert.equal(prizeSummary([p(1, "Pehar"), p(2, "Medalje"), p(3, "Boca vina, Pršutt")]), "4 nagrade · prva tri mjesta");
+  // a place's euros stay the total, whatever its description adds
+  assert.equal(prizeSummary([p(1, "200 €", "i pehar"), p(2, "100 €")]), "Ukupno 300 € · prva dva mjesta");
+});
+
+test("each prize of a place is its own line: new lines, commas, ';' and '+' split them, a leading 'i' goes", () => {
+  assert.deepEqual(prizeItems({prize: "200 € + pehar", description: "i medalje"}), ["200 €", "Pehar", "Medalje"]);
+  assert.deepEqual(prizeItems({prize: "Pršut", description: "Vino\r\nsir; kobasice,  čvarci\n\n"}), ["Pršut", "Vino", "Sir", "Kobasice", "Čvarci"]);
+  assert.deepEqual(prizeItems({prize: "Pehar", description: ""}), ["Pehar"]);
+  assert.deepEqual(prizeItems({prize: "Pehar", description: "te medalje\nplus boca vina\n+ medalje"}), ["Pehar", "Medalje", "Boca vina", "Medalje"]);
+  // a comma always splits, also inside a phrase (DECISIONS 163): the form asks for one prize per line
+  assert.deepEqual(prizeItems({prize: "Pršut", description: "domaći, iz Drniša"}), ["Pršut", "Domaći", "Iz Drniša"]);
+  // a decimal comma stays in its number: "150,50 €" is one prize, as MONEY reads it
+  assert.deepEqual(prizeItems({prize: "150,50 € + pehar", description: "1,5 kg pršuta, vino"}), ["150,50 €", "Pehar", "1,5 kg pršuta", "Vino"]);
+  assert.equal(prizeSummary([{place: 1, prize: "150,50 € + pehar", description: ""}]), "150,50 €, Pehar · prvo mjesto");
+  // "i" only goes as its own word: Igra, Iznenađenje stay whole
+  assert.deepEqual(prizeItems({prize: "Iznenađenje", description: "igra pikada"}), ["Iznenađenje", "Igra pikada"]);
 });
 
 test("a tournament's status in the admin's list", () => {
