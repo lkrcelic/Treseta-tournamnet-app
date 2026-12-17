@@ -76,7 +76,12 @@ test("Poredak i kola under Početna's blue box shows each team's dot in its conf
   for (const tab of ["Ukupni poredak", "Dnevni poredak"]) {
     await pills.getByRole("tab", {name: tab}).click();
     const panel = page.getByRole("tabpanel", {name: tab});
-    for (const team of liga.teams) await expectDot(panel.getByRole("listitem").filter({hasText: team.name}).first(), conf.of(team));
+    // a row has the team's avatar too (an image when the team has a photo): the dot is the image named after the conference
+    for (const team of liga.teams) {
+      const dot = panel.getByRole("listitem").filter({hasText: team.name}).first().getByRole("img", {name: conf.of(team).name});
+      await expect(dot).toHaveCount(1);
+      await expect(dot).toHaveCSS("background-color", rgb(conf.of(team).color));
+    }
   }
   await pills.getByRole("tab", {name: /^Kolo 1/}).click();
   const kolo = page.getByRole("tabpanel", {name: /^Kolo 1/});

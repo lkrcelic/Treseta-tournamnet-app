@@ -1,7 +1,7 @@
 // Natjecanja · Završeno (Bela's REDESIGN_PLAN.md package 3, DECISIONS 112): a tournament the player's team played to its
 // end says the team's final place, as the tournament's Poredak i rezultati has it. The tournament is the test's own
 // (own.make), played through both of its Kolos. Treseta: Bela's spec on Treseta's C3 helpers (a 44 : 0 match a table).
-import {closeSignUps, expect, freeTeams, handsTo, koloTables, playTable, publishNextKolo, test} from "../../helpers/c3";
+import {closeSignUps, expect, freeTeams, handsTo, koloTables, markArrived, playTable, publishNextKolo, test} from "../../helpers/c3";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -10,6 +10,8 @@ test("Natjecanja · Završeno: turnir koji je ekipa odigrala do kraja kaže njen
   const teams = await freeTeams(db, 4, {size: 2});
   const id = await own.make({name: "Kup za Završeno", rounds: 2}, teams);
   const {tournament_name: name} = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
+  // only a team that confirmed arrival is drawn into a Kolo (Bela's DECISIONS 103): Označi dolazak, as Bela's makeReady
+  await markArrived(own.admin, id, teams);
   await closeSignUps(own.admin, id);
   for (let k = 1; k <= 2; k++) {
     await publishNextKolo(own.admin, id);

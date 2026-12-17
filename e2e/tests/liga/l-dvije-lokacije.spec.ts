@@ -165,7 +165,8 @@ test("each place makes, approves and publishes its own Kola on the night's Kolo 
   await expect(placeTab(page, dubrava.name, 3)).toHaveAttribute("aria-selected", "true");
   await expect(who.getByRole("status")).toHaveText(new RegExp(`^3 / 3\\s*ekipe igraju večeras · ${escape(dubrava.name)}$`));
   await page.getByRole("radiogroup", {name: "Broj kola večeras"}).getByRole("radio", {name: "1", exact: true}).click();
-  await page.getByRole("button", {name: "Kreiraj 1 kolo · 1 stol"}).click();
+  // three teams: a table and the bye, which is a table too (Bela's DECISIONS 106, with the sync of 11 Dec)
+  await page.getByRole("button", {name: "Kreiraj 1 kolo · 2 stola"}).click();
   await expect(page.getByRole("heading", {name: "Skica kola"})).toBeVisible();
   await expect(placeTab(page, dubrava.name)).toHaveAttribute("aria-selected", "true");
   // three teams: a table and a bye

@@ -1,21 +1,19 @@
 // L · A league's place (Zadano lige) and a night's own place. Every night of "E2E · Dvije lokacije" follows the
 // league's place, Caffe bar Pitanik, until the admin's Uredi večer (Datumi on the phone) gives next week's night its own,
 // Klub Dubrava, and takes it back with Zadano lige; Raspored and Početna's next night show which place each night has,
-// with its address and map. Next week's night, so it runs the same at any hour (Početna and Datumi count by the
+// with its map. Next week's night, so it runs the same at any hour (Početna and Datumi count by the
 // calendar).
 import type {Page} from "@playwright/test";
 import {expect, nightLabel, test, type Liga, type Place} from "../../helpers/l";
 import {escape} from "../../helpers/scorepad";
 
-// Početna · Liga's card for the team's next night: the place with the start, its address and Karta
+// Početna's blue card for the team's next night (Bela's redesign, 01 A): Lokacija with the start and the place, and
+// Otvori u kartama
 async function expectHomePlace(page: Page, place: Place) {
   await page.goto("/");
   const card = page.getByRole("region", {name: "Sljedeća večer"});
-  await expect(card).toContainText(`00:00 · ${place.name}`);
-  await expect(card).toContainText(place.address);
-  await expect(card.getByRole("link", {name: `Karta: ${place.name}`})).toHaveAttribute("href", place.url);
-  // one place: no "Vaša lokacija"
-  await expect(card).not.toContainText("Vaša lokacija");
+  await expect(card).toContainText(`Lokacija00:00 · ${place.name}`);
+  await expect(card.getByRole("link", {name: "Otvori u kartama"})).toHaveAttribute("href", place.url);
 }
 
 // Raspored: a night's row reads "00:00 · <place>", marked "!" when the night has its own place

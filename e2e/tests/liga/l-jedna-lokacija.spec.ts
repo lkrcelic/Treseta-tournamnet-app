@@ -41,7 +41,8 @@ test("a one-place night makes, approves and publishes its Kolo without a place, 
   // the player's table: Kolo 1 of the night's 1, no place on it
   const a = await as(teams.A.players[0]);
   await a.goto("/");
-  const start = a.getByRole("button", {name: /Započni igru/});
+  // the blue card's Započni igru (the panel under it has the table's own button too)
+  const start = a.getByRole("button", {name: /^STOL \d+ /});
   await expect(start).toContainText("Kolo 1/1");
   await expect(start).not.toContainText(pitanik.name);
   await healthy(a);
