@@ -137,7 +137,9 @@ test("Meč 1 and Meč 2 won on the phone end the Kolo, and Dnevni poredak, Ukupn
   const ratingsAfter = new Map((await db.player.findMany({where: {id: {in: players.map((p) => p.id)}}})).map((p) => [p.id, p.rating]));
   for (const p of home.players) expect(ratingsAfter.get(p.id)!, `${p.username} won`).toBeGreaterThan(p.rating);
   for (const p of away.players) expect(ratingsAfter.get(p.id)!, `${p.username} lost`).toBeLessThan(p.rating);
-  await page.getByRole("button", {name: "Početni zaslon"}).click();
+  // Gotovo goes home (Bela's DECISIONS 108: the phone's Kraj kola ends with it)
+  await page.getByRole("button", {name: "Gotovo"}).click();
+  await expect(page).toHaveURL(/\/$/);
   const me = home.players.find((p) => p.username === phone)!;
   await expect(page.getByRole("link", {name: `Rejting ${ratingsAfter.get(me.id)}`})).toBeVisible();
 

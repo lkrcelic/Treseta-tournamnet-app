@@ -231,6 +231,8 @@ function LeagueStandings() {
         <Box sx={{display: "flex", flexDirection: "column", gap: "6px", px: "4px", minWidth: 0}}>
           <LeagueEyebrowButton leagues={leagues} value={leagueId} onChange={changeLeague} />
         </Box>
+        {/* Treseta: the conference picker (Sve, then each conference) under the league, as on every standings page */}
+        {filter}
         {content(false)}
         {!signedIn && (
           <ActionBar>

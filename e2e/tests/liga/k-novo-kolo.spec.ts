@@ -116,7 +116,8 @@ test("with Samo unutar konferencija on, a conference with too few teams tonight 
   await openNovoKolo(page, liga, jugOut);
   await withinSwitch(page).click();
   await expect(withinSwitch(page)).toBeChecked();
-  await page.getByRole("button", {name: "Kreiraj 1 kolo · 2 stola"}).click();
+  // five teams: two tables and the bye, which is a table too (Bela's DECISIONS 106, with the sync of 11 Dec)
+  await page.getByRole("button", {name: "Kreiraj 1 kolo · 3 stola"}).click();
   // (the page's other alert is Next's empty route announcer)
   await expect(page.getByRole("alert").filter({hasText: /\S/})).toHaveText("Jug večeras ima 1 ekipu, premalo za 1 kolo unutar konferencije.");
   await expect(page.getByRole("heading", {name: "Novo kolo"})).toBeVisible();
@@ -125,7 +126,7 @@ test("with Samo unutar konferencija on, a conference with too few teams tonight 
   // switched off, the same five teams make a Kolo: two tables and a bye
   await withinSwitch(page).click();
   await expect(withinSwitch(page)).not.toBeChecked();
-  await createAndPublish(page, 2);
+  await createAndPublish(page, 3);
   const published = await tonightTables(db, liga);
   expect(published.map((t) => t.status)).toEqual(["PUBLISHED", "PUBLISHED", "PUBLISHED"]);
   const playing = liga.teams.filter((t) => !jugOut.includes(t)).map((t) => t.id);
