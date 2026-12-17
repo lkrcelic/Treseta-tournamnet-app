@@ -29,9 +29,9 @@ import React, {useId, useState} from "react";
 // Zajednica, the player's fourth tab on the phone ("Belatronika — navigacija" ZajE, REDESIGN_PLAN.md package 4): only a
 // way to the community's pages, nothing counted (answer 12). Burza igrača as the main card, then the rows: Igrači and
 // Ekipe (to read, for a signed-in player: DECISIONS 114), Rejting (a signed-in player's) and Karta (everyone). Last the
-// section "Javi se adminu" (DECISIONS 177): Pitanja (everyone), a row that opens to the admin's name and number, to call
-// or write on WhatsApp, and Žalbe / prijedlozi (a signed-in player's, DECISIONS 167: the one row with a count, of the
-// admin's new answers). Public.
+// section "Javi se adminu" (DECISIONS 177): first Žalbe / prijedlozi (a signed-in player's, DECISIONS 167: the one row
+// with a count, of the admin's new answers), then Pitanja (everyone), a row that opens to the admin's name and number,
+// to call or write on WhatsApp. Public.
 // The computer goes to its Burza igrača.
 export default function ZajednicaPage() {
   const router = useTransitionRouter();
@@ -71,12 +71,12 @@ export default function ZajednicaPage() {
             Javi se adminu
           </SectionLabel>
           <Box component="p" sx={{m: 0, fontSize: 13.5, lineHeight: 1.35, color: color.muted, textWrap: "pretty"}}>
-            Pitanja, žalbe i prijedlozi za lige i turnire
+            Žalbe, prijedlozi i pitanja za lige i turnire
           </Box>
         </Box>
         <Card sx={{p: 0, overflow: "hidden", "& > * + *": {borderTop: `1px solid ${tint.navy[8]}`}}}>
-          <QuestionsRow />
           {signedIn && <ComplaintsRow />}
+          <QuestionsRow />
         </Card>
       </Box>
 

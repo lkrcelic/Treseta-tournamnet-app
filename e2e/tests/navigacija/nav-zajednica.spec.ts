@@ -52,9 +52,11 @@ test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, 
   await expect(rows.getByRole("link", {name: /^Karta/})).toHaveAttribute("href", "/zajednica/karta");
   // the last section, with its title and line: Pitanja and Žalbe / prijedlozi together (DECISIONS 177)
   const contact = page.getByRole("region", {name: "Javi se adminu"});
-  await expect(contact.getByText("Pitanja, žalbe i prijedlozi za lige i turnire")).toBeVisible();
+  await expect(contact.getByText("Žalbe, prijedlozi i pitanja za lige i turnire")).toBeVisible();
   await expect(contact.getByRole("button", {name: /^Pitanja/})).toBeVisible();
   await expect(contact.getByRole("link", {name: /^Žalbe \/ prijedlozi/})).toHaveAttribute("href", "/zalbe");
+  // Žalbe / prijedlozi comes first, then Pitanja (the user, 17.12.)
+  expect(await contact.locator("a, button").evaluateAll((els) => els.map((e) => e.textContent ?? ""))).toEqual([expect.stringMatching(/^Žalbe \/ prijedlozi/), expect.stringMatching(/^Pitanja/)]);
   await healthy(page);
 
   // a guest: no Igrači, Ekipe or Rejting (their pages need a login); Karta opens without one (a public page)
