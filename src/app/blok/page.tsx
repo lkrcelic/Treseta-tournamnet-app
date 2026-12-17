@@ -18,7 +18,7 @@ export default function BlokPage() {
           Stiže uskoro
         </Box>
         <Box component="h2" sx={{m: 0, fontFamily: font.display, fontSize: 26, fontWeight: 800}}>
-          Tvoj bela blok
+          Tvoj trešeta blok
         </Box>
         <Box component="p" sx={{m: 0, fontSize: 15, lineHeight: 1.45, color: color.ink2, maxWidth: 300}}>
           Upisivat ćeš partije koje igraš doma ili u kafiću. Rezultat se zbraja dok ne stisneš Restart.

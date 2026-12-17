@@ -10,7 +10,7 @@ export async function coordsForLink(url: string | null | undefined): Promise<Coo
   try {
     let next = url.trim();
     for (let hop = 0; hop < 5; hop++) {
-      const res = await fetch(next, {redirect: "manual", signal: AbortSignal.timeout(4000), headers: {"User-Agent": "Mozilla/5.0 (Belatronika)"}});
+      const res = await fetch(next, {redirect: "manual", signal: AbortSignal.timeout(4000), headers: {"User-Agent": "Mozilla/5.0 (TresetaLiga)"}});
       // only the address it leads to is read, not the page
       await res.body?.cancel().catch(() => undefined);
       const to = res.headers.get("location");

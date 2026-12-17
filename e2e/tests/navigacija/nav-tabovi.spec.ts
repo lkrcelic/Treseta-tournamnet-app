@@ -50,7 +50,7 @@ test("igrač prolazi kroz četiri kartice, a svaka otvara svoj zaslon sa zaglavl
   await tab(page, "Blok").click();
   await expect(page).toHaveURL(/\/blok$/);
   await expectHeader(page, "Blok");
-  await expect(page.getByRole("heading", {name: "Tvoj bela blok"})).toBeVisible();
+  await expect(page.getByRole("heading", {name: "Tvoj trešeta blok"})).toBeVisible();
   await expect(page.getByText("Stiže uskoro")).toBeVisible();
   for (const kind of ["Mi protiv Vi", "S ekipama iz aplikacije"]) {
     const choice = page.getByRole("group", {name: kind});
