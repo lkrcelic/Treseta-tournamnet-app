@@ -92,8 +92,10 @@ export type LeagueStandingsWithMovement = {
 
 const isoDate = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 
-// night (YYYY-MM-DD): the table as it was after that night (Dnevni poredak's Ukupni poredak on an earlier night,
-// seasonAfterNight); left out, or the league's last night or later, the table now.
+// night (YYYY-MM-DD): the table as it was after that night (Dnevni poredak's Ukupni poredak, seasonAfterNight), with
+// the +/− since the league's night before it on every night but its first, also the last night of a league that is
+// over (DECISIONS 165: a night's table says what that night changed). Left out: the table now, whose +/− goes once the
+// league is over (DECISIONS 104).
 export async function getLeagueStandingsWithMovement(league_id: number, night?: string | null): Promise<LeagueStandingsWithMovement> {
   const [unordered, tables, nights, league] = await Promise.all([
     standingsRows(league_id),
@@ -104,8 +106,7 @@ export async function getLeagueStandingsWithMovement(league_id: number, night?: 
       select: {end_date: true, nights: {select: {night: true}, orderBy: {night: "desc"}, take: 1}},
     }),
   ]);
-  const last = nights[nights.length - 1];
-  if (night && last && night < last) {
+  if (night) {
     const then = seasonAfterNight(unordered, tables, nights, night);
     return {standings: then.rows, showMovement: then.show, movementSince: then.since};
   }

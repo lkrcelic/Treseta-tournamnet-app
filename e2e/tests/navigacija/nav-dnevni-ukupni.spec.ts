@@ -90,3 +90,30 @@ test("strelice datuma na kartici Ukupni poredak ostaju na njoj i pokazuju ukupni
   await expect(leader).toContainText(new RegExp(`\\b${now[0].wins}\\s*POB`));
   await expect(row).toContainText(new RegExp(`(?<!\\d)${tables(now, moved!)} OK`));
 });
+
+test("zadnja večer lige koja je završila: Ukupni poredak u Dnevnom poretku ima promjenu mjesta, a sadašnji Ukupni poredak nema", async ({as, api, world, healthy}) => {
+  const league = world.leagues.past1;
+  const nights: string[] = await (await (await api("player")).get(`/api/leagues/${league.id}/round-dates`)).json();
+  expect(nights.length, "the finished league has played nights").toBeGreaterThan(1);
+  const last = nights[nights.length - 1];
+  // the API: that night's table has its +/− since the night before, the table now has none (DECISIONS 104)
+  const guest = await api("guest");
+  const dated = await (await guest.get(`/api/leagues/${league.id}/standings?date=${last}`)).json();
+  expect([dated.showMovement, dated.movementSince]).toEqual([true, nights[nights.length - 2]]);
+  expect((await (await guest.get(`/api/leagues/${league.id}/standings`)).json()).showMovement).toBe(false);
+
+  const page = await as(world.accounts.noTeam.username);
+  await page.goto(`/league/${league.id}/daily-standings?date=${last}&tab=ukupni`);
+  const panel = page.getByRole("tabpanel", {name: "Ukupni poredak"});
+  await expect(panel.getByRole("list", {name: "Prva tri mjesta"})).toBeVisible();
+  // every team that played by then has its mark (▲, ▼ or – with what it means)
+  const marks = panel.getByLabel(/(od|kao) prošle večeri$/);
+  await expect(marks.first()).toBeVisible();
+  await expect(marks).toHaveCount(dated.standings.filter((r: {movement: number | null}) => r.movement != null).length);
+  await healthy(page);
+
+  // the league's own Ukupni poredak, the table now, keeps no +/− once the league is over
+  await page.goto(`/league/${league.id}/standings`);
+  await expect(page.getByRole("list", {name: "Prva tri mjesta"})).toBeVisible();
+  await expect(page.getByLabel(/(od|kao) prošle večeri$/)).toHaveCount(0);
+});

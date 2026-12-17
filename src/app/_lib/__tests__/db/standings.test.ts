@@ -113,7 +113,7 @@ test("getLeagueStandings: points, then the difference, and a team that hasn't pl
   ]);
 });
 
-test("Ukupni poredak after an earlier night (Dnevni poredak's first tab): that night's numbers, and the last night's is the table now", async () => {
+test("Ukupni poredak after a night (Dnevni poredak's first tab): that night's numbers; the last night's is the table now while the league is on, and once it is over keeps its +/− while the table now drops it", async () => {
   const [A, B, C, D, E, F] = teams;
   // recordsUntil counts a won, drawn and lost table as update_team_score does
   const records = recordsUntil(await leagueTables(leagueId), night2);
@@ -137,15 +137,18 @@ test("Ukupni poredak after an earlier night (Dnevni poredak's first tab): that n
   assert.deepEqual([then.showMovement, then.movementSince], [false, null]);
   assert.deepEqual(Object.fromEntries(then.standings.map((r) => [r.team_id, {rounds_played: r.rounds_played, score: r.score, point_difference: r.point_difference}]).filter(([, t]) => (t as {rounds_played: number}).rounds_played > 0)), Object.fromEntries(await standingsUntil(leagueId, night1)));
 
-  // the league's last night is the table now
+  // the league's last night, counted from its tables, is the table now (TeamScore), +/− since night 1 included
   const now = await getLeagueStandingsWithMovement(leagueId);
-  assert.deepEqual(await getLeagueStandingsWithMovement(leagueId, night2), now);
+  const last = await getLeagueStandingsWithMovement(leagueId, night2);
+  assert.deepEqual(last, now);
+  assert.deepEqual([last.showMovement, last.movementSince], [true, night1]);
   assert.deepEqual(now.standings.map((r) => r.team_id), (await getLeagueStandings(leagueId)).map((r) => r.team_id));
 
-  // a league that is over (its end date behind us) has no +/− (DECISIONS 104), and its last night reads as the table
-  // now, without it; an earlier night still has the +/− it had then (none here: night 1 is the first)
+  // once the league is over (its end date behind us) the table now has no +/− (DECISIONS 104), but its last night in
+  // Dnevni poredak still says what that night changed (DECISIONS 165)
   await prisma.league.update({where: {league_id: leagueId}, data: {end_date: new Date(`${night2}T00:00:00Z`)}});
-  const over = await getLeagueStandingsWithMovement(leagueId, night2);
-  assert.deepEqual([over.showMovement, over.movementSince], [false, null]);
-  assert.deepEqual(over, await getLeagueStandingsWithMovement(leagueId));
+  const nowOver = await getLeagueStandingsWithMovement(leagueId);
+  assert.deepEqual([nowOver.showMovement, nowOver.movementSince], [false, null]);
+  assert.ok(nowOver.standings.every((r) => r.movement === null));
+  assert.deepEqual(await getLeagueStandingsWithMovement(leagueId, night2), last);
 });
