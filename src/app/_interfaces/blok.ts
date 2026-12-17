@@ -82,7 +82,7 @@ export type BlokSeriesView = {
   viewerSide: Side;
   tally: Pair<number>;
   points: Pair<number>;
-  // the win screen's Ukupno: the stats of every finished partija
+  // the win screen's Ukupno: the stats of every finished partija (all zero while the partija is open, issue 148)
   stats: Pair<SideStats>;
   games: number;
 };

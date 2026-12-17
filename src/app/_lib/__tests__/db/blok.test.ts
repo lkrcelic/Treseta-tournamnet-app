@@ -224,8 +224,11 @@ test("a finished partija's win screen counts the serija as it stood after it, an
   assert.equal((await gameView(first, P(3))).series.viewerSide, 2);
   const last = await gameView(second, P(0));
   assert.deepEqual([last.winner, last.series.tally, last.series.points], [2, [1, 1], [42, 33]]);
-  // the partija being played counts every finished one
-  assert.deepEqual((await gameView(third, P(4))).series.tally, [1, 1]);
+  // the partija being played counts every finished one, but leaves the serija's stats to the win screen: the
+  // scorepad re-reads it every 15 s and never shows them, so no earlier partija's hands are read for it (issue 148)
+  const playing3 = await gameView(third, P(4));
+  assert.deepEqual([playing3.series.tally, playing3.series.points, playing3.series.games], [[1, 1], [42, 33], 2]);
+  assert.deepEqual([playing3.series.stats[0].zvanja, playing3.series.stats[1].zvanja], [0, 0]);
 
   // the row: no hand in the third partija, so it opens the second's win screen
   const row = (await homeSeries(P(4))).find((r) => r.id === seriesId)!;

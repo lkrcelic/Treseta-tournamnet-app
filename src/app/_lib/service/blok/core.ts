@@ -154,15 +154,14 @@ export async function gameView(gameId: number, viewer: Viewer): Promise<BlokGame
 }
 
 export async function buildGameView(game: GameRow, series: SeriesRow, viewer: Viewer): Promise<BlokGameView> {
-  const [teamIds, sides, all, photos] = await Promise.all([
-    myTeamIds(viewer),
-    sidesOf(series, viewer),
-    prisma.blokGame.findMany({
-      where: {series_id: series.id, winner: {not: null}, ...(game.finished_at ? {finished_at: {lte: game.finished_at}} : {})},
-      select: {winner: true, score1: true, score2: true, hands: {select: HAND_SELECT}},
-    }),
-    photoContext(viewer),
-  ]);
+  const where = {series_id: series.id, winner: {not: null}, ...(game.finished_at ? {finished_at: {lte: game.finished_at}} : {})};
+  // The serija's stats are shown only on a finished partija's win screen. The scorepad re-reads an open partija every
+  // 15 s and shows only the tally and points, so it doesn't read the hands of every earlier partija (issue 148).
+  const finishedGames =
+    game.winner != null
+      ? prisma.blokGame.findMany({where, select: {winner: true, score1: true, score2: true, hands: {select: HAND_SELECT}}})
+      : prisma.blokGame.findMany({where, select: {winner: true, score1: true, score2: true}}).then((gs) => gs.map((g) => ({...g, hands: []})));
+  const [teamIds, sides, all, photos] = await Promise.all([myTeamIds(viewer), sidesOf(series, viewer), finishedGames, photoContext(viewer)]);
   const figures = seriesFigures(all);
   const hands = game.hands.map(handView);
   const seriesView: BlokSeriesView = {
