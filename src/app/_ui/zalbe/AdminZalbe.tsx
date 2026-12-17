@@ -28,7 +28,7 @@ const NOTE: Record<AdminTab, string> = {
 // and Riješene. The phone opens a complaint on its own page; the computer shows it beside the list (?z=<id>).
 export default function AdminZalbe() {
   const isDesktop = useIsDesktop();
-  const nav = useNavStack("Žalbe", "/");
+  const nav = useNavStack("Žalbe / prijedlozi", "/");
   const {rows, error, reload} = useAllComplaints({always: true});
   const params = useSearchParams();
   const router = useRouter();
@@ -95,7 +95,7 @@ export default function AdminZalbe() {
 
   if (isDesktop) {
     return (
-      <DesktopShell active="complaintsAdmin" eyebrow="Admin" title="Žalbe">
+      <DesktopShell active="complaintsAdmin" eyebrow="Admin" title="Žalbe / prijedlozi">
         <Box sx={{flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "minmax(360px, 440px) minmax(0, 1fr)", gap: "24px"}}>
           <Box sx={{minHeight: 0, display: "flex", flexDirection: "column", gap: "12px"}}>
             {segmented}
@@ -121,7 +121,7 @@ export default function AdminZalbe() {
   }
   return (
     <Screen gap={12}>
-      <PageBar title="Žalbe" nav={nav} />
+      <PageBar title="Žalbe / prijedlozi" nav={nav} />
       {segmented}
       <Box {...tabPanelProps("zalbe", tab)} sx={{display: "flex", flexDirection: "column", gap: "12px"}}>
         {body}

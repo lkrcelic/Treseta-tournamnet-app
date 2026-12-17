@@ -205,7 +205,7 @@ const NAV: NavItem[] = [
   {key: "burza", label: "Burza igrača", icon: <PersonSearchRoundedIcon />, href: "/burza"},
   {key: "tournaments", label: "Turniri", icon: <MilitaryTechRoundedIcon />, href: "/turniri"},
   // Knjiga žalbi: a signed-in player's own complaints, with the count of the admin's new answers (DECISIONS 167)
-  {key: "complaints", label: "Knjiga žalbi", icon: <MenuBookRoundedIcon />, href: "/zalbe", notCap: "complaint.manage"},
+  {key: "complaints", label: "Žalbe / prijedlozi", icon: <MenuBookRoundedIcon />, href: "/zalbe", notCap: "complaint.manage"},
   {key: "manageTournaments", label: "Turniri", icon: <MilitaryTechRoundedIcon />, href: "/turniri/upravljanje", head: "Admin", cap: "tournament.manage.own"},
   {key: "manageLeague", label: "Upravljanje ligom", icon: <TuneRoundedIcon />, leaguePage: "manage", cap: "league.manage"},
   {key: "createLeague", label: "Nova liga", icon: <LibraryAddRoundedIcon />, href: "/league/new", cap: "league.manage"},
@@ -216,7 +216,7 @@ const NAV: NavItem[] = [
   // Trešeta blok's Izreka dana: the sayings players send wait here for the admin (REDESIGN_PLAN.md answer 40)
   {key: "sayings", label: "Izreke", icon: <FormatQuoteRoundedIcon />, href: "/izreke", cap: "saying.manage"},
   // every player's complaints, with the count of those waiting for an answer
-  {key: "complaintsAdmin", label: "Žalbe", icon: <MenuBookRoundedIcon />, href: "/zalbe", cap: "complaint.manage"},
+  {key: "complaintsAdmin", label: "Žalbe / prijedlozi", icon: <MenuBookRoundedIcon />, href: "/zalbe", cap: "complaint.manage"},
   {key: "profile", label: "Moj profil", icon: <AccountCircleRoundedIcon />, href: "/profile", head: "Račun"},
 ];
 

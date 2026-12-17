@@ -239,6 +239,7 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Završena večer lige: Vaša večer s mjestom iz Dnevnog poretka, kartice (Okupljanja na tu večer, Statistika uskoro), Moje partije po okupljanjima; večer bez ekipe: Pobjednik večeri s drugim i trećim i tko vodi, Moje partije za ekipu lige koja još nije igrala (scenarij E2E · Moje partije), bez nje za igrača izvan lige (DECISIONS 176) | igrač | `navigacija/nav-zavrseno-liga.spec.ts` › Završena večer lige: Vaša večer…; › Završena večer lige koju ekipa nije igrala… |
 | Natjecanja kao gost: bez Igraš, Tvoje traži prijavu | gost | `tests/navigacija/nav-natjecanja.spec.ts` › Natjecanja kao gost… |
 | Natjecanja: dugo ime turnira u dva retka punom veličinom, redak ispod jedan redak (manje pa …), kratko ostaje puno, dan u tjednu na kartici datuma (DECISIONS 141, 166) | gost | `navigacija/nav-natjecanja-imena.spec.ts` › Natjecanja: dugo ime turnira ide u dva retka punom veličinom… |
+| Zajednica: Igrači, Ekipe, Rejting i Karta za igrača, gost samo Kartu koju otvara bez prijave; gostu Tvoje na kartici mjesta daje Prijavi se koja se vraća na Kartu; sekcija Javi se adminu (naslov i redak): Pitanja za sve, zatvorena dok se ne dodirnu, pa ime i broj admina s Nazovi i WhatsApp, i Žalbe / prijedlozi samo s prijavom | igrač, gost | `navigacija/nav-zajednica.spec.ts` › Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu… |
 | Zajednica: Igrači, Ekipe, Rejting i Karta za igrača, gost samo Kartu koju otvara bez prijave; gostu Tvoje na kartici mjesta daje Prijavi se koja se vraća na Kartu; Pitanja za sve: zatvorena dok se ne dodirnu, pa ime i broj admina s Nazovi i WhatsApp | igrač, gost | `navigacija/nav-zajednica.spec.ts` › Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu… |
 | Natjecanja: dugo ime turnira manjim slovima pa u dva sitna retka (kao ime ekipe), redak ispod jedan redak (manje pa …), kratko ostaje puno (DECISIONS 141) | gost | `navigacija/nav-natjecanja-imena.spec.ts` › Natjecanja: dugo ime turnira ide manjim slovima… |
 | Zajednica: Igrači, Ekipe, Rejting i Karta za igrača, gost samo Kartu koju otvara bez prijave; gostu Tvoje na kartici mjesta daje Prijavi se koja se vraća na Kartu | igrač, gost | `tests/navigacija/nav-zajednica.spec.ts` › Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu… |
@@ -510,6 +511,12 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Dopiši odigranu igru meču bez pobjednika (računalo) | admin | `liga/c5-dopisi-igru.racunalo.spec.ts` › admin dopisuje odigranu igru Meču 1 ostalom bez pobjednika: Meč… |
 | Otključaj partiju na turnirskom stolu kad se meč ne može vratiti | admin | `liga/c5-otkljucaj.spec.ts` › stol Kola 1 kad je Kolo 2 objavljeno: upozorenje kaže… |
 
+## Žalbe / prijedlozi (DECISIONS 167, 177)
+
+| Tok | Uloga | Test |
+|---|---|---|
+| Igrač iz Zajednice (sekcija Javi se adminu) šalje žalbu (bez naslova ne ide), admin je nađe pod Čekaju (red Žalbe na Večeri broji), odgovori; igrač vidi točku na Zajednici i broj na redu, pročita i piše natrag; admin je označi riješenom, igrač je čita bez polja za pisanje | igrač, admin | `zalbe/knjiga-zalbi.spec.ts` › Žalbe / prijedlozi: igrač šalje žalbu, admin odgovara… |
+| Admin na računalu: Žalbe u izborniku s brojem, žalba pokraj popisa, odgovor je seli iz Čekaju, zatvaranje; igrač ima svoju stavku Žalbe / prijedlozi u izborniku s brojem novih odgovora | admin, igrač | `zalbe/knjiga-zalbi.racunalo.spec.ts` › Žalbe na računalu: izbornik broji… |
 ## Knjiga žalbi (DECISIONS 167)
 ## Liga: adminov ispravak odigranog stola
 

@@ -27,7 +27,7 @@ export default function ZalbaPage({params}: {params: {id: string}}) {
 
   if (isDesktop) {
     return (
-      <DesktopShell active="complaints" back={{label: "Knjiga žalbi", href: "/zalbe"}} title="Žalba">
+      <DesktopShell active="complaints" back={{label: "Žalbe / prijedlozi", href: "/zalbe"}} title="Žalba">
         <Box sx={{width: "100%", maxWidth: 560, flex: 1, minHeight: 0, display: "flex", flexDirection: "column", gap: "12px", px: "20px", boxSizing: "border-box"}}>
           <ZalbaThread id={id} />
         </Box>

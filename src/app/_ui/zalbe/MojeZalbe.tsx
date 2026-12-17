@@ -17,7 +17,7 @@ import {PlayerRow, RowGroup} from "./ZalbeParts";
 export default function MojeZalbe() {
   const isDesktop = useIsDesktop();
   const router = useTransitionRouter();
-  const nav = useNavStack("Knjiga žalbi", "/zajednica");
+  const nav = useNavStack("Žalbe / prijedlozi", "/zajednica");
   const {rows, error, reload} = useMyComplaints({always: true});
   const {open, resolved} = sortForPlayer(rows ?? []);
   const full = open.length >= MAX_OPEN;
@@ -56,7 +56,7 @@ export default function MojeZalbe() {
 
   if (isDesktop) {
     return (
-      <DesktopShell active="complaints" title="Knjiga žalbi">
+      <DesktopShell active="complaints" title="Žalbe / prijedlozi">
         <Box sx={{width: "100%", maxWidth: 560, display: "flex", flexDirection: "column", gap: "12px", overflowY: "auto", minHeight: 0, p: "2px", m: "-2px"}}>
           {list}
           <Box component="p" sx={{m: 0, pt: "4px", textAlign: "center", fontSize: 13, color: color.muted}}>
@@ -69,7 +69,7 @@ export default function MojeZalbe() {
   }
   return (
     <Screen gap={12}>
-      <PageBar title="Knjiga žalbi" nav={nav} />
+      <PageBar title="Žalbe / prijedlozi" nav={nav} />
       {list}
       <ActionBar note={note}>{action}</ActionBar>
     </Screen>

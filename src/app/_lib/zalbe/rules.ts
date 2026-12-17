@@ -56,7 +56,7 @@ export function sortForPlayer<T extends ComplaintFacts & {resolvedAt: string | n
   return {open, resolved};
 }
 
-// The line under "Knjiga žalbi" on Zajednica, and the number beside it (only while there is a new answer)
+// The line under "Žalbe / prijedlozi" on Zajednica, and the number beside it (only while there is a new answer)
 export function zajednicaRow(rows: readonly ComplaintFacts[]): {sub: string; badge: number} {
   const fresh = rows.filter(unreadForPlayer).length;
   if (fresh > 0) return {sub: fresh === 1 ? "Novi odgovor na tvoju žalbu" : `${fresh} ${plural(fresh, "novi odgovor", "nova odgovora", "novih odgovora")}`, badge: fresh};
@@ -64,8 +64,11 @@ export function zajednicaRow(rows: readonly ComplaintFacts[]): {sub: string; bad
   if (waiting > 0) return {sub: `${waiting} ${plural(waiting, "žalba čeka", "žalbe čekaju", "žalbi čeka")} odgovor admina`, badge: 0};
   if (rows.some((r) => complaintState(r) === "answered")) return {sub: "Admin je odgovorio", badge: 0};
   if (rows.length > 0) return {sub: "Sve žalbe su riješene", badge: 0};
-  return {sub: "Pošalji žalbu adminu", badge: 0};
+  return {sub: NO_COMPLAINTS, badge: 0};
 }
+
+// before the player's first complaint, and while the list loads
+export const NO_COMPLAINTS = "Pošalji žalbu ili prijedlog adminu";
 
 // The admin's tabs: Čekaju (open, the player wrote last; the oldest first), Odgovorene (open, the admin wrote last)
 // and Riješene (both latest first)

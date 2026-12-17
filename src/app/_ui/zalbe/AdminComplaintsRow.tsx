@@ -29,7 +29,7 @@ export function AdminComplaintsRow() {
         </Box>
         <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
           <Box component="strong" sx={{fontSize: 15, fontWeight: 700}}>
-            Žalbe
+            Žalbe / prijedlozi
           </Box>
           <Box component="span" sx={{fontSize: 13, color: color.muted}}>
             {!rows ? "Žalbe igrača" : n > 0 ? `${n} čeka odgovor` : "Nijedna ne čeka odgovor"}

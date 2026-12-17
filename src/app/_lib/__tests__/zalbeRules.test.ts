@@ -36,7 +36,7 @@ test("Moje žalbe: open ones on top with a new answer first, then by the latest 
 });
 
 test("Zajednica's row counts only new answers; otherwise it says what waits, what is answered, or that all are resolved", () => {
-  assert.deepEqual(zajednicaRow([]), {sub: "Pošalji žalbu adminu", badge: 0});
+  assert.deepEqual(zajednicaRow([]), {sub: "Pošalji žalbu ili prijedlog adminu", badge: 0});
   const fresh = row(1, {lastFromAdmin: true, lastMessageAt: at(12), playerReadAt: at(10)});
   assert.deepEqual(zajednicaRow([fresh, row(2, {})]), {sub: "Novi odgovor na tvoju žalbu", badge: 1});
   assert.deepEqual(zajednicaRow([fresh, {...fresh, id: 3}]), {sub: "2 nova odgovora", badge: 2});

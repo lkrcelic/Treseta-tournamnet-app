@@ -86,7 +86,7 @@ export default function NovaZalbaPage() {
 
   if (isDesktop) {
     return (
-      <DesktopShell active="complaints" back={{label: "Knjiga žalbi", href: "/zalbe"}} title="Nova žalba">
+      <DesktopShell active="complaints" back={{label: "Žalbe / prijedlozi", href: "/zalbe"}} title="Nova žalba">
         <Box sx={{width: "100%", maxWidth: 560, display: "flex", flexDirection: "column", gap: "14px", overflowY: "auto", minHeight: 0, p: "2px", m: "-2px"}}>
           {form}
           {action}

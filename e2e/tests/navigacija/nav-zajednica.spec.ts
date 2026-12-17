@@ -42,7 +42,7 @@ async function expectInView(pin: Locator, controls: Locator) {
     .toBe(true);
 }
 
-test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, koju otvara bez prijave, i Pitanja s imenom i brojem admina", async ({as, healthy}) => {
+test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, koju otvara bez prijave, i sekciju Javi se adminu: Pitanja s imenom i brojem admina za sve, Žalbe / prijedlozi samo s prijavom", async ({as, healthy}) => {
   const page = await as("player");
   await page.goto("/zajednica");
   const rows = page.getByRole("navigation", {name: "Zajednica"});
@@ -50,7 +50,11 @@ test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, 
   await expect(rows.getByRole("link", {name: /^Ekipe/})).toHaveAttribute("href", "/teams");
   await expect(rows.getByRole("link", {name: /^Rejting/})).toHaveAttribute("href", "/ratings");
   await expect(rows.getByRole("link", {name: /^Karta/})).toHaveAttribute("href", "/zajednica/karta");
-  await expect(page.getByRole("region", {name: "Pitanja"}).getByRole("button", {name: /^Pitanja/})).toBeVisible();
+  // the last section, with its title and line: Pitanja and Žalbe / prijedlozi together (DECISIONS 177)
+  const contact = page.getByRole("region", {name: "Javi se adminu"});
+  await expect(contact.getByText("Pitanja, žalbe i prijedlozi za lige i turnire")).toBeVisible();
+  await expect(contact.getByRole("button", {name: /^Pitanja/})).toBeVisible();
+  await expect(contact.getByRole("link", {name: /^Žalbe \/ prijedlozi/})).toHaveAttribute("href", "/zalbe");
   await healthy(page);
 
   // a guest: no Igrači, Ekipe or Rejting (their pages need a login); Karta opens without one (a public page)
@@ -59,8 +63,10 @@ test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, 
   const hub = guest.getByRole("navigation", {name: "Zajednica"});
   await expect(hub.getByRole("link", {name: /^Karta/})).toBeVisible();
   for (const name of [/^Igrači/, /^Ekipe/, /^Rejting/]) await expect(hub.getByRole("link", {name})).toHaveCount(0);
-  // Pitanja, for everyone: closed until tapped, then the admin's name and number to call or write on WhatsApp
-  const questions = guest.getByRole("region", {name: "Pitanja"});
+  // Pitanja, for everyone: closed until tapped, then the admin's name and number to call or write on WhatsApp;
+  // Žalbe / prijedlozi needs a login
+  const questions = guest.getByRole("region", {name: "Javi se adminu"});
+  await expect(questions.getByRole("link", {name: /^Žalbe/})).toHaveCount(0);
   const toggle = questions.getByRole("button", {name: /^Pitanja/});
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(questions.getByText("Lovro Krčelić")).toHaveCount(0);

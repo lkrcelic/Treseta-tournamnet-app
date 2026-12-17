@@ -530,15 +530,15 @@ export const PAGES: Row[] = [
   {route: "/sponzori", path: () => "/sponzori", all: "home", admin: h("Sponzori")},
   // Izreke (Bela blok's Izreka dana): the admin's, on the computer only (answer 40); anyone else is sent to Početna
   {route: "/izreke", path: () => "/izreke", all: "home", admin: per(desktopOnly, h("Izreke"))},
-  // Knjiga žalbi (DECISIONS 167): a player's own complaints, the admin's Žalbe of everyone's; a complaint that isn't
+  // Žalbe / prijedlozi (DECISIONS 167, 177): a player's own complaints, the admin's Žalbe of everyone's; a complaint that isn't
   // there says so (the admin's computer shows it beside the list, ?z=)
-  {route: "/zalbe", path: () => "/zalbe", all: h("Knjiga žalbi"), admin: h("Žalbe")},
+  {route: "/zalbe", path: () => "/zalbe", all: h("Žalbe / prijedlozi"), admin: h("Žalbe / prijedlozi")},
   {route: "/zalbe/nova", path: () => "/zalbe/nova", all: h("Nova žalba")},
   {
     route: "/zalbe/[id]",
     path: () => "/zalbe/999999",
     all: says("Žalba ne postoji."),
-    admin: per(says("Žalba ne postoji."), at("Žalbe", () => /^\/zalbe\?z=999999$/, says("Žalba ne postoji."))),
+    admin: per(says("Žalba ne postoji."), at("Žalbe / prijedlozi", () => /^\/zalbe\?z=999999$/, says("Žalba ne postoji."))),
   },
 
   // tournaments: the lists, a tournament's page, its teams and standings are public

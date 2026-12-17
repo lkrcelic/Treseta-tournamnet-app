@@ -1,23 +1,23 @@
-// Knjiga žalbi on the phone (KNJIGA_ZALBI_PLAN.md, DECISIONS 167; canvas Z3–Z7, ZA1–ZA2): a player writes a complaint
+// Žalbe / prijedlozi on the phone (KNJIGA_ZALBI_PLAN.md, DECISIONS 167; canvas Z3–Z7, ZA1–ZA2): a player writes a complaint
 // from Zajednica, the admin finds it under Čekaju (Večer's Žalbe row counts it), answers, the player's Zajednica tab
 // gets the dot and the row the count, the player reads and writes back, and the admin marks it resolved: the player can
 // read it but not write. Expected values come from the plan's answers (thread, only the admin answers and closes,
 // no editing, a count for the admin) and the canvas's texts.
 // The player is the first of the complaint specs' own (seed scenarios/zalbe.ts); their earlier complaints are removed
-// first, so every run (--repeat-each) starts with an empty Knjiga žalbi.
+// first, so every run (--repeat-each) starts with an empty list.
 import {zalbePlayer} from "../../helpers/zalbe";
 import {expect, test} from "../../helpers/fixtures";
 
-test("Knjiga žalbi: igrač šalje žalbu, admin odgovara, igrač vidi novi odgovor i piše natrag, admin je zatvara", async ({as, db, world, healthy}) => {
+test("Žalbe / prijedlozi: igrač šalje žalbu, admin odgovara, igrač vidi novi odgovor i piše natrag, admin je zatvara", async ({as, db, world, healthy}) => {
   const me = zalbePlayer(world, 0);
   await db.complaint.deleteMany({where: {player_id: me.id}});
   const title = `Krivi rezultat ${Date.now()}`;
 
-  // the player: an empty Knjiga žalbi from Zajednica's last row, then Nova žalba
+  // the player: an empty list from Zajednica's last section (Javi se adminu, DECISIONS 177), then Nova žalba
   const player = await as(me.username);
   await player.goto("/zajednica");
-  const row = player.getByRole("navigation", {name: "Zajednica"}).getByRole("link", {name: /^Knjiga žalbi/});
-  await expect(row).toContainText("Pošalji žalbu adminu");
+  const row = player.getByRole("region", {name: "Javi se adminu"}).getByRole("link", {name: /^Žalbe \/ prijedlozi/});
+  await expect(row).toContainText("Pošalji žalbu ili prijedlog adminu");
   await row.click();
   await expect(player).toHaveURL(/\/zalbe$/);
   await expect(player.getByText("Žalbe vidiš samo ti i admin.")).toBeVisible();
