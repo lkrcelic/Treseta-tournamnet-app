@@ -20,11 +20,14 @@ import {LOCATION_NOT_FOUND, LocationCreateValidation, LocationUpdateValidation} 
 import {leagueNightString} from "../dates";
 import {
   effectiveLocation,
+  defaultGatheringLabel,
   effectiveTime,
   exceptionLabel,
+  gatheringDefaults,
   gatheringLabel,
   isSafeUrl,
   isStartTime,
+  leagueDefaultsHint,
   nightRemovalAsks,
   nightRemovalQuestion,
   nightTimeLabel,
@@ -108,6 +111,25 @@ test("the gathering label gives the time and the place, either one, or nothing",
   // a night at two places names both
   assert.equal(gatheringLabel("19:30", {name: "Kartaš", address: null, url: null}, {name: "Lanterna", address: null, url: null}), "19:30 · Kartaš · Lanterna");
   assert.equal(gatheringLabel(null, place, null), "Caffe bar Kartaš");
+});
+
+// #40: Datumi on the phone named the league's Početak "okupljanje"
+test("the Datumi hint names the league's Okupljanje and Početak as such, then its place", () => {
+  const place = {name: "Buffet HAŠK", address: null, url: null};
+  assert.equal(leagueDefaultsHint("18:30", "19:00", place), "Zadano: okupljanje 18:30, početak 19:00 · Buffet HAŠK.");
+  // a league without an Okupljanje says only its Početak, never calling it okupljanje
+  assert.equal(leagueDefaultsHint(null, "19:00", place), "Zadano: početak 19:00 · Buffet HAŠK.");
+  assert.equal(leagueDefaultsHint("18:30", "19:00", null), "Zadano: okupljanje 18:30, početak 19:00.");
+  assert.equal(leagueDefaultsHint(null, null, place), "Zadano: Buffet HAŠK.");
+  assert.equal(leagueDefaultsHint(null, null, null), null);
+});
+
+// #40: the league's row reaches the hint with its Okupljanje as okupljanje and its Početak as početak
+test("Datumi's hint of a league with Okupljanje 18:30 and Početak 19:00 says both", () => {
+  const location = {name: "Buffet HAŠK", address: null, url: null};
+  assert.equal(defaultGatheringLabel(gatheringDefaults({startTime: "19:00", gatheringTime: "18:30", location})), "Zadano: okupljanje 18:30, početak 19:00 · Buffet HAŠK.");
+  assert.equal(defaultGatheringLabel(gatheringDefaults({startTime: "19:00", gatheringTime: null, location})), "Zadano: početak 19:00 · Buffet HAŠK.");
+  assert.equal(defaultGatheringLabel(gatheringDefaults(undefined)), null);
 });
 
 test("only http(s) links are shown as links", () => {

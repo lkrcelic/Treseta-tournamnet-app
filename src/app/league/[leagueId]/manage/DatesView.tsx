@@ -6,11 +6,10 @@ import {cachedLocation} from "@/app/_hooks/useLocations";
 import {updateCachedLeague} from "@/app/_hooks/useLeagues";
 import {LeagueNightAdd, LeagueNightRow, LeagueNightUpdate, NIGHT_TAKEN} from "@/app/_interfaces/league";
 import {datesToday, nightEditable} from "@/app/_lib/nights";
+import type {GatheringDefaults} from "@/app/_lib/nights";
 import {
   effectiveTime,
-  gatheringLabel,
   NIGHT_STATUS_LABEL,
-  NightLocation,
   nextNightIndex,
   nightLabelLong,
   nightsSummaryLabel,
@@ -51,20 +50,8 @@ const PILL: Record<NightStatus, {bg: string; ink: string}> = {
   upcoming: {bg: color.paper, ink: color.ink2},
 };
 
-// The league's default Početak (time), Okupljanje (gathering), Kola po večeri (rounds) and place (Podaci), which a night
-// without its own follows, and its play day (0 = Monday), which Dodaj večer's date starts on
-export type GatheringDefaults = {time: string | null; gathering?: string | null; rounds?: number; location: NightLocation | null; playDay?: number | null};
-
-// The league's defaults from the cached league list (Upravljanje ligom on the desktop and the phone)
-export const gatheringDefaults = (
-  l: {startTime?: string | null; gatheringTime?: string | null; roundsPerNight?: number; location?: NightLocation | null; playDay?: number | null} | undefined
-): GatheringDefaults => ({
-  time: l?.startTime ?? null,
-  gathering: l?.gatheringTime ?? null,
-  rounds: l?.roundsPerNight,
-  location: l?.location ?? null,
-  playDay: l?.playDay ?? null,
-});
+export {defaultGatheringLabel, gatheringDefaults} from "@/app/_lib/nights";
+export type {GatheringDefaults} from "@/app/_lib/nights";
 
 // A night's time and place as Datumi shows them: worked out here from the league's current defaults, so a change in
 // Podaci shows at once
@@ -269,11 +256,6 @@ export function useLeagueDates(leagueId: number, defaults: GatheringDefaults, da
     update,
     taken,
   };
-}
-
-// "Zadano okupljanje: 19:30 · Caffe bar Kartaš" (null: the league has neither)
-export function defaultGatheringLabel(defaults: GatheringDefaults): string | null {
-  return gatheringLabel(defaults.time, defaults.location);
 }
 
 export default function DatesView({

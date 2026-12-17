@@ -518,7 +518,7 @@ function DatesTab({leagueId, defaults}: {leagueId: number; defaults: GatheringDe
       {ld.actionError && !open && <ErrorNote>{ld.actionError}</ErrorNote>}
       {ld.list.length > 0 && (
         <Box component="p" sx={{flex: "none", m: 0, px: "6px", fontSize: 13.5, lineHeight: 1.45, color: color.muted}}>
-          {defaultLabel ? `Zadano okupljanje: ${defaultLabel}. ` : ""}Dodirni večer za njezine podatke.
+          {defaultLabel ? `${defaultLabel} ` : ""}Dodirni večer za njezine podatke.
         </Box>
       )}
 

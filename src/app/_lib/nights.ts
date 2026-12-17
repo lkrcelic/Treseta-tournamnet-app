@@ -119,6 +119,34 @@ export function gatheringLabel(time: string | null | undefined, loc: NightLocati
   return [time, loc?.name, second?.name].filter(Boolean).join(" · ") || null;
 }
 
+// Datumi's hint of the league's defaults, in the words of a night's sheet: "Zadano: okupljanje 18:30, početak 19:00 ·
+// Buffet HAŠK.", "Zadano: početak 19:00 · Buffet HAŠK." for a league without an Okupljanje; null when it has nothing
+export function leagueDefaultsHint(gathering: string | null | undefined, start: string | null | undefined, loc: NightLocation | null | undefined): string | null {
+  const times = [gathering && `okupljanje ${gathering}`, start && `početak ${start}`].filter(Boolean).join(", ");
+  const label = [times, loc?.name].filter(Boolean).join(" · ");
+  return label ? `Zadano: ${label}.` : null;
+}
+
+// The league's default Početak (time), Okupljanje (gathering), Kola po večeri (rounds) and place (Podaci), which a night
+// without its own follows, and its play day (0 = Monday), which Dodaj večer's date starts on
+export type GatheringDefaults = {time: string | null; gathering?: string | null; rounds?: number; location: NightLocation | null; playDay?: number | null};
+
+// The league's defaults from the cached league list (Upravljanje ligom on the desktop and the phone)
+export const gatheringDefaults = (
+  l: {startTime?: string | null; gatheringTime?: string | null; roundsPerNight?: number; location?: NightLocation | null; playDay?: number | null} | undefined
+): GatheringDefaults => ({
+  time: l?.startTime ?? null,
+  gathering: l?.gatheringTime ?? null,
+  rounds: l?.roundsPerNight,
+  location: l?.location ?? null,
+  playDay: l?.playDay ?? null,
+});
+
+// Datumi's hint of the league's defaults: "Zadano: okupljanje 18:30, početak 19:00 · Caffe bar Kartaš." (null: none)
+export function defaultGatheringLabel(defaults: GatheringDefaults): string | null {
+  return leagueDefaultsHint(defaults.gathering, defaults.time, defaults.location);
+}
+
 // The mark of a night with its own time or place, or with two places (Datumi, Raspored): what it says to a screen
 // reader; null for a night that follows the league
 export function exceptionLabel(ownTime: boolean, ownPlace: boolean, twoPlaces = false): string | null {
