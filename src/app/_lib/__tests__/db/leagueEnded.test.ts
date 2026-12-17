@@ -33,12 +33,13 @@ after(async () => {
   await prisma.$disconnect();
 });
 
-// a league playing on NIGHT at Kartaš (Broj kola: rounds), and at Lanterna too with its own Broj kola when second is given
-async function league(name: string, rounds: number, second?: {rounds: number | null}): Promise<number> {
+// a league playing on NIGHT at Kartaš (Broj kola: rounds), and at Lanterna too when second is given. Treseta: both places
+// play the night's Broj kola (BELA_SYNC.md · Lokacije; Bela gives the second place its own)
+async function league(name: string, rounds: number, second = false): Promise<number> {
   const l = await prisma.league.create({data: {league_name: `${tag} ${name}`, rounds_per_night: rounds, location_id: places[0]}});
   leagues.push(l.league_id);
   await prisma.leagueNight.create({
-    data: {league_id: l.league_id, night: nightDate, ...(second ? {second_location_id: places[1], second_rounds_per_night: second.rounds} : {})},
+    data: {league_id: l.league_id, night: nightDate, ...(second ? {second_location_id: places[1]} : {})},
   });
   return l.league_id;
 }
@@ -77,12 +78,13 @@ test("a night played out ends only a league whose last night it is; a last night
   assert.equal(await ended(id, EVENING), true);
 });
 
-test("on a two-place night the league is over once both places have played their own Broj kola", async () => {
-  // Kartaš plays 2, Lanterna its own 1
-  const id = await league("dva mjesta", 2, {rounds: 1});
+test("on a two-place night the league is over once both places have played the night's Broj kola", async () => {
+  // Kartaš and Lanterna both play 2
+  const id = await league("dva mjesta", 2, true);
   await table(id, 1, false, 1);
   await table(id, 1, false, 2);
-  assert.equal(await ended(id, AT_0345), false, "Lanterna is done, Kartaš has 1 of 2");
   await table(id, 2, false, 1);
+  assert.equal(await ended(id, AT_0345), false, "Kartaš is done, Lanterna has 1 of 2");
+  await table(id, 2, false, 2);
   assert.equal(await ended(id, AT_0345), true);
 });
