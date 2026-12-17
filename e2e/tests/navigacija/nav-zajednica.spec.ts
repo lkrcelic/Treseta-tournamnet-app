@@ -335,7 +335,7 @@ test("Karta: otvara se na svim mjestima bez odabrane lokacije; dodir na pin otva
     await page.getByRole("button", {name: /^Natrag/}).click();
     await expect(page).toHaveURL(/\/zajednica$/);
   } finally {
-    await removeTournament(admin, db, kup.id);
+    await removeTournament(db, admin, kup.id);
     await admin.delete(`/api/locations/${place.location_id}`);
   }
 });
@@ -364,13 +364,13 @@ test("Karta · Uživo: turnir koji na mjestu počne dok je kartica mjesta otvore
     await expect(card.getByRole("tabpanel")).toContainText("Trenutno se ništa ne igra.");
 
     // Kolo 1 comes out: the next read, 30 s on, brings the tournament and the dot, without a reload
-    await publishNextKolo(admin, db, kup.id);
+    await publishNextKolo(admin, kup.id);
     await page.clock.fastForward(30_000);
     await expect(row).toBeVisible();
     await expect(tabs.getByRole("tab", {name: "Uživo uživo"})).toBeVisible();
     await healthy(page);
   } finally {
-    await removeTournament(admin, db, kup.id);
+    await removeTournament(db, admin, kup.id);
     await admin.delete(`/api/locations/${place.location_id}`);
   }
 });

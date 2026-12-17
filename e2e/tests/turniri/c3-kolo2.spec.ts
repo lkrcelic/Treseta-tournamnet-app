@@ -164,11 +164,11 @@ test("Početna reads the player's table again every 30 s while their tournament 
   const tap = await as(me.phone!);
   await tap.setViewportSize({width: 390, height: 480});
   await tap.goto("/");
-  const own = tap.getByRole("tabpanel", {name: "Kolo 2"}).getByRole("listitem").first();
-  await expect(own).toContainText(me.name);
+  const ownRow = tap.getByRole("tabpanel", {name: "Kolo 2"}).getByRole("listitem").first();
+  await expect(ownRow).toContainText(me.name);
   await expect(tap.getByRole("tablist", {name: "Poredak i kola"}).getByRole("tab", {selected: true})).toHaveText("Kolo 2");
   expect(await tap.evaluate(() => window.scrollY), "Početna stays at its top").toBe(0);
-  const go = own.getByRole("button", {name: /Započni igru$/});
+  const go = ownRow.getByRole("button", {name: /Započni igru$/});
   const card = (await go.boundingBox())!;
   await go.click({position: {x: card.width - 40, y: 20}});
   await expect(tap).toHaveURL(new RegExp(`/round/lineup/${mine!.id}$`));

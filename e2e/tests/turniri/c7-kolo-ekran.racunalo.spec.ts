@@ -10,10 +10,11 @@ import {DESKTOP} from "../../helpers/devices";
 import type {Db} from "../../helpers/db";
 import {addHands, startMatch} from "../../helpers/scorepad";
 
-// a table played to the end through the scorepad's routes: seven hands of 152 : 10 for team1, 1064 : 70, Završi meč
+// a table played to the end through the scorepad's routes: four 11 : 0 hands for team1, 44 : 0 (Treseta's game; Bela's
+// plays seven 152 : 10 hands to 1064 : 70), Završi meč
 async function playTable(api: APIRequestContext, roundId: number) {
   const matchId = await startMatch(api, roundId);
-  await addHands(api, matchId, Array.from({length: 7}, () => ({caller: 1 as const, game1: 152})));
+  await addHands(api, matchId, Array.from({length: 4}, () => ({points: [11, 0] as [number, number]})));
   const ended = await api.post("/api/matches", {data: matchId});
   expect(ended.ok(), `Završi meč: ${await ended.text()}`).toBeTruthy();
 }

@@ -318,6 +318,52 @@ export async function restoreEntries(db: Db, s: EntriesSnapshot) {
   ]);
 }
 
+// ---------- Bela's names, for Bela's specs that come with the sync (Bela's e2e/helpers/c3.ts) ----------
+// Bela's specs (the redesign's navigacija, from 28 Nov 2026) build their tournaments with these; here they are made of
+// Treseta's helpers above. Bela's publishNextKolo, koloTables, playTable and removeTournament have other arguments than
+// Treseta's and stay Treseta's: a spec that calls them is adapted where it comes over.
+
+// "YYYY-MM-DD", `plus` days after today in Zagreb
+export const day = (plus = 0) => dayAfter(plus);
+
+export {escape};
+
+// a team as Bela's specs know it: Treseta's Team (its phone always set)
+export type Entry = Team;
+
+// Bela's pickTeams: n free teams of two, each with a player whose phone opens any page (Treseta's freeTeams)
+export async function pickTeams(db: Db, n: number, _o: {phones?: number; notIn?: number[]} = {}): Promise<Entry[]> {
+  return freeTeams(db, n, {size: 2});
+}
+
+// Označi dolazak
+export async function markArrived(admin: APIRequestContext, id: number, teams: Entry[]) {
+  for (const t of teams) {
+    const res = await admin.patch(`/api/admin/tournaments/${id}/teams/${t.id}`, {data: {arrived: true}});
+    expect(res.ok(), `Označi dolazak ${t.name}: ${await res.text()}`).toBeTruthy();
+  }
+}
+
+// The admin's read of the tournament runs its clock at once (the start time's switch, the skip at 10 minutes, the next
+// Kolo's draft)
+export async function runClock(admin: APIRequestContext, id: number) {
+  const res = await admin.get(`/api/admin/tournaments/${id}`);
+  expect(res.ok(), `Upravljanje turnirom: ${await res.text()}`).toBeTruthy();
+}
+
+// Bela's makeReady: today, the teams signed up and here, sign-ups closed, nothing drafted
+export async function makeReady(make: Tournaments["make"], admin: APIRequestContext, teams: Entry[], spec: Partial<TournamentOptions> = {}) {
+  const t = await make({name: "Turnir spreman za start", rounds: 3, max_teams: 8, ...spec});
+  await addTeams(admin, t.id, teams);
+  await markArrived(admin, t.id, teams);
+  await closeSignUps(admin, t.id);
+  return t;
+}
+
+// Bela's `tournaments` fixture: Novi turnir by the admin (Treseta's createTournament), its id and name; removed after
+// the test with Treseta's own (OWN)
+export type Tournaments = {make: (o: TournamentOptions) => Promise<{id: number; name: string}>};
+
 // ---------- fixtures ----------
 
 export type Own = {
@@ -326,7 +372,7 @@ export type Own = {
   make: (o: TournamentOptions, teams: Team[]) => Promise<number>;
 };
 
-export const test = base.extend<{own: Own; entries: (id: number) => Promise<void>}>({
+export const test = base.extend<{own: Own; entries: (id: number) => Promise<void>; admin: APIRequestContext; tournaments: Tournaments}>({
   // tournaments of the test's own, removed after it (and any a crashed test left behind, before it)
   own: async ({api, db}, use) => {
     const admin = await api("admin");
@@ -345,6 +391,19 @@ export const test = base.extend<{own: Own; entries: (id: number) => Promise<void
       },
     });
     await sweep();
+  },
+  // Bela's fixtures: the admin's API, and tournaments made by it (own's, so the same sweep removes them)
+  admin: async ({own}, use) => {
+    await use(own.admin);
+  },
+  tournaments: async ({own, db}, use) => {
+    await use({
+      make: async (o) => {
+        const id = await createTournament(own.admin, o);
+        const {tournament_name: name} = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
+        return {id, name};
+      },
+    });
   },
   // a world tournament's entries put back after the test, as they were before it
   entries: async ({db}, use) => {

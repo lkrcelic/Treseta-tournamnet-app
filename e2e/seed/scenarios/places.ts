@@ -3,9 +3,11 @@
 // league and tournament can use them.
 import type {Ctx} from "../context";
 
+// lat, lng: where it is on Karta (Zajednica), as saving the place reads them from its link; the seed's short links lead
+// nowhere, so they are written here (Bela's d0d98a94)
 const PLACES = {
-  pitanik: {name: "Caffe bar Pitanik", address: "Ilica 1, Zagreb", url: "https://maps.app.goo.gl/e2eTestPitanik"},
-  dubrava: {name: "Klub Dubrava", address: "Avenija Dubrava 1, Zagreb", url: "https://maps.app.goo.gl/e2eTestDubrava"},
+  pitanik: {name: "Caffe bar Pitanik", address: "Ilica 1, Zagreb", url: "https://maps.app.goo.gl/e2eTestPitanik", lat: 45.8131, lng: 15.9752},
+  dubrava: {name: "Klub Dubrava", address: "Avenija Dubrava 1, Zagreb", url: "https://maps.app.goo.gl/e2eTestDubrava", lat: 45.8306, lng: 16.051},
 } as const;
 
 export type PlaceKey = keyof typeof PLACES;
