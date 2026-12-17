@@ -235,6 +235,7 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Natjecanja · Uživo: večer lige koja odigra svoj Broj kola prelazi u Završeno s mjestom ekipe, bez čekanja 08:00 | igrač | `tests/navigacija/nav-natjecanja-uzivo.spec.ts` › Natjecanja · Uživo: večer lige koja odigra svoj Broj kola… |
 | Natjecanja · Završeno: konačno mjesto ekipe na turniru koji je odigrala | igrač | `tests/navigacija/nav-natjecanja-zavrseno.spec.ts` › Natjecanja · Završeno: turnir koji je ekipa odigrala do kraja… |
 | Natjecanja kao gost: bez Igraš, Tvoje traži prijavu | gost | `tests/navigacija/nav-natjecanja.spec.ts` › Natjecanja kao gost… |
+| Natjecanja: dugo ime turnira u dva retka punom veličinom, redak ispod jedan redak (manje pa …), kratko ostaje puno, dan u tjednu na kartici datuma (DECISIONS 141, 166) | gost | `navigacija/nav-natjecanja-imena.spec.ts` › Natjecanja: dugo ime turnira ide u dva retka punom veličinom… |
 | Natjecanja: dugo ime turnira manjim slovima pa u dva sitna retka (kao ime ekipe), redak ispod jedan redak (manje pa …), kratko ostaje puno (DECISIONS 141) | gost | `navigacija/nav-natjecanja-imena.spec.ts` › Natjecanja: dugo ime turnira ide manjim slovima… |
 | Zajednica: Igrači, Ekipe, Rejting i Karta za igrača, gost samo Kartu koju otvara bez prijave; gostu Tvoje na kartici mjesta daje Prijavi se koja se vraća na Kartu | igrač, gost | `tests/navigacija/nav-zajednica.spec.ts` › Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu… |
 | Igrači i Ekipe na igračevom mobitelu: popis za čitanje (bez Pozovi igrača, poretka, oznaka i Nova ekipa), traženje, red otvara igrača ili ekipu, Natrag na popis | igrač | `tests/navigacija/nav-zajednica.spec.ts` › Igrači i Ekipe na igračevom mobitelu… |
@@ -395,6 +396,23 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 
 | Tok | Uloga | Test |
 | --- | --- | --- |
+| Dodaj sliku, izrez (zum) i Spremi; slika na Moj profil, u Moje ekipe i na stranici ekipe | igrač | `profil/c9-slika.spec.ts` › Dodaj sliku: odabrana slika prolazi kroz rezanje i Spremi, a vidi se na… |
+| Odustani u izrezu; igrač sam miče sliku (i iz Mojih ekipa odmah, #80) | igrač | `profil/c9-slika.spec.ts` › Odustani u Pomakni i zumiraj čuva sliku; Makni sliku u… |
+| Nova slika u Moje ekipe odmah (#80) | igrač | `profil/c9-slika.spec.ts` › nova slika se odmah vidi u Mojim ekipama, kao na avataru… |
+| Tko vidi sliku · Svi / Ja i suigrači / Samo ja | igrač, suigrač, drugi igrač, gost | `profil/c9-privatnost.spec.ts` › Tko vidi sliku · Svi…; › · Ja i suigrači…; › · Samo ja… |
+| Moj profil: Mobitel | igrač | `profil/c9-podaci.spec.ts` › Mobitel: prekratak broj se ne može spremiti, 091 234 5678… |
+| Moj profil: Datum rođenja | igrač | `profil/c9-podaci.spec.ts` › Datum rođenja: dan u budućnosti ili prije 1900. se ne može spremiti, pravi se sprema… |
+| Moj profil: uređivanje s otvorenom tipkovnicom (polje i Spremi na ekranu) | igrač | `profil/c9-podaci.spec.ts` › Mobitel, Korisničko ime, Datum rođenja: s otvorenom tipkovnicom polje i Spremi… (#36) |
+| Ekipa i Igrač (admin, mobitel): Dodaj igrača, Dodaj u ligu i Dodaj u ekipu s otvorenom tipkovnicom pomaknu se gore, polje i prvi rezultat s Dodaj su iznad tipkovnice (#137) | admin | `profil/c9-dodaj-tipkovnica.spec.ts` › Ekipa (admin, mobitel): s otvorenom tipkovnicom Dodaj igrača i Dodaj u ligu…; › Igrač (admin, mobitel): s otvorenom tipkovnicom Dodaj u ekipu… |
+| Moj profil: Pušač | igrač | `profil/c9-podaci.spec.ts` › Pušač: prekidač se sprema čim se prebaci, kao odgovor na Pušiš li?, i… |
+| Moj profil: Moja natjecanja, zadnjih 5 (najnovije prvo, s mjestom), Prikaži sve (N) otvara ostala na istom mjestu | igrač | `profil/c9-moja-natjecanja.spec.ts` › Moja natjecanja: zadnjih 5 po redu od najnovijeg, a Prikaži sve… |
+| Moj profil: Moje ekipe | igrač | `profil/c9-podaci.spec.ts` › Moje ekipe: igračeve ekipe s igračima, svaka otvara stranicu ekipe;… |
+| Izađi iz ekipe na stranici svoje ekipe (pita prije, ekipa nestaje iz Mojih ekipa); suigrača igrač ne može maknuti (#119) | igrač | `profil/c9-izadi-iz-ekipe.spec.ts` › Izađi iz ekipe: igrač sam izlazi iz svoje ekipe… |
+| Odjava s profila | igrač | `profil/c9-podaci.spec.ts` › Odjava: mobitel je odjavljen, profil traži Prijavu, a… |
+| Admin: Makni sliku igrača | admin | `profil/c9-admin-slika.spec.ts` › Makni sliku: prvo pita, onda slike… |
+| Admin: Zabrani novu sliku | admin, igrač | `profil/c9-admin-slika.spec.ts` › Zabrani novu sliku: slika ostaje, ali igrač ne… |
+| Admin (mobitel): Igrači i Ekipe, nova pretraga i novi poredak od vrha popisa (#67); Back s igrača vraća popis gdje je bio | admin | `profil/c9-imenik.spec.ts` › Igrači: nova pretraga, obrisana pretraga i novi redoslijed počinju s vrha popisa (#67); › Ekipe: nova pretraga počinje s vrha…; › Igrači: Natrag sa stranice igrača vraća popis gdje… |
+| Admin: Makni sliku sa Zabrani i novu sliku | admin, igrač | `profil/c9-admin-slika.spec.ts` › Makni sliku sa Zabrani i novu sliku: slike nema… |
 | Obriši igru vraća večerašnji zadnji meč u igru s preostalim vremenom; poredak i rejting ga ne broje do zatvaranja | admin, igrač | `liga/c5-vraca-u-igru.spec.ts` › Obriši igru na odlučujućoj igri večerašnjeg zadnjeg meča vraća ga u igru s vremenom koje je imao,… |
 | Ispravi korak po korak na Meču 1 nakon Završi meč, prazni Meč 2 nestaje | admin, igrač | `liga/c5-vraca-u-igru.spec.ts` › Ispravi korak po korak na Meču 1 odmah nakon Završi meč vraća Meč… |
 | Meč se ne može vratiti: upozorenje kaže zašto (5 razloga), Odustani ne mijenja ništa | admin | `liga/c5-upozorenje.spec.ts` › …: upozorenje kaže "<razlog>"… |

@@ -22,6 +22,7 @@ import useAuthStore from "@/app/_store/authStore";
 import {color, tint} from "@/app/_styles/tokens";
 import {HeroRating, ProfileHero} from "@/app/_ui/profiles/ProfileHero";
 import {TeamCards} from "@/app/_ui/profiles/TeamCards";
+import MojaNatjecanja from "@/app/_ui/natjecanja/MojaNatjecanja";
 import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import AddAPhotoRoundedIcon from "@mui/icons-material/AddAPhotoRounded";
 import {EditableAvatar, PhotoInfo, usePhoto} from "@/app/_ui/photo/PhotoParts";
@@ -239,6 +240,8 @@ export default function ProfilePage() {
         ),
       }))}
     />
+      {/* the finished competitions the player's team played, as Natjecanja's Završeno */}
+      <MojaNatjecanja />
     </>
   );
 

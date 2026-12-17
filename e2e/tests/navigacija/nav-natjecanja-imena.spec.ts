@@ -1,8 +1,8 @@
-// Long names on Natjecanja (the user, 8.12., with a screenshot of Završeno: "Same naming pattern we have for team names
-// i want for tournament names in the tournament list"; DECISIONS 141): a row's name goes in the three steps of a team's
-// name (option A, DECISIONS 135): full size, a bit smaller, then two tiny lines, instead of two or three lines at full
-// size; the line under it stays on one line (option B, DECISIONS 137): a bit smaller, then "…". A short name and a short
-// line keep their full size. Every tab draws its rows the same (NatRowLink); Sljedeće is the one a tournament of the
+// Long names on Natjecanja (the user, 8.12., with a screenshot of Završeno, DECISIONS 141; changed 17.12.: "povećaj font
+// za imena natjecanja koja idu u dva reda", canvas Natjecanja · datumska kartica i imena, C): a row's name goes on one
+// line at full size, then on two lines at full size (option D), then "…"; the line under it stays on one line (option
+// B, DECISIONS 137): a bit smaller, then "…". A short name and a short line keep their full size. The date tile has the
+// weekday on top (SUB, 17.12.). Every tab draws its rows the same (NatRowLink); Sljedeće is the one a tournament of the
 // test's own lands in without playing it. The tournaments and the place are the test's own, removed after it.
 import type {Locator} from "@playwright/test";
 import {day, escape, expect, test} from "../../helpers/c3";
@@ -31,7 +31,7 @@ async function drawn(row: Locator, text: string, whole: boolean): Promise<Drawn 
   );
 }
 
-test("Natjecanja: dugo ime turnira ide manjim slovima pa u dva sitna retka kao ime ekipe, a redak ispod ostaje jedan redak (manje pa …); kratko ostaje puno", async ({as, db, tournaments, healthy}) => {
+test("Natjecanja: dugo ime turnira ide u dva retka punom veličinom, a redak ispod ostaje jedan redak (manje pa …); kratko ostaje puno; na kartici datuma je dan u tjednu", async ({as, db, tournaments, healthy}) => {
   const drop = async () => {
     await db.tournament.updateMany({where: {location: {name: PLACE}}, data: {location_id: null}});
     await db.location.deleteMany({where: {name: PLACE}});
@@ -50,12 +50,15 @@ test("Natjecanja: dugo ime turnira ide manjim slovima pa u dva sitna retka kao i
     await expect(rowOf(short.name)).toBeVisible();
 
     // FitText may fit again after the first paint (fonts loaded, the row's width settled), so each reading waits for its outcome.
-    // The long name: two tiny lines (72 % of 16 px), whole; the line under it: one line at 85 % of 13 px, ending in "…".
-    await expect.poll(() => drawn(rowOf(long.name), long.name, true), {message: "the long name: two tiny lines, whole"}).toEqual({fontSize: 11.52, lines: 2, cut: false});
+    // The long name: two lines at the row's 16 px, whole; the line under it: one line at 85 % of 13 px, ending in "…".
+    await expect.poll(() => drawn(rowOf(long.name), long.name, true), {message: "the long name: two lines at full size, whole"}).toEqual({fontSize: 16, lines: 2, cut: false});
     await expect.poll(() => drawn(rowOf(long.name), PLACE.slice(0, 12), false), {message: "the line under it: one line, a bit smaller, then …"}).toEqual({fontSize: 11.05, lines: 1, cut: true});
     // the short ones keep the row's 16 and 13 px
     await expect.poll(() => drawn(rowOf(short.name), short.name, true), {message: "a short name: full size"}).toEqual({fontSize: 16, lines: 1, cut: false});
     await expect.poll(() => drawn(rowOf(short.name), "0/16", false), {message: "a short line under it: full size"}).toEqual({fontSize: 13, lines: 1, cut: false});
+    // the date tile: the weekday on top, in Croatian (the day, then the month under it)
+    const weekday = ["NED", "PON", "UTO", "SRI", "ČET", "PET", "SUB"][new Date(day(4)).getUTCDay()];
+    await expect(rowOf(short.name)).toContainText(new RegExp(`^${weekday}${new Date(day(4)).getUTCDate()}`));
     await healthy(page);
   } finally {
     await drop();

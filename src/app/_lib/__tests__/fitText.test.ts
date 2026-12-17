@@ -3,9 +3,10 @@
 // width or font size, when the room around the box changes and when the name changes.
 // Option B (the place's row on Početna's cards, DECISIONS 137): one line only, full size, then a bit smaller, then "…".
 // Option C (the name on Početna's cards, DECISIONS 143): one or two lines at full size, then two a bit smaller, then "…".
+// Option D (a Natjecanja row's name, DECISIONS 166): one or two lines at full size, then "…"; never smaller.
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {type FitBox, fitLines, fitsLines, NAME_STEPS, ONE_LINE_STEPS, refits, stepStyle, TWO_LINE_STEPS, TWO_LINES_HEIGHT} from "@/app/_lib/ui/fitText";
+import {type FitBox, fitLines, fitsLines, NAME_STEPS, ONE_LINE_STEPS, refits, ROW_NAME_STEPS, stepStyle, TWO_LINE_STEPS, TWO_LINES_HEIGHT} from "@/app/_lib/ui/fitText";
 
 // a box 141 px wide in a cell 180 px wide, 15 px font, with a name in it; `of` changes what the test is about
 const box = (of: Partial<FitBox> = {}): FitBox => ({width: 141, room: [141, 180], fontSize: "15px", text: "Dvajst do Grge Jankesa", ...of});
@@ -140,4 +141,22 @@ test("option C: the clip has room above the name for a capital's accent (Ć, Š,
     assert.equal(stepStyle(fit).paddingTop, undefined);
     assert.equal(stepStyle(fit).marginTop, undefined);
   }
+});
+
+// Option D (a Natjecanja row's name, the user 17.12.: the name that goes in two lines bigger): never smaller than full size
+test("option D: a name on one line keeps one line at full size, a longer one goes to two lines at full size", () => {
+  assert.deepEqual(fitLines(name(140, 140), ROW_NAME_STEPS), {scale: 1, lines: 1});
+  for (const width of [160, 200, 280]) assert.deepEqual(fitLines(name(width, 140), ROW_NAME_STEPS), {scale: 1, lines: 2}, `${width} px`);
+});
+
+test("option D: longer than two lines it stays at full size on two lines and ends in …, never smaller, never three lines", () => {
+  for (const width of [300, 900]) {
+    const fit = fitLines(name(width, 140), ROW_NAME_STEPS);
+    assert.deepEqual(fit, {scale: 1, lines: 2}, `${width} px`);
+    const style = stepStyle(fit);
+    assert.equal(style.fontSize, "1em");
+    assert.equal(style.WebkitLineClamp, 2);
+    assert.equal(style.textOverflow, "ellipsis");
+  }
+  assert.ok(ROW_NAME_STEPS.every((s) => s.scale === 1));
 });

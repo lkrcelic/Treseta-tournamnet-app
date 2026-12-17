@@ -31,6 +31,14 @@ export const TWO_LINE_STEPS: readonly Fit[] = [
   {scale: 0.85, lines: 2, ownLineHeight: true},
 ];
 
+// Option D, ROW_NAME_STEPS ("ime natjecanja koje ide u dva reda" bigger; the user, 17.12., canvas Natjecanja · datumska
+// kartica i imena, C; DECISIONS 166): a competition's name in a Natjecanja row: one line at full size, then two lines at full size,
+// then "…" on the second line. Never smaller, never three lines; the row grows by the second line.
+export const ROW_NAME_STEPS: readonly Fit[] = [
+  {scale: 1, lines: 1},
+  {scale: 1, lines: 2},
+];
+
 export function fitLines(fits: (scale: number, lines: 1 | 2) => boolean, steps: readonly Fit[] = NAME_STEPS): Fit {
   return steps.find((s) => fits(s.scale, s.lines)) ?? steps[steps.length - 1];
 }

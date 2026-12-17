@@ -2,7 +2,7 @@
 
 import useEvery from "@/app/_hooks/useEvery";
 import {dateTile, nightLabel} from "@/app/_lib/nights";
-import {ONE_LINE_STEPS} from "@/app/_lib/ui/fitText";
+import {ONE_LINE_STEPS, ROW_NAME_STEPS} from "@/app/_lib/ui/fitText";
 import {chipLabel, NAT_TABS, natjecanjaGroups, natjecanjaRows, placeMedal, type NatChip, type NatGroup, type NatRow, type NatTab} from "@/app/_lib/ui/natjecanja";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, tint} from "@/app/_styles/tokens";
@@ -61,8 +61,9 @@ export default function NatjecanjaList() {
 }
 
 // The list under the tabs (N1*): a card of month sections, each a header and its rows; loading rows while it reads, or
-// what an empty tab says. Karta's place card draws its rows with it too (DECISIONS 116), so both look the same.
-export function NatGroupsCard({groups, loading, empty, rows = 5}: {groups: NatGroup[]; loading: boolean; empty: React.ReactNode; rows?: number}) {
+// what an empty tab says. Karta's place card draws its rows with it too (DECISIONS 116), so both look the same, and
+// Moj profil's Moja natjecanja. heading: the months' level (h3 under a section that has its own h2).
+export function NatGroupsCard({groups, loading, empty, rows = 5, heading = "h2"}: {groups: NatGroup[]; loading: boolean; empty: React.ReactNode; rows?: number; heading?: "h2" | "h3"}) {
   if (loading) {
     return (
       <Card>
@@ -76,7 +77,7 @@ export function NatGroupsCard({groups, loading, empty, rows = 5}: {groups: NatGr
       {groups.map((g, i) => (
         <Box component="section" key={g.key} aria-label={g.label}>
           <Box
-            component="h2"
+            component={heading}
             sx={{m: 0, p: "10px 16px 6px", fontSize: 12, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted, background: color.paper2, borderTop: i ? `1px solid ${tint.navy[8]}` : "none"}}
           >
             {g.label}
@@ -129,46 +130,51 @@ export function NatRowLink({r}: {r: NatRow}) {
         aria-label={[`${r.name}, ${nightLabel(r.date)}`, r.tag, r.sub, chip?.aria].filter(Boolean).join(", ")}
         sx={{...buttonBase, display: "flex", alignItems: "center", gap: "12px", p: "12px 16px", textAlign: "left", textDecoration: "none", color: color.ink, "&:active": {background: tint.navy[4]}}}
       >
+        {/* the date tile (canvas Natjecanja · datumska kartica i imena, C; the user, 17.12.): the weekday in a band on top
+            (navy for a tournament, green for a league night), then the day and the month */}
         <Box
           component="span"
           aria-hidden
           sx={{
             position: "relative",
-            width: 42,
-            height: 46,
+            width: 54,
+            height: 64,
             flex: "none",
-            borderRadius: "12px",
+            borderRadius: "13px",
             background: league ? tint.green[14] : color.cream,
             color: league ? color.green : color.navy,
             display: "flex",
             flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
             lineHeight: 1,
           }}
         >
-          <Box component="strong" sx={{fontFamily: font.display, fontSize: 18, fontWeight: 800}}>
-            {tile?.day}
+          <Box component="span" sx={{height: 18, flex: "none", borderRadius: "13px 13px 0 0", background: league ? color.green : color.navy, color: color.white, fontSize: 10, fontWeight: 800, letterSpacing: ".08em", display: "flex", alignItems: "center", justifyContent: "center"}}>
+            {tile?.weekday}
           </Box>
-          <Box component="span" sx={{fontSize: 10, fontWeight: 700, letterSpacing: ".06em", mt: "3px"}}>
-            {tile?.month}
+          <Box component="span" sx={{flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center"}}>
+            <Box component="strong" sx={{fontFamily: font.display, fontSize: 18, fontWeight: 800}}>
+              {tile?.day}
+            </Box>
+            <Box component="span" sx={{fontSize: 10, fontWeight: 700, letterSpacing: ".06em", mt: "3px"}}>
+              {tile?.month}
+            </Box>
           </Box>
           {/* the canvas's corner: 12 px of red inside a 2 px white rim (content-box, as drawn) */}
           {r.live && <Box component="span" sx={{position: "absolute", top: -3, right: -3, width: 12, height: 12, boxSizing: "content-box", borderRadius: "6px", background: color.red, border: `2px solid ${color.white}`}} />}
         </Box>
         <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
-          {/* the name in three steps as a team's (FitText, option A): full size, a bit smaller, two tiny lines; the line
-              under it stays one line (option B): a bit smaller, then "…" (the user, 8.12., DECISIONS 141) */}
+          {/* the name on one line or two at full size, then "…" (FitText, option D; the user, 17.12.); the line under it
+              stays one line (option B): a bit smaller, then "…" (the user, 8.12., DECISIONS 141) */}
           {r.tag ? (
             // a pill right after the name (Top 16, DECISIONS 147): the name is only as wide as itself
             <Box component="span" sx={{display: "flex", alignItems: "center", gap: "6px", minWidth: 0}}>
-              <FitText sx={{flex: "0 1 auto", fontSize: 16, fontWeight: 700}}>{r.name}</FitText>
+              <FitText steps={ROW_NAME_STEPS} sx={{flex: "0 1 auto", fontSize: 16, fontWeight: 700}}>{r.name}</FitText>
               <Box component="span" sx={{flex: "none", height: 18, px: "6px", borderRadius: "9px", background: color.cream, fontSize: 10, fontWeight: 700, letterSpacing: ".06em", textTransform: "uppercase", color: color.ink, display: "inline-flex", alignItems: "center"}}>
                 {r.tag}
               </Box>
             </Box>
           ) : (
-            <FitText sx={{fontSize: 16, fontWeight: 700}}>{r.name}</FitText>
+            <FitText steps={ROW_NAME_STEPS} sx={{fontSize: 16, fontWeight: 700}}>{r.name}</FitText>
           )}
           {r.sub && (
             <FitText steps={ONE_LINE_STEPS} sx={{fontSize: 13, color: color.muted}}>
