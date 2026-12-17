@@ -9,7 +9,7 @@ own; everything else is kept identical to Bela.
 | | |
 |---|---|
 | Bela branch | `development`, read through the remote `bela` (the local Bela repo). Only commits come over, never Bela's uncommitted work |
-| Last synced Bela commit | `d3aec1ff` (28 Nov 2026) |
+| Last synced Bela commit | `411c5efb` (30 Nov 2026) |
 | Target branch | `master` |
 | Sync branch | `bela-sync` in the repo itself (no worktree): created from `master`, or rebased onto it, by every run |
 
@@ -188,6 +188,8 @@ custom hand at such a table). The admin's screens keep Ručni unos (Custom) for 
 | `public/manifest.webmanifest` (root) | `name`, `short_name`, `description`, and the maskable icon `icon-maskable-512.png` |
 | `public/icons/*`, `public/logo.png`, `src/app/favicon.ico`, `src/app/icon.png` (root) | Treseta's flower logo (blue and yellow petals in a black ring), not Bela's "BL": `icon-192.png` and `icon-512.png` on a transparent background, `icon-maskable-512.png` and `apple-touch-icon.png` on the cream `#F5F2EA`; `logo.png`, `favicon.ico` and `icon.png` (the browser tab's, which Next links with a version) transparent. A Bela change to its icons is dropped, and Bela's bell (`public/bell.webp`) is not copied |
 
+Bela's Blok is "Trešeta blok" here, in its text and its tests (REDESIGN_SYNC_PLAN.md).
+
 New Bela text with the app's name or the sponsor uses `BRAND` here, and its file joins this table. Example league
 names in Bela's tests and comments stay as they are, and `_lib/navStack.ts`'s storage key `bela.navStack` stays Bela's:
 the apps have separate origins.
@@ -304,9 +306,51 @@ Burza's "Prijavi se da vidiš broj" and the menu's locked items, and Prijava and
 | `api/leagues/route.ts`, `api/leagues/[id]/standings/route.ts` | no `requireUser` (Bela at `d3aec1ff` asked for one) |
 
 Their tests: `_lib/__tests__/pageGate.test.ts` and `session.test.ts` (the season table is an open page, `?next=` from
-any page), and the Playwright tests `e2e/tests/prijava/c6-prijava.spec.ts` › a guest's Liga on Početna opens Ukupni
-poredak and keeps the other league pages locked behind Sjedni za stol. and `c6-prijava.racunalo.spec.ts` › a guest's
+any page), and the Playwright tests `e2e/tests/prijava/c6-prijava.racunalo.spec.ts` › a guest's Liga on the computer's
+Početna opens Ukupni poredak and keeps the other league pages locked behind Sjedni za stol. and `c6-prijava.racunalo.spec.ts` › a guest's
 menu on the computer opens Ukupni poredak and keeps the other league pages locked behind Sjedni za stol.
+
+### The player redesign (Phase 2, 17 Dec 2026)
+
+Bela's redesign packages 1–4 (`8a6a8ce2..411c5efb`: the bottom bar, the sub-page top row, Početna in three states with
+its blue cards and live panels, Natjecanja, Zajednica, Karta) came over by hand ([REDESIGN_SYNC_PLAN.md](REDESIGN_SYNC_PLAN.md)
+Phase 2), each adapted commit with its "Treseta:" paragraph. What stays Treseta's in them:
+
+| File | Treseta's edit |
+|---|---|
+| `_ui/shell/PlayerHeader.tsx` | Početna's brand takes two lines (one word each), smaller under 400 px (`BRAND_NAME`), as Treseta's PhoneHome had it: "Trešeta Liga" is longer than "Belatronika" |
+| `_ui/home/StartCard.tsx` | Započni igru shows each team's conference dot: on the computer in place of the side's color, on the phone beside the initials (Bela: initials only). Tested by `e2e/tests/liga/k-tocka.spec.ts` › Započni igru on Početna shows the two teams' conference colors… |
+| `_ui/home/LivePanels.tsx` | The league's Poredak i kola under the blue box passes the conferences (`useConferences`) to Ukupni and Dnevni poredak and the Kolo's tables, and draws each standings row's name with its dot (`TeamLabel`). Tested by `e2e/tests/liga/k-tocka.spec.ts` › Poredak i kola under Početna's blue box shows each team's dot in its conference color on Ukupni and Dnevni poredak and the Kolo's tables |
+| `_ui/home/BlueCard.tsx` | No league bans (BELA_SYNC.md · Tu smo without the bans): `banned` is always false and there is no Zabrana box; the league's Sljedeći stol has the conference dots beside the initials (`TableShape`'s `conferences`; tested by `e2e/tests/liga/k-tocka.spec.ts` › Sljedeći stol on Početna shows the two teams' conference colors, the player's own team first); the tournament's kind line adds "· do 51" and "· na prolaz" (Igra se do, Kraj partije) with `rulesChips` in `_lib/tournaments.ts`, which `_ui/tournaments/PlayerParts.tsx` uses too (tested by `_lib/__tests__/tournaments.test.ts` › a tournament card's chips name only what differs from a league match: bez zvanja, do 51, na prolaz) |
+| `_ui/home/LeagueArrival.tsx` | Without Bela's `banLine` |
+| `_ui/home/PhoneHome.tsx` | The Blok card reads "Trešeta blok" and "Upiši igre i zvanja." (Bela: Bela blok, štiglje); no ban on Odlazimo |
+| `_ui/home/GuestHome.tsx` | (the computer's guest Početna) Ukupni poredak is an open tile (`OpenTile`, Bela's former HomeTile); the tab is kept under `treseta.homeTab` |
+| `blok/page.tsx` | The teaser until Phase 3 reads "Tvoj trešeta blok" |
+| `_lib/service/location/coords.ts` | The Maps link lookup's User-Agent is "TresetaLiga" |
+| `_lib/service/league/nights.ts` | `tonightOverLeagues`, `playedOut` and a night's `over` (Bela's DECISIONS 104, 115) without `second_rounds_per_night`: a night is played out once every place has played the night's Broj kola (Lokacije). Tested by `_lib/__tests__/db/tonightOver.test.ts` (two Kola at each of two places) |
+| `_lib/service/league/arrival.ts` (Treseta's own) | Odlazimo after a Kolo is out at the team's place leaves (`koloOut`, Bela's DECISIONS 119); the night is still over only when every place has played the night's Broj kola, and there are no bans. Bela's `notHereTonight` and `lockArrivals` are as Bela's. Tested by `_lib/__tests__/db/arrivalLeave.test.ts` › two places: a Kolo out only at the other place keeps Odlazimo a withdrawal; one out at the team's own place makes it a leave |
+| `_lib/service/round/publication.ts` | A Skica with a team no longer here isn't published (Bela's DECISIONS 121), without Bela's ban check (`assertMayPlay`) |
+| `_hooks/useOpenTable.ts`, `_lib/ui/tables.ts`, `league/[leagueId]/manage/DraftView.tsx`, `league/[leagueId]/manage/DatesView.tsx` | The conferences beside Bela's new fields (`wins`, `draftGone`); a new night's row has no `second_rounds_per_night` |
+
+The Playwright that came with it:
+
+- Bela's specs that are Bela's word for word here: `e2e/tests/navigacija/*` with Treseta's names ("Trešeta blok", the
+  header "Trešeta Liga"), `e2e/tests/burza/c8-odigrana.spec.ts`, `e2e/tests/dozvole/b-poredak-javan.spec.ts`,
+  `e2e/tests/liga/c1-skica-nije-tu.spec.ts`, `e2e/helpers/nightEnd.ts`. They keep Bela's Croatian test names.
+- Own version: `e2e/tests/navigacija/nav-natjecanja-zavrseno.spec.ts` (Treseta's hands) and `nav-zajednica.spec.ts`
+  (Treseta's `publishNextKolo` and `removeTournament`); `e2e/helpers/leagueTable.ts` (four 11 : 0 hands a match).
+- Treseta's own specs took Bela's new checks on Treseta's helpers: `c3-kolo2` (#85 on Početna with Poredak i kola,
+  Odlazimo between a tournament's Kolos, Kolo 1's table ends), `c1-kraj` (Kraj kola ends with Gotovo), `c1-stol`
+  (the board's top row), `b-dozvole` (`/api/locations/map`), `a.ts` (the guest's and a player's Početna, Igrači and Ekipe).
+- `e2e/helpers/c3.ts` has Bela's names (`day`, `escape`, `Entry`, `pickTeams`, `markArrived`, `runClock`, `makeReady`,
+  the `admin` and `tournaments` fixtures) made of Treseta's helpers, so Bela's specs need few edits; Bela's
+  `publishNextKolo`, `koloTables`, `playTable` and `removeTournament` keep Treseta's arguments.
+- Treseta's own specs keep their English test names (Bela `1d56bcd6` put every test name in Croatian): `e2e/FLOWS.md`
+  and this file cite them. Bela's sections of FLOWS.md for the redesign (Navigacija) are taken as Bela has them.
+- The generator: `e2e/seed/scenarios/places.ts` gives both places Karta's coordinates, and `tonight.ts` has Bela's
+  `playedOut` league.
+
+Migration `20261129120000_location_coords` is Bela's SQL as it is (two nullable columns on `Location`).
 
 ### Turniri
 
@@ -497,3 +541,4 @@ The nightly sync adds a row when it brings something over or stops.
 | 17 Nov 2026 | `b3443b9..0d48380` (6) | Bela's history was rewritten: `b3443b9` is now `d246ff91` (same subject and date). 4 came over, 2 skipped (`CHANGELOG.md`). Adapted: the page gate (`_lib/pageGate.ts`) with Treseta's open paths and `?next=` only for Burza; `db/standings.test.ts` on Treseta's matches to 41; `10f5167` only two open paths in `pageGate.test.ts` (here since `8eb3b56`); `0d48380` moves `mainTournament` to `_lib/tournaments.ts`. `BoardParts.tsx` is Bela's again. No migration |
 | 11 Dec 2026 | `0d48380..d3aec1ff` (90 of 183 deployed) | Stopped at `8a6a8ce2` (the player redesign, not decided). 52 came over (most adapted: Treseta's hands, places, conferences, no bans, Treseta's Broj kola), 38 skipped (Bela's documents and routines, the hand-made ports from Treseta and Bela's test flow that came up empty, Bela's wordmark fix, the Σ with pad); 2 migrations (`20261123120000_join_indexes`, `20261123120100_tournament_smoking_tables`), and the Playwright tests of the Bela fixes that came (#79, #80, #83, #88, DECISIONS #99) |
 | 17 Dec 2026 | Gost i poziv by hand (`3b85bfa`, `8e91edf`, `578330e`, `78caddb`) | Phase 1 of the redesign (REDESIGN_SYNC_PLAN.md): the guest's Početna, "Sjedni za stol." on Prijavi se, Burza's number and the menu's locked items, `?next=` from any page; the league's season table stays public. Playwright C3, C6, C8 and A follow it; no migration |
+| 17 Dec 2026 | `d3aec1ff..411c5efb` (25) | Phase 2 of the redesign, by hand: 24 came over (most adapted: conference dots on the new Početna, no league bans, the night's Broj kola at both places, Treseta's hands in the tests), `0ef69ef0` empty (DECISIONS only); Treseta's own specs keep their English test names. 1 migration, `20261129120000_location_coords` (Bela's SQL); MapLibre added (`maplibre-gl`). Checked: npm test 823, db tests 140, a fresh database with 47 migrations, no drift, the seed; Playwright A 523, liga 60, dozvole/burza/prijava/profil 269, navigacija 34; turniri 112 of 131, the 19 red from the sync of 11 Dec (DECISIONS 103 in Treseta's own C3/C7, REDESIGN_SYNC_PLAN.md · Before Phase 3) |

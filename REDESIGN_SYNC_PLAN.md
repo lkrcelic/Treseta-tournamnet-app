@@ -92,12 +92,19 @@ becomes Treseta's 41 (`MATCH_THRESHOLD`). The fee per team (`entry_fee_per_team`
 Treseta's data. The tournament format comes as Bela has it, with Treseta's rules at its tables. Bela's routine
 changes (`179096c7`, `301a5f6b`) are Not copied. Treseta's own routine reads Bela's, so they are already in effect.
 
+## Before Phase 3
+
+Treseta's own C3 and C7 specs (`e2e/helpers/c3.ts`, `c7.ts`, the turniri specs) mark the teams' arrival before Složi
+kolo, as Bela's did in `ce3bdb63` (DECISIONS 103, with the sync of 11 Dec). Until then 18 turniri tests are red on
+`bela-sync`, two of them Phase 2's (c3-kolo2's #85 on Početna and Odlazimo between Kolos), and bela-sync shouldn't be
+merged.
+
 ## Progress
 
 | Phase | State |
 | --- | --- |
 | 1 | done 17 Dec 2026 (Gost i poziv, the league public) |
-| 2 | – |
+| 2 | done 17 Dec 2026 (packages 1–4, `411c5efb`). Playwright green but for the turniri section: 18 C3/C7 tests stop at Složi kolo on Bela's DECISIONS 103 (only arrived teams go into a Kolo), which came with the sync of 11 Dec and Treseta's own C3/C7 specs don't follow yet |
 | 3 | – |
 | 4 | – |
 | 5 | – |
