@@ -1,6 +1,7 @@
 // Dnevni poredak of a league has Ukupni poredak as its first tab, on every night, so a player who opened a night from
-// Natjecanja without being in the league (here bez.ekipe, a player with no team) reads the season table there, as it
-// was after the night shown; the tab stays in the address and on another date.
+// Natjecanja without being in the league (here bez.ekipe, a player with no team), through the night's start screen
+// and its Okupljanja (DECISIONS 176), reads the season table there, as it was after the night shown; the tab stays in
+// the address and on another date.
 import {expect, test} from "../../helpers/fixtures";
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -10,8 +11,11 @@ test("igrač koji nije u ligi otvori prošlu večer lige iz Natjecanja i na prvo
   const page = await as(world.accounts.noTeam.username);
   await page.goto("/natjecanja?prikaz=zavrseno");
   await page.getByRole("tabpanel").getByRole("link", {name: new RegExp(`^${escape(league.name)}, .*okupljanje`)}).first().click();
-  await expect(page).toHaveURL(new RegExp(`/league/${league.id}/daily-standings\\?date=\\d{4}-\\d{2}-\\d{2}$`));
-  const night = new URL(page.url()).searchParams.get("date")!;
+  // the night's start screen, then its Okupljanja: that night's Dnevni poredak
+  await expect(page).toHaveURL(new RegExp(`/league/${league.id}/okupljanje/\\d{4}-\\d{2}-\\d{2}$`));
+  const night = page.url().split("/").pop()!;
+  await page.getByRole("navigation", {name: "Liga"}).getByRole("link", {name: /^Okupljanja/}).click();
+  await expect(page).toHaveURL(new RegExp(`/league/${league.id}/daily-standings\\?date=${night}$`));
 
   // the season table as it was after that night
   const res = await (await api("guest")).get(`/api/leagues/${league.id}/standings?date=${night}`);

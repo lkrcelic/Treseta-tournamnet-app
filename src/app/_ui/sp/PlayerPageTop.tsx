@@ -13,9 +13,10 @@ import {Display} from "./Text";
 // the top row (PageBar: Natrag, the title, Početna), the computer keeps what it had, the stacked top bar with the page's
 // kind as its eyebrow and, when the page has one, the big title under it.
 // kind: "Turniri", "Turnir", "Stol"; title: the page's own name (its h1 in both); none for a page whose hero is the h1.
-export function PlayerPageTop({nav, kind, title, size = 30}: {nav: NavStackControls; kind: string; title?: React.ReactNode; size?: number}) {
+// right: what the phone's row has before Početna (Podijeli on a finished competition, DECISIONS 176)
+export function PlayerPageTop({nav, kind, title, size = 30, right}: {nav: NavStackControls; kind: string; title?: React.ReactNode; size?: number; right?: React.ReactNode}) {
   const isDesktop = useIsDesktop();
-  if (!isDesktop) return <PageBar title={title ?? kind} heading={title != null} nav={nav} />;
+  if (!isDesktop) return <PageBar title={title ?? kind} heading={title != null} nav={nav} right={right} />;
   return (
     <>
       <StackTopBar eyebrow={kind} nav={nav} />

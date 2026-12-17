@@ -1,13 +1,12 @@
 "use client";
 
 import {QuietCard} from "@/app/_ui/home/TonightCards";
-import {MyMatch, MyResult, TournamentCard, TournamentDetail, TournamentEntryView, TournamentPrizeView, TournamentWinner} from "@/app/_interfaces/tournament";
+import {TournamentCard, TournamentDetail, TournamentEntryView, TournamentPrizeView} from "@/app/_interfaces/tournament";
 import useAuthStore from "@/app/_store/authStore";
 import useGuestSheet from "@/app/_store/guestSheetStore";
 import {isSafeUrl, nightLabel} from "@/app/_lib/nights";
 import {daysUntilLabel, feeLabel, formatLabel, formatRow, liveProgressLabel, prizeItems, prizeSummary, repechageRow, rulesChips, rulesLabel} from "@/app/_lib/tournaments";
 import {teamInitial} from "@/app/_lib/ui/profiles";
-import {formatChange} from "@/app/_lib/ui/ratings";
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {leagueDateString} from "@/app/_lib/dates";
@@ -457,130 +456,6 @@ export function ResultsButton({t, sx}: {t: Pick<TournamentCard, "id" | "phase" |
       </Box>
       <ChevronRightRoundedIcon aria-hidden sx={{fontSize: 26, color: color.navy}} />
     </Box>
-  );
-}
-
-function StatTiles({wins, draws, losses}: {wins: number; draws: number; losses: number}) {
-  return (
-    <Box sx={{display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: "8px"}}>
-      {(
-        [
-          [wins, "POB"],
-          [draws, "NER"],
-          [losses, "IZG"],
-        ] as const
-      ).map(([n, label]) => (
-        <Box key={label} sx={{p: "10px 8px", borderRadius: "14px", background: tint.creamOnNavy[16], display: "flex", flexDirection: "column", alignItems: "center", gap: "2px"}}>
-          <Box component="span" sx={{fontFamily: font.display, fontSize: 24, fontWeight: 800, lineHeight: 1}}>
-            {n}
-          </Box>
-          <Box component="span" sx={{fontSize: 11, fontWeight: 700, letterSpacing: ".08em", color: color.cream}}>
-            {label}
-          </Box>
-        </Box>
-      ))}
-    </Box>
-  );
-}
-
-// Pobjednici (W1, G0): the winning team, who played for it and its record
-export function WinnersCard({winner}: {winner: TournamentWinner}) {
-  return (
-    <Box component="section" aria-label="Pobjednici" sx={{flex: "none", borderRadius: "24px", background: color.navy, color: color.white, p: "18px", display: "flex", flexDirection: "column", gap: "14px", boxShadow: shadow.hero}}>
-      <Box component="h2" sx={{m: 0, ...eyebrowSx, color: color.cream, display: "flex", alignItems: "center", gap: "6px", "& svg": {fontSize: 18}}}>
-        <EmojiEventsRoundedIcon aria-hidden />
-        Pobjednici
-      </Box>
-      <Box sx={{display: "flex", alignItems: "center", gap: "14px", minWidth: 0}}>
-        <InitialsAvatar name={winner.team_name} letters={teamInitial(winner.team_name)} src={winner.photo_url} size={60} sx={{fontSize: 22, boxShadow: `0 0 0 3px ${color.cream}`}} />
-        <Box sx={{minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
-          <Box sx={{fontFamily: font.display, fontSize: 30, fontWeight: 800, lineHeight: 1, overflowWrap: "anywhere"}}>{winner.team_name}</Box>
-          <Box component="span" sx={{fontSize: 14, color: color.cream}}>
-            {winner.players.join(" · ")}
-          </Box>
-        </Box>
-      </Box>
-      <StatTiles wins={winner.wins} draws={winner.draws} losses={winner.losses} />
-    </Box>
-  );
-}
-
-// Vaš rezultat (W1): the place, who played, the record and the rating over the day
-export function MyResultCard({r}: {r: MyResult}) {
-  return (
-    <Box component="section" aria-label="Vaš rezultat" sx={{flex: "none", borderRadius: "24px", background: color.navy, color: color.white, p: "18px", display: "flex", flexDirection: "column", gap: "14px", boxShadow: shadow.hero}}>
-      <Box component="h2" sx={{m: 0, ...eyebrowSx, color: color.cream}}>
-        Vaš rezultat
-      </Box>
-      <Box sx={{display: "flex", alignItems: "center", gap: "14px", minWidth: 0}}>
-        <Box aria-label={`${r.place}. mjesto od ${r.of}`} sx={{flex: "none", width: 64, height: 64, borderRadius: "18px", background: color.cream, color: color.navy, fontFamily: font.display, fontSize: 26, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center"}}>
-          #{r.place}
-        </Box>
-        <Box sx={{minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
-          <Box sx={{fontFamily: font.display, fontSize: 28, fontWeight: 800, lineHeight: 1, overflowWrap: "anywhere"}}>{r.team_name}</Box>
-          <Box component="span" sx={{fontSize: 14, color: color.cream}}>
-            {r.players.join(" · ")}
-          </Box>
-        </Box>
-      </Box>
-      <StatTiles wins={r.wins} draws={r.draws} losses={r.losses} />
-      {r.rating && (
-        <Box sx={{display: "flex", alignItems: "center", gap: "10px", p: "10px 12px", borderRadius: "14px", background: tint.creamOnNavy[16], fontSize: 15, "& svg": {fontSize: 20, color: color.cream}}}>
-          <LeaderboardRoundedIcon aria-hidden />
-          <Box component="span" sx={{flex: 1}}>
-            Tvoj rejting
-          </Box>
-          <Box component="span" sx={{fontWeight: 700, fontVariantNumeric: "tabular-nums"}}>
-            {r.rating.before} → {r.rating.after}
-          </Box>
-          <Box component="span" sx={{fontWeight: 800, color: color.cream, fontVariantNumeric: "tabular-nums"}}>
-            {formatChange(r.rating.change)}
-          </Box>
-        </Box>
-      )}
-    </Box>
-  );
-}
-
-// Vaši mečevi: Kolo · the opponent · the matches won, each opening its table
-export function MyMatchesCard({matches, tournamentId}: {matches: MyMatch[]; tournamentId: number}) {
-  if (matches.length === 0) return null;
-  return (
-    <Card component="section" aria-label="Vaši mečevi" sx={{flex: "none", p: "4px 0", borderRadius: "22px", overflow: "hidden"}}>
-      <Box component="h2" sx={{m: 0, p: "12px 16px 6px", ...eyebrowSx, color: color.muted}}>
-        Vaši mečevi
-      </Box>
-      <Box component="ul" sx={{listStyle: "none", m: 0, p: 0}}>
-        {matches.map((m, i) => {
-          const row = (
-            <>
-              <Box component="span" sx={{flex: "none", width: 60, fontSize: 13, fontWeight: 600, color: color.muted}}>
-                Kolo {m.kolo}
-              </Box>
-              <Box component="span" sx={{flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, color: m.bye ? color.muted : color.ink, ...ellipsis}}>
-                {m.opponent}
-              </Box>
-              <Box component="span" sx={{flex: "none", fontFamily: font.display, fontSize: 18, fontWeight: 800, fontVariantNumeric: "tabular-nums"}}>
-                {m.done || m.bye ? `${m.wins[0]} : ${m.wins[1]}` : "–"}
-              </Box>
-            </>
-          );
-          const sx = {minHeight: 52, display: "flex", alignItems: "center", gap: "10px", px: "16px", borderTop: i ? `1px solid ${color.line}` : "none", color: color.ink, textDecoration: "none"} as const;
-          return (
-            <Box component="li" key={m.round_id}>
-              {m.bye ? (
-                <Box sx={sx}>{row}</Box>
-              ) : (
-                <Box component={TransitionLink} href={`/turniri/${tournamentId}/stol/${m.round_id}`} sx={{...sx, "&:active": {background: color.paper2}}}>
-                  {row}
-                  <ChevronRightRoundedIcon aria-hidden sx={{flex: "none", fontSize: 22, color: color.navy}} />
-                </Box>
-              )}
-            </Box>
-          );
-        })}
-      </Box>
-    </Card>
   );
 }
 

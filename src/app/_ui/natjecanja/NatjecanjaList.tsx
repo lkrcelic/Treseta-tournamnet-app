@@ -119,7 +119,6 @@ export function NatEmpty({tab, signedIn, back, here = false}: {tab: NatTab; sign
 // line under it, the state and the chevron. It opens the tournament, or the league (its standings for now). Karta's
 // place card lists its rows with it too.
 export function NatRowLink({r}: {r: NatRow}) {
-  const tile = dateTile(r.date);
   const chip = r.chip ? chipLabel(r.chip) : null;
   const league = r.kind === "league";
   return (
@@ -130,38 +129,7 @@ export function NatRowLink({r}: {r: NatRow}) {
         aria-label={[`${r.name}, ${nightLabel(r.date)}`, r.tag, r.sub, chip?.aria].filter(Boolean).join(", ")}
         sx={{...buttonBase, display: "flex", alignItems: "center", gap: "12px", p: "12px 16px", textAlign: "left", textDecoration: "none", color: color.ink, "&:active": {background: tint.navy[4]}}}
       >
-        {/* the date tile (canvas Natjecanja · datumska kartica i imena, C; the user, 17.12.): the weekday in a band on top
-            (navy for a tournament, green for a league night), then the day and the month */}
-        <Box
-          component="span"
-          aria-hidden
-          sx={{
-            position: "relative",
-            width: 54,
-            height: 64,
-            flex: "none",
-            borderRadius: "13px",
-            background: league ? tint.green[14] : color.cream,
-            color: league ? color.green : color.navy,
-            display: "flex",
-            flexDirection: "column",
-            lineHeight: 1,
-          }}
-        >
-          <Box component="span" sx={{height: 18, flex: "none", borderRadius: "13px 13px 0 0", background: league ? color.green : color.navy, color: color.white, fontSize: 10, fontWeight: 800, letterSpacing: ".08em", display: "flex", alignItems: "center", justifyContent: "center"}}>
-            {tile?.weekday}
-          </Box>
-          <Box component="span" sx={{flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center"}}>
-            <Box component="strong" sx={{fontFamily: font.display, fontSize: 18, fontWeight: 800}}>
-              {tile?.day}
-            </Box>
-            <Box component="span" sx={{fontSize: 10, fontWeight: 700, letterSpacing: ".06em", mt: "3px"}}>
-              {tile?.month}
-            </Box>
-          </Box>
-          {/* the canvas's corner: 12 px of red inside a 2 px white rim (content-box, as drawn) */}
-          {r.live && <Box component="span" sx={{position: "absolute", top: -3, right: -3, width: 12, height: 12, boxSizing: "content-box", borderRadius: "6px", background: color.red, border: `2px solid ${color.white}`}} />}
-        </Box>
+        <NatDateTile date={r.date} league={league} live={r.live} />
         <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
           {/* the name on one line or two at full size, then "…" (FitText, option D; the user, 17.12.); the line under it
               stays one line (option B): a bit smaller, then "…" (the user, 8.12., DECISIONS 141) */}
@@ -189,9 +157,48 @@ export function NatRowLink({r}: {r: NatRow}) {
   );
 }
 
+// The date tile (canvas Natjecanja · datumska kartica i imena, C; the user, 17.12.): the weekday in a band on top (navy
+// for a tournament, green for a league night), then the day and the month; a red corner while it is played. Moje partije
+// heads each night with it too (DECISIONS 176).
+export function NatDateTile({date, league, live = false}: {date: string; league: boolean; live?: boolean}) {
+  const tile = dateTile(date);
+  return (
+    <Box
+      component="span"
+      aria-hidden
+      sx={{
+        position: "relative",
+        width: 54,
+        height: 64,
+        flex: "none",
+        borderRadius: "13px",
+        background: league ? tint.green[14] : color.cream,
+        color: league ? color.green : color.navy,
+        display: "flex",
+        flexDirection: "column",
+        lineHeight: 1,
+      }}
+    >
+      <Box component="span" sx={{height: 18, flex: "none", borderRadius: "13px 13px 0 0", background: league ? color.green : color.navy, color: color.white, fontSize: 10, fontWeight: 800, letterSpacing: ".08em", display: "flex", alignItems: "center", justifyContent: "center"}}>
+        {tile?.weekday}
+      </Box>
+      <Box component="span" sx={{flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center"}}>
+        <Box component="strong" sx={{fontFamily: font.display, fontSize: 18, fontWeight: 800}}>
+          {tile?.day}
+        </Box>
+        <Box component="span" sx={{fontSize: 10, fontWeight: 700, letterSpacing: ".06em", mt: "3px"}}>
+          {tile?.month}
+        </Box>
+      </Box>
+      {/* the canvas's corner: 12 px of red inside a 2 px white rim (content-box, as drawn) */}
+      {live && <Box component="span" sx={{position: "absolute", top: -3, right: -3, width: 12, height: 12, boxSizing: "content-box", borderRadius: "6px", background: color.red, border: `2px solid ${color.white}`}} />}
+    </Box>
+  );
+}
+
 // the state on the right, outlined with a white middle in its colour (N1IkoneC3). No words (the user, 8.12., DECISIONS 142):
 // an icon alone is a 26 px circle; a place "#37", a medal with its place's number, a table with its number (chipLabel)
-function Chip({chip, text}: {chip: NatChip; text: string | null}) {
+export function Chip({chip, text}: {chip: NatChip; text: string | null}) {
   const look: {fg: string; line: string; icon: React.ReactNode} = (() => {
     switch (chip.kind) {
       case "igras":

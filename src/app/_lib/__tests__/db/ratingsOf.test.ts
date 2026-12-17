@@ -107,6 +107,10 @@ test("a player's Rejting detail and a team's ratings match the whole list", asyn
   const list = await allRatings();
   const detail = await getPlayerRating(p.C, viewer);
   assert.equal(detail.total, list.length);
+  // each night of the history carries its own change (Završeno natjecanje's rating pill, DECISIONS 176), as stored
+  assert.deepEqual(detail.history, [{night: "2026-01-10", rating: 1544, change: -6}]);
+  const ofA = await getPlayerRating(p.A, viewer);
+  assert.deepEqual(ofA.history.map((h) => [h.night, h.change]), [["2026-01-10", 90], ["2026-02-10", 22]]);
   assert.deepEqual({...detail.player, photo_url: undefined}, {...list.find((r) => r.id === p.C), photo_url: undefined});
   await assert.rejects(getPlayerRating(p.D, viewer), {name: "NotFoundError"});
 

@@ -133,7 +133,7 @@ export async function getPlayerRating(playerId: number, viewer: Viewer): Promise
   return {
     player,
     total,
-    history: history.map((h) => ({night: isoDate(h.night), rating: h.rating})),
+    history: history.map((h) => ({night: isoDate(h.night), rating: h.rating, change: h.change})),
     lastNights: await lastNights(playerId, history.slice(-5).reverse()),
   };
 }

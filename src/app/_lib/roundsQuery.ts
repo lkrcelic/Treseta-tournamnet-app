@@ -46,5 +46,6 @@ export function roundsQuery(params: URLSearchParams): RoundsQuery {
   if (teamId !== undefined) where.OR = [{team1_id: teamId}, {team2_id: teamId}];
   if (leagueId !== undefined) where.leagueRounds = {some: {league_id: leagueId}};
 
-  return roundDate ? {where, withScores: true} : {where, withScores: false, take: MAX_ROUNDS};
+  // a team's tables in one league (Moje partije, DECISIONS 176) carry their scores too, for each table's difference
+  return roundDate ? {where, withScores: true} : {where, withScores: teamId !== undefined && leagueId !== undefined, take: MAX_ROUNDS};
 }

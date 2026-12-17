@@ -19,7 +19,9 @@ import {Box} from "@mui/material";
 import {useSearchParams} from "next/navigation";
 import React, {useEffect, useState} from "react";
 import PlayerFrame from "./PlayerFrame";
-import {EntriesPreview, InfoCard, MyMatchesCard, MyResultCard, PrizesCard, ResultsButton, SignUpCard, TournamentHead, UpcomingCard, WinnersCard} from "./PlayerParts";
+import {EntriesPreview, InfoCard, PrizesCard, ResultsButton, SignUpCard, TournamentHead, UpcomingCard} from "./PlayerParts";
+import TournamentOverview from "@/app/_ui/zavrseno/TournamentOverview";
+import {useShare} from "@/app/_ui/zavrseno/ZavrsenoParts";
 import SignUpSheet from "./SignUpSheet";
 import {ArrivalAction, ArrivalCard, ExcludedCard, JoinedSheet, NoShowWinCard, OrganizerCard, WaitingSheet} from "./DayParts";
 
@@ -27,8 +29,9 @@ import {ArrivalAction, ArrivalCard, ExcludedCard, JoinedSheet, NoShowWinCard, Or
 // N5, N6, N8; "Zabrana prijava" ZP1). Before it starts: the navy card of the sign-ups (Prijavi se, or the team signed
 // up or waiting, with Tu smo on the day), the organizer, the details, the prizes and the teams signed up. On the day:
 // the player's table (Nastavi igru / Započni igru), a table won without play, the team out of the tournament, joining
-// (Želimo uskočiti) and leaving (Odlazimo), and Poredak i rezultati. Once it is over: Pobjednici, the results, and for
-// a player who played Vaš rezultat and Vaši mečevi. Public: a visitor sees it read-only.
+// (Želimo uskočiti) and leaving (Odlazimo), and Poredak i rezultati. Once it is over: the start screen of a finished
+// competition (TournamentOverview: Vaš turnir or the winner, then Poredak, Rezultati kola, Moje partije, Statistika,
+// Ekipe and the place; DECISIONS 176) and Podijeli in the top row. Public: a visitor sees it read-only.
 // ?prijava=1 (a visitor's Prijavi se, back from logging in) opens the sign-up sheet at once.
 export default function TournamentPage({id}: {id: number}) {
   const meId = useAuthStore((s) => s.user?.id ?? null);
@@ -49,6 +52,7 @@ export default function TournamentPage({id}: {id: number}) {
   const game = useStartGame({scope: "tournament"});
   const {tournaments} = useTournaments();
   const today = leagueDateString();
+  const share = useShare(t ? t.name : "Turnir", t?.winner ? `${t.name}: pobjednik ${t.winner.team_name}` : t ? t.name : "");
 
   // a tournament being played (or on its day, the arrival window) comes in again every 20 s, and the player's table with
   // it on the same tick, so a Kolo published or a table closed meanwhile shows without a reload (#85)
@@ -100,7 +104,12 @@ export default function TournamentPage({id}: {id: number}) {
 
   return (
     <PlayerFrame>
-      <PlayerPageTop kind="Turnir" nav={nav} />
+      <PlayerPageTop kind="Turnir" nav={nav} right={t?.phase === "finished" ? share.button : undefined} />
+      {share.notice && (
+        <Card role="status" sx={{p: "10px 16px", fontSize: 14}}>
+          {share.notice}
+        </Card>
+      )}
       {notFound ? (
         <Card>
           <EmptyState>Ovaj turnir ne postoji.</EmptyState>
@@ -159,14 +168,8 @@ export default function TournamentPage({id}: {id: number}) {
               {t.me && <OrganizerCard phone={t.organizer_phone} />}
             </>
           )}
-          {t.phase === "finished" && (
-            <>
-              {t.winner && <WinnersCard winner={t.winner} />}
-              <ResultsButton t={t} />
-              {t.my_result && <MyResultCard r={t.my_result} />}
-              <MyMatchesCard matches={t.my_matches} tournamentId={t.id} />
-            </>
-          )}
+          {/* over: the start screen of a finished competition (canvas NZ T1, T2; DECISIONS 176) */}
+          {t.phase === "finished" && <TournamentOverview t={t} />}
           {t.phase === "cancelled" && (
             <>
               <Card sx={{p: "16px 18px", fontSize: 15, lineHeight: 1.5}}>Turnir je otkazan. Prijave su zatvorene i turnir se neće igrati.</Card>

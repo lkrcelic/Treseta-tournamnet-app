@@ -98,7 +98,7 @@ test("Natjecanja · Uživo: večeras liga igrača sa Stol N, ostalo što se igra
   await expect(page).toHaveURL(new RegExp(`/league/${world.leagues.current.id}/daily-standings$`));
 });
 
-test("Natjecanja · Završeno: najnovije prvo, mjesto ekipe ili Rezultati, Otkazano; večer lige kaže koje je okupljanje i otvara svoj Dnevni poredak", async ({as, app, db, world, healthy}) => {
+test("Natjecanja · Završeno: najnovije prvo, mjesto ekipe ili Rezultati, Otkazano; večer lige kaže koje je okupljanje i otvara svoj pregled", async ({as, app, db, world, healthy}) => {
   const page = await as("player");
   const {tonight} = loadWorld(app);
   await page.goto("/natjecanja?prikaz=zavrseno");
@@ -111,12 +111,12 @@ test("Natjecanja · Završeno: najnovije prvo, mjesto ekipe ili Rezultati, Otkaz
   await expect(panel.getByRole("link", {name: new RegExp(`^${escape(world.tournaments.cancelled.name)}, `)})).toHaveAccessibleName(/, Otkazano$/);
 
   // the league's last night before tonight: which gathering of the league it was (the nights it gathered, a Kolo each),
-  // the team's place that night or Rezultati, its Dnevni poredak
+  // the team's place that night or Rezultati, its start screen (Završeno natjecanje, DECISIONS 176)
   const league = world.leagues.current;
   const played = await db.round.findMany({where: {leagueRounds: {some: {league_id: league.id}}, round_date: {lt: new Date(tonight)}}, select: {round_date: true}, distinct: ["round_date"], orderBy: {round_date: "desc"}});
   const last = played[0].round_date!.toISOString().slice(0, 10);
   const row = panel.getByRole("link", {name: new RegExp(`^${escape(league.name)}, .*, ${played.length}\\. okupljanje · `)});
-  await expect(row).toHaveAttribute("href", `/league/${league.id}/daily-standings?date=${last}`);
+  await expect(row).toHaveAttribute("href", `/league/${league.id}/okupljanje/${last}`);
   await expect(row).toHaveAccessibleName(await nightEnd(page, league.id, last, team));
   await healthy(page);
 
@@ -153,7 +153,7 @@ test("Natjecanja · Završeno: večer lige koju je ekipa igrala kaže njeno mjes
   const placed = await nightEnd(page, current.id, played, team);
   expect(placed.source, "the team played that night: it has a place").toContain("Vaše mjesto");
   await expect(rowOf(current, mine.all, played)).toHaveAccessibleName(placed);
-  await expect(rowOf(current, mine.all, played)).toHaveAttribute("href", `/league/${current.id}/daily-standings?date=${played}`);
+  await expect(rowOf(current, mine.all, played)).toHaveAttribute("href", `/league/${current.id}/okupljanje/${played}`);
 
   // a league's night the team didn't play (the seed's team plays every night of its own league; the E2E leagues don't
   // have it): Rezultati

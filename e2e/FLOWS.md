@@ -226,14 +226,17 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Odlazimo na Početnoj između kola turnira: pita prije, ekipa postaje Neaktivna, gumb nestaje, sljedeće kolo je ne smješta | igrač | `tests/turniri/c3-kolo2.spec.ts` › Odlazimo na Početnoj između kola turnira pita prije, ekipa postaje Neaktivna,… |
 | Natjecanja · Sljedeće: turniri (Prijavi, Čekanje, Zatvoreno ili Igraš) i svaka sljedeća večer lige s vremenom i mjestom po mjesecima; Tvoje samo igračeva; red otvara turnir | igrač | `tests/navigacija/nav-natjecanja.spec.ts` › Natjecanja: Sljedeće ima turnire i svaku sljedeću večer lige… |
 | Natjecanja · Uživo: liga igrača sa Stol N, turnir s Prati, crvena točka na kartici; liga otvara večerašnji Dnevni poredak | igrač | `tests/navigacija/nav-natjecanja.spec.ts` › Natjecanja · Uživo: večeras liga igrača sa Stol N… |
+| Natjecanja · Završeno: Rezultati, Otkazano, večer lige s brojem okupljanja i svojim pregledom (DECISIONS 176); Natrag s turnira vraća na Završeno | igrač | `navigacija/nav-natjecanja.spec.ts` › Natjecanja · Završeno: najnovije prvo… |
 | Natjecanja · Završeno: Rezultati, Otkazano, večer lige s brojem okupljanja i svojim Dnevnim poretkom; Natrag s turnira vraća na Završeno | igrač | `tests/navigacija/nav-natjecanja.spec.ts` › Natjecanja · Završeno: najnovije prvo… |
 | Natjecanja · Završeno: mjesto ekipe na večeri lige koju je igrala (iz Dnevnog poretka), Rezultati na večeri koju nije | igrač | `tests/navigacija/nav-natjecanja.spec.ts` › Natjecanja · Završeno: večer lige koju je ekipa igrala… |
+| Dnevni poredak lige: prva kartica je uvijek Ukupni poredak (i igraču koji nije u ligi, otvorenom iz Natjecanja · Završeno kroz pregled večeri i Okupljanja), ostaje u adresi | igrač bez ekipe | `navigacija/nav-dnevni-ukupni.spec.ts` › igrač koji nije u ligi otvori prošlu večer lige iz Natjecanja… |
 | Dnevni poredak lige: prva kartica je uvijek Ukupni poredak (i igraču koji nije u ligi, otvorenom iz Natjecanja · Završeno), ostaje u adresi | igrač bez ekipe | `navigacija/nav-dnevni-ukupni.spec.ts` › igrač koji nije u ligi otvori prošlu večer lige iz Natjecanja… |
 | Dnevni poredak lige · Ukupni poredak: strelice datuma ostaju na kartici i pokazuju ukupni poredak nakon te večeri (prethodna večer, pa opet sadašnji) | igrač bez ekipe | `navigacija/nav-dnevni-ukupni.spec.ts` › strelice datuma na kartici Ukupni poredak ostaju na njoj… |
 | Dnevni poredak lige · Ukupni poredak: zadnja večer lige koja je završila ima promjenu mjesta (+/−), sadašnji Ukupni poredak te lige nema | igrač bez ekipe | `navigacija/nav-dnevni-ukupni.spec.ts` › zadnja večer lige koja je završila… |
 | Natjecanja · Uživo: kolo lige objavljeno dok je kartica otvorena dođe na čitanju od 30 s | igrač | `tests/navigacija/nav-natjecanja-uzivo.spec.ts` › Natjecanja · Uživo: kolo lige objavljeno dok je kartica otvorena… |
 | Natjecanja · Uživo: večer lige koja odigra svoj Broj kola prelazi u Završeno s mjestom ekipe, bez čekanja 08:00 | igrač | `tests/navigacija/nav-natjecanja-uzivo.spec.ts` › Natjecanja · Uživo: večer lige koja odigra svoj Broj kola… |
 | Natjecanja · Završeno: konačno mjesto ekipe na turniru koji je odigrala | igrač | `tests/navigacija/nav-natjecanja-zavrseno.spec.ts` › Natjecanja · Završeno: turnir koji je ekipa odigrala do kraja… |
+| Završena večer lige: Vaša večer s mjestom iz Dnevnog poretka, kartice (Okupljanja na tu večer, Statistika uskoro), Moje partije po okupljanjima; večer bez ekipe: Pobjednik večeri s drugim i trećim i tko vodi, Moje partije za ekipu lige koja još nije igrala (scenarij E2E · Moje partije), bez nje za igrača izvan lige (DECISIONS 176) | igrač | `navigacija/nav-zavrseno-liga.spec.ts` › Završena večer lige: Vaša večer…; › Završena večer lige koju ekipa nije igrala… |
 | Natjecanja kao gost: bez Igraš, Tvoje traži prijavu | gost | `tests/navigacija/nav-natjecanja.spec.ts` › Natjecanja kao gost… |
 | Natjecanja: dugo ime turnira u dva retka punom veličinom, redak ispod jedan redak (manje pa …), kratko ostaje puno, dan u tjednu na kartici datuma (DECISIONS 141, 166) | gost | `navigacija/nav-natjecanja-imena.spec.ts` › Natjecanja: dugo ime turnira ide u dva retka punom veličinom… |
 | Natjecanja: dugo ime turnira manjim slovima pa u dva sitna retka (kao ime ekipe), redak ispod jedan redak (manje pa …), kratko ostaje puno (DECISIONS 141) | gost | `navigacija/nav-natjecanja-imena.spec.ts` › Natjecanja: dugo ime turnira ide manjim slovima… |
@@ -323,6 +326,92 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Gost s Objavi na Prijavu i natrag na obrazac (#79) | gost | `burza/c8-gost.spec.ts` › gost poslan na Prijavu s Objavi nakon prijave se vraća na obrazac (#79) |
 | Gost bez broja, prijava s oglasa vraća broj (#11) | gost | `burza/c8-gost.spec.ts` › gost ne dobiva broj mobitela, a prijava s oglasa vraća ga na oglas s brojem (#11) |
 | Back zatvara Sjedni za stol. na oglasu, ne ostaje preko Burze (#142) | gost | `burza/c8-gost.spec.ts` › Back zatvara Sjedni za stol. otvoren s oglasa i ostaje na oglasu,… (#142) |
+
+## Liga: večer, stol i upis igre
+
+## Turniri: organizator
+| Tok | Uloga | Test |
+| --- | --- | --- |
+| Prijava i odjava ekipe na turnir | igrač | `turniri/c3-prijave.spec.ts` › igrač prijavljuje svoju ekipu na otvoreni turnir i ponovno je odjavljuje |
+| Lista čekanja i ulazak prve ekipe nakon odjave | igrač | `turniri/c3-prijave.spec.ts` › pun turnir stavlja prijavu na listu čekanja redom, a ekipa koja se odjavi pušta prvu… |
+| Prijave zatvorene i otkazan turnir odbijaju ekipu | igrač | `turniri/c3-prijave.spec.ts` › zatvorene prijave i otkazan turnir odbijaju ekipu, svaki svojim tekstom |
+| Sakrij broj prijava (gost, igrač, organizator, admin; DECISIONS #93) | sve | `turniri/c3-prijave.spec.ts` › Sakrij broj prijava: tko vodi turnir vidi koliko se ekipa…; › Sakrij broj prijava na organizatorovu turniru: on… |
+| Tu smo, adminov dolazak, zatvaranje dolaska | igrač, admin | `turniri/c3-dolazak.spec.ts` › Tu smo, adminov zaslon dolazaka i vrijeme početka: nepotvrđena ekipa je neaktivna,… |
+| Prijave turnira na računalu kao jedna tablica: filteri i pretraga, kanta u Obrisane prijave (prva s liste čekanja ulazi), + s liste čekanja, Vrati prijavu, Otišli i Vrati ekipu prije Kola 1 (DECISIONS 148) | admin | `turniri/c3-prijave-tablica.racunalo.spec.ts` › Prijave kao jedna tablica: filteri, kanta u Obrisane prijave,… |
+| Prijave turnira na mobitelu u jednom tabu: Lista čekanja ispod prijavljenih, ?view=cekanje otvara Prijave na njoj, Ubaci uvrštava ekipu, kanta na listi čekanja nikoga ne pušta unutra (DECISIONS 150) | admin | `turniri/c3-prijave.spec.ts` › na mobitelu je Lista čekanja u Prijavama ispod prijavljenih, ?view=cekanje otvara Prijave na njoj, Ubaci uvrštava ekipu… |
+| Novi turnir traži Okupljanje i Početak (okupljanje prije početka), poslužitelj odbija turnir bez njih | admin | `turniri/c3-dolazak.spec.ts` › Novi turnir traži Okupljanje i Početak, okupljanje prije početka,… |
+| Novi turnir s formatom Švicarac + playoff: Ekipa u playoffu, Repasaž i cijena, partije po rundi, Cijeli turnir i Automatski sivi, Švicarac i natrag čuva playoff, premali Najveći broj ekipa odbijen, Trajanje turnira, Kako će teći sa šansom za playoff po kolu (DECISIONS 161); spremljen i promijenjen u Podacima (DECISIONS 158) | admin | `turniri/c3-format.racunalo.spec.ts` › Novi turnir sa Švicarac + playoff: playoff 8 s repasažom,… |
+| Nakon Kola 1 format turnira je zaključan, ostali Podaci se spremaju (DECISIONS 158) | admin | `turniri/c3-format.racunalo.spec.ts` › nakon Kola 1 format ostaje: kartice formata su zaključane,… |
+| Švicarac + playoff koji je počeo: veličina playoffa, repasaž i cijena zaključani, partije po rundi se spremaju (DECISIONS 158) | admin | `turniri/c3-format.racunalo.spec.ts` › Švicarac + playoff koji je počeo: veličina playoffa, repasaž i cijena… |
+| Stranica turnira Švicarac + playoff: red formata i Repasaž s cijenom u O turniru, prijava ekipe; Švicarac kao dosad (DECISIONS 159) | igrač | `turniri/c3-format.spec.ts` › igrač na turniru Švicarac + playoff vidi format i cijenu repasaža te prijavljuje… |
+| Složi i objavi Kolo 1 | admin | `turniri/c3-nedolazak.spec.ts` › admin sa Složi Kolo 1 slaže Kolo 1 spremnog turnira, objavljuje ga i svaka ekipa… |
+| Nedolazak za stol 4 / 6 (1001 : 700, zabrana) | igrač | `turniri/c3-nedolazak.spec.ts` › Nedolazak za stol: bez pitanja prije 4 minute, pitanje u… |
+| Nedolazak za stol 10 (preskok) | sustav, igrač | `turniri/c3-nedolazak.spec.ts` › stol bez igre i bez odgovora preskače se u 10. minuti, ne prije: obje ekipe ispadaju… |
+| Stranica turnira nakon Ne, nisu došli (#85) | igrač | `turniri/c3-nedolazak.spec.ts` › nakon Ne, nisu došli na stranici turnira stranica pokazuje Pobjeda… |
+| Javi organizatoru nakon Ne, nisu došli (#60) | igrač | `turniri/c3-nedolazak.spec.ts` › Nedolazak za stol: bez pitanja prije 4 minute, pitanje u… |
+| Bez Javi organizatoru: turnir bez telefona organizatora (#60) | igrač | `turniri/c3-nedolazak.spec.ts` › turnir bez organizatorova mobitela ne pokazuje Javi organizatoru… |
+| Bez Javi organizatoru: ekipa koju su prvi prijavili da nije došla (#60) | igrač | `turniri/c3-nedolazak.spec.ts` › ekipa koja je prva proglašena odsutnom pa… |
+| Vrati stol | admin | `turniri/c3-popravci.spec.ts` › Vrati stol vraća stol s nedolaskom u igru: 1001 : 700… |
+| Uredi ishod | admin | `turniri/c3-popravci.spec.ts` › Uredi ishod daje preskočeni stol jednoj ekipi: 1001 : 700, ta… |
+| Kolo 2 (švicarski), poredak i kraj turnira: Vaš turnir s mjestom, kartice (Statistika uskoro), Moje partije (DECISIONS 176) | admin, igrač | `turniri/c3-kolo2.spec.ts` › Kolo 2 spaja susjede na poretku, slobodna runda ide najnižoj… |
+| Otvorena stranica turnira dobije stol novog kola bez ponovnog učitavanja (#85) | igrač | `turniri/c3-kolo2.spec.ts` › dok je stranica turnira otvorena, igračev stol upravo objavljenog kola dođe na sljedećem osvježavanju, bez… |
+| Povratak u aplikaciju odmah pokaže stol novog kola (#85) | igrač | `turniri/c3-kolo2.spec.ts` › igrač koji se vrati u aplikaciju odmah vidi stol kola objavljenog u međuvremenu |
+| Turniri: stol novog kola na osvježavanju od 30 s (#85) | igrač | `turniri/c3-kolo2.spec.ts` › Turniri ponovno čitaju igračev stol s turnirima svakih 30 s, pa kolo objavljeno u… |
+| Poredak i rezultati: Započni igru na stolu novog kola (#85) | igrač | `turniri/c3-kolo2.spec.ts` › Poredak i rezultati ponovno čitaju igračev stol s rezultatima svakih 30 s, pa vlastiti stol novog… |
+| Gost na Turnirima ne traži stol (#85) | gost | `turniri/c3-kolo2.spec.ts` › gost na Turnirima nikad ne traži stol za igru, ni na osvježavanju od… |
+| Završen turnir kao gost: Pobjednik, bez Moje partije | gost | `turniri/c3-kolo2.spec.ts` › završeni turnir (tournaments.finished) kako ga vidi gost: Pobjednik, Konačni poredak svih… |
+
+## Turniri
+
+| Tok | Uloga | Test |
+| --- | --- | --- |
+| Obriši igru vraća večerašnji zadnji meč u igru s preostalim vremenom; poredak i rejting ga ne broje do zatvaranja | admin, igrač | `liga/c5-vraca-u-igru.spec.ts` › Obriši igru na odlučujućoj igri večerašnjeg zadnjeg meča vraća ga u igru s vremenom koje je imao,… |
+| Ispravi korak po korak na Meču 1 nakon Završi meč, prazni Meč 2 nestaje | admin, igrač | `liga/c5-vraca-u-igru.spec.ts` › Ispravi korak po korak na Meču 1 odmah nakon Završi meč vraća Meč… |
+| Meč se ne može vratiti: upozorenje kaže zašto (5 razloga), Odustani ne mijenja ništa | admin | `liga/c5-upozorenje.spec.ts` › …: upozorenje kaže "<razlog>"… |
+| Obriši svejedno: meč bez pobjednika, ligaški stol bez Otključaj partiju (DECISIONS #84) | admin | `liga/c5-upozorenje.spec.ts` › Obriši svejedno ostavlja Meč 1 bez pobjednika: stol broji samo… |
+| Dopiši odigranu igru meču bez pobjednika (računalo) | admin | `liga/c5-dopisi-igru.racunalo.spec.ts` › admin dopisuje odigranu igru Meču 1 ostalom bez pobjednika: Meč… |
+| Otključaj partiju na turnirskom stolu kad se meč ne može vratiti | admin | `liga/c5-otkljucaj.spec.ts` › stol Kola 1 kad je Kolo 2 objavljeno: upozorenje kaže… |
+
+## Liga: adminov ispravak odigranog stola
+
+| Tok | Uloga | Test |
+| --- | --- | --- |
+| Sat partije na semaforu (Do kraja partije, Još m:ss jednom po meču) | igrač | `liga/c4-sat.spec.ts` › sat na semaforu pokazuje preostalo vrijeme iz baze, a Još m:ss do kraja partije pojavi… |
+| Vrijeme isteklo s otvorenom pločom: meč zatvoren s upisanim rezultatom, Meč 2, Kraj kola | igrač | `liga/c4-istek.spec.ts` › vrijeme istekne dok je ploča otvorena: meč se zatvara s… |
+| Igra spremljena nakon isteka se ne broji (Meč je već završen, Na meč, e721909) | igrač | `liga/c4-istek.spec.ts` › igra spremljena nakon isteka vremena se ne broji: Spremi kaže Meč je… (e721909) |
+| Ispravak igre spremljen nakon isteka se ne broji (Meč je već završen, Na meč, #45) | igrač | `liga/c4-istek.spec.ts` › ni ispravak spremljen nakon isteka vremena se ne broji: Spremi kaže Meč je… (#45) |
+| /api/cron/tick zatvara istekli meč bez otvorene ploče | sustav | `liga/c4-istek.spec.ts` › kad nitko nije na semaforu, /api/cron/tick zatvara meč kojem je isteklo vrijeme i ostavlja… |
+| Izjednačen rezultat nakon isteka: još jedna igra završava meč | igrač | `liga/c4-istek.spec.ts` › neriješen rezultat kad istekne vrijeme igra još jednu igru, i ta igra završava meč |
+
+## Liga: Vrijeme partije
+
+| Tok | Uloga | Test |
+| --- | --- | --- |
+| Novo kolo → Sve ekipe (Potvrdi dolazak, Otišli, Vrati ekipu; Ne igra s Dolaskom i gumbom, Vrati ekipu odmah ondje; slobodna runda kod neparnog broja) → Kreiraj → Skica kola → Odobri sva → Objavi → Dnevni poredak (DECISIONS 146, 149, 152) | admin | `liga/c1-novo-kolo.spec.ts` › admin s Novo kolo slaže večerašnje kolo, odobrava ga i… |
+| Skica kola na večeri s Potvrdom dolaska: ekipa iz odobrene Skice stisne Odlazimo → Objavi odbijen, crveno upozorenje s imenom ekipe, Objavi ugašen → ekipa opet tu (Tu smo · Želimo uskočiti) → Objavi (DECISIONS 121) | admin | `liga/c1-skica-nije-tu.spec.ts` › ekipa iz odobrene Skice koja stisne Odlazimo: Objavi je odbijen… |
+| Datumi · Makni večer: večer za koju su ekipe rekle Tu smo prvo pita Maknuti večer? s brojem ekipa, Odustani je čuva, potvrda je miče; prazna večer odlazi odmah (#113) | admin | `liga/c1-makni-vecer.spec.ts` › Makni večer na večeri za koju su ekipe rekle Tu smo prvo pita…; `liga/c1-makni-vecer.racunalo.spec.ts` › Ukloni večer na računalu pita za večer s potvrđenim dolascima… (#113) |
+| Ekipa s jednim aktivnim igračem: oznaka u Ekipe i Novo kolo, upozorenje na Tko igra (#41) | admin | `liga/c1-jedan-igrac.spec.ts` › ekipa s jednim aktivnim igračem označena je u Ekipama i Novom kolu, a Tko igra…; › Tko igra nema upozorenja kad obje ekipe imaju po dva igrača; `liga/c1-jedan-igrac.racunalo.spec.ts` › Ekipe na računalu označavaju ekipu s jednim aktivnim igračem |
+| Zabrana ili Neaktivna uz ime ekipe na adminovim popisima ekipa (Ekipe lige, Novo kolo uz dolazak, Prijave turnira i njen filtar Lista čekanja); kad vrijedi oboje, Zabrana (DECISIONS 145) | admin | `liga/c1-oznake-ekipa.racunalo.spec.ts` › Zabrana i Neaktivna stoje uz ime ekipe u Ekipama lige, Novom kolu i prijavama turnira; `liga/c1-oznake-ekipa.spec.ts` › na mobitelu zabranjena ekipa u Novom kolu ne igra: crvena je u Ne igra, a Potvrdi dolazak se ne može stisnuti (DECISIONS 149, 152) |
+| Novo kolo na računalu: Potvrdi dolazak → Otišli → Vrati ekipu, filtri i brojke, kolo samo od ekipa koje su tu; server odbija ekipu koja nije tu; (i) uz Dolazak i Akciju na hover (DECISIONS 146, 155) | admin | `liga/c1-dolazak-novo-kolo.racunalo.spec.ts` › Potvrdi dolazak, Otišli i Vrati ekipu odlučuju koje ekipe igraju novo kolo, a (i) uz Dolazak i Akciju na hover kaže što znače |
+| Večer samo za odabrane ekipe na mobitelu: Datumi → Tko igra ovu večer → Samo odabrane; igrač ekipe izvan popisa večer vidi zatvorenu u Natjecanjima; Novo kolo: bilješka 2 od 3, "Nisu na popisu večeri: 1 ekipa", Tko igra večeras → Dodaj na popis, Potvrdi dolazak, Makni (dolazak ostaje), Dodaj (DECISIONS 147, 149) | admin, igrač | `liga/c1-ekipe-veceri.spec.ts` › Samo odabrane: ekipa izvan popisa večer vidi zatvorenu, a kad je admin doda u Novom kolu igra je |
+| Večer samo za odabrane ekipe na računalu: Datumi → Samo odabrane, Novo kolo → stupac Popis večeri s (i) na hover, filtar Izvan popisa, Dodaj i Makni (dolazak maknute ekipe ne broji se) (DECISIONS 147, 155) | admin | `liga/c1-ekipe-veceri.racunalo.spec.ts` › Popis večeri: Samo odabrane u Datumima, pa Dodaj i Makni u Novom kolu |
+| Novo kolo prije okupljanja: na dan kad liga ne igra pokazuje sljedeću večer s njezinim popisom i napomenom "Okupljanje … u 18:30", Potvrdi dolazak je onemogućen, Dodaj na popis radi, Kreiraj kolo otvara prozor s Odustani i Otvori Datume, server odbija Potvrdi dolazak i Kreiraj kolo; otvorena stranica pusti dolazak kad večer počne; na mobitelu isto, a kartica Novo kolo kaže kad je okupljanje (DECISIONS 153, 154) | admin | `liga/c1-novo-kolo-okupljanje.racunalo.spec.ts` › Novo kolo prije okupljanja: dolazak onemogućen, popis se uređuje, Kreiraj kolo otvara prozor; › Novo kolo koje čeka okupljanje samo pusti dolazak kad večer počne, bez osvježavanja; `liga/c1-novo-kolo-okupljanje.spec.ts` › Novo kolo na mobitelu prije okupljanja: dolazak čeka, popis se uređuje, Kreiraj kaže kad |
+| Dugo ime ekipe na mobitelu: manja slova, pa dva sitna retka (riječ duža od retka se lomi), kratko ime ostaje 16 px; stolovi kola, Tablica okupljanja, Pregled stola, Ukupni poredak (DECISIONS 135) | igrač | `liga/imena-ekipa.spec.ts` › dugo ime ekipe na mobitelu: manja slova, pa dva sitna retka… |
+| Tko igra i upis igre (zvao → zvanja → igra → Spremi), pad i Štiglja | igrač | `liga/c1-stol.spec.ts` › Tko igra pokreće stol, a igre upisane na semaforu nabrojane su sa zbrojevima |
+| Ispravak spremljene igre na mobitelu (1bb39ea) | igrač | `liga/c1-stol.spec.ts` › spremljena igra ispravljena na mobitelu ostaje jedna igra, s novim bodovima u popisu,… (1bb39ea) |
+| Završi meč (drugi dodir, #74), Meč 2, Kraj kola (na mobitelu završava s Gotovo), Dnevni/Ukupni poredak, rejting | igrač | `liga/c1-stol.spec.ts` › Završi meč dodirnut dvaput otvara Meč 2 bez nove igre (#74); Meč 2… |
+| Ispravak igre na tables.correction | igrač | `liga/c1-ispravak.spec.ts` › igrač ispravlja igru 2 kroz njena tri koraka: popis, rezultat i… |
+| Ispravi korak po korak na adminovom scorepadu | admin | `liga/c1-ispravak.spec.ts` › admin ispravlja igru 2 na semaforu na mobitelu s Ispravi korak… |
+| Korak scorepada (samo upit, &korak=) bez zastoja prijelaza (#82) | admin | `liga/c1-ispravak.spec.ts` › admin: korak Ispravi korak po korak dolazi odmah, ne čeka 1,5 s prijelaza (#82) |
+| Adminov scorepad na mobitelu pokazuje zadnju igru (na vrhu popisa) pri otvaranju i nakon Ručno / Upiši igru, a ispravljenu nakon ispravka (#102) | admin | `liga/c1-semafor-zadnja-igra.spec.ts` › admin na semaforu vidi najnoviju igru na vrhu popisa kad otvori stol i kad upiše igru, a… (#102) |
+| Dvostruki dodir na Dalje i Nema zvanja na sporoj vezi broji jedan korak: Spremi vraća na ploču istog stola (#131) | admin | `liga/c1-semafor-dvostruki-dodir.spec.ts` › admin dvaput dodirne Dalje i Nema zvanja na sporoj vezi, a Spremi ga vrati na… (#131) |
+| Ručni unos: prazno polje vrijedi 0 (kao njegov placeholder "0"), pa 1100 jednoj ekipi odmah sprema 1100 : 0 (#132) | admin | `liga/c1-rucno-prazno-polje.spec.ts` › admin u Ručnom unosu upiše 1100 jednoj ekipi, a prazno polje druge ekipe vrijedi 0… (#132) |
+| Semafor igrača nakon Spremi pokazuje upravo upisanu igru na vrhu popisa i kad ih je više nego stane u popis (#107) | igrač | `liga/c1-igrac-zadnja-igra.spec.ts` › igrač nakon Spremi vidi upravo upisanu igru na vrhu popisa i kad meč ima više igara… (#107) |
+| Dva telefona upišu istu igru: "Je li ovo nova igra?", Odustani je ostavi jednom (#57) | igrač | `liga/c2-dva-telefona.spec.ts` › ista igra s oba mobitela: drugi dobiva pitanje… (#57) |
+| Oba telefona stisnu Spremi u istom trenutku: jedna igra, jedno pitanje | igrač | `liga/c2-dva-telefona.spec.ts` › oba mobitela dodirnu Spremi u istom trenutku: igra se sprema… (#57) |
+| Zatvori (✕) na pitanju odbaci kopiju kao Odustani | igrač | `liga/c2-dva-telefona.spec.ts` › zatvaranje pitanja s ✕ odbacuje kopiju kao Odustani (#57) |
+| Upiši i ovu: ista igra namjerno dvaput (DECISIONS #91) | igrač | `liga/c2-dva-telefona.spec.ts` › Upiši i ovu namjerno ponovno sprema istu igru: dvije iste igre zaredom… (#57) |
+| Ispravak na jednom telefonu dok drugi upisuje novu igru (oba redoslijeda) | igrač | `liga/c2-dva-telefona.spec.ts` › ispravak spremljen na jednom mobitelu dok drugi upisuje novu…; › nova igra spremljena na jednom mobitelu dok drugi ispravlja igru:… |
 
 ## Burza
 

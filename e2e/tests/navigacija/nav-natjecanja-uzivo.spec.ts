@@ -45,7 +45,8 @@ test("Natjecanja · Uživo: večer lige koja odigra svoj Broj kola prelazi u Zav
     await page.clock.install();
     const tabs = page.getByRole("tablist", {name: "Prikaz natjecanja"});
     const ours = page.getByRole("tabpanel").getByRole("link", {name: new RegExp(`^${escape(night.league.name)}, `)});
-    const tonightHref = `/league/${night.league.id}/daily-standings?date=${night.night}`;
+    // a played night opens its start screen (DECISIONS 176)
+    const tonightHref = `/league/${night.league.id}/okupljanje/${night.night}`;
     // Završeno first, while the night is on: its places are read now, and tonight isn't among its rows (newest first)
     await page.goto("/natjecanja?prikaz=zavrseno");
     await expect(ours.first()).toBeVisible();

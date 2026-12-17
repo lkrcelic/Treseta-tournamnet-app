@@ -159,8 +159,8 @@ export function natjecanjaRows(input: {
         sub: where === "zavrseno" ? join([`${gathered}. okupljanje`, n.place]) : where === "uzivo" ? join([n.teams ? count(n.teams, NOUN.ekipa) : null, n.place]) : nextSub(n, mine),
         chip: where === "uzivo" ? (mine && leagueStol != null ? {kind: "stol", table: leagueStol} : mine && l.notHere !== n.date ? {kind: "igras"} : {kind: "prati"}) : where === "zavrseno" ? endChip(n) : mine ? {kind: "igras"} : n.list ? {kind: "zatvoreno"} : null,
         // TEMPORARY until the league sign-up flow is designed (answer 21): a league opens its standings, no Prijavi.
-        // Tonight's and a past night open that night's Dnevni poredak.
-        href: where === "uzivo" ? `/league/${l.league_id}/daily-standings` : where === "zavrseno" ? `/league/${l.league_id}/daily-standings?date=${n.date}` : `/league/${l.league_id}/standings`,
+        // Tonight's opens the night's Dnevni poredak; a played night its start screen (Završeno natjecanje, DECISIONS 176)
+        href: where === "uzivo" ? `/league/${l.league_id}/daily-standings` : where === "zavrseno" ? `/league/${l.league_id}/okupljanje/${n.date}` : `/league/${l.league_id}/standings`,
         live: where === "uzivo",
       });
     });

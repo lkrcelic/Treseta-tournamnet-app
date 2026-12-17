@@ -52,6 +52,14 @@ test("a team's rounds without a night are capped at MAX_ROUNDS", () => {
   assert.equal(q.take, MAX_ROUNDS);
 });
 
+test("a team's rounds in one league (Moje partije) carry their scores, capped at MAX_ROUNDS", () => {
+  const q = query("team_id=12&league_id=3");
+  assert.ok(!("error" in q));
+  assert.deepEqual(q.where, {OR: [{team1_id: 12}, {team2_id: 12}], leagueRounds: {some: {league_id: 3}}});
+  assert.equal(q.withScores, true);
+  assert.equal(q.take, MAX_ROUNDS);
+});
+
 test("a league's rounds without a night are capped too", () => {
   const q = query("league_id=3");
   assert.ok(!("error" in q));

@@ -49,6 +49,8 @@ export function PhoneRoundTables({
   draft = false,
   heading = true,
   still = false,
+  caption,
+  badge,
 }: {
   title: string;
   rows: TableRow[];
@@ -60,6 +62,10 @@ export function PhoneRoundTables({
   heading?: boolean;
   // still: the live marks don't pulse (Početna, which has no animations)
   still?: boolean;
+  // Moje partije (DECISIONS 176): the card's top line ("Kolo 2 · Stol 4") in place of "Stol 4", and its mark
+  // (POBJEDA, PORAZ, NERIJEŠENO) in place of Završeno
+  caption?: (t: TableRow) => string;
+  badge?: (t: TableRow) => React.ReactNode;
 }) {
   const live = rows.filter((r) => r.live).length;
   const action = {
@@ -140,12 +146,13 @@ export function PhoneRoundTables({
                 <Box sx={{display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", height: 28}}>
                   <Box component="span" sx={{display: "flex", alignItems: "center", gap: "6px", fontSize: 13, fontWeight: 600, color: color.muted}}>
                     {/* the bye is a table like any other (DECISIONS 106) */}
-                    {`Stol ${t.table}`}
+                    {caption ? caption(t) : `Stol ${t.table}`}
                     {t.smoking && !t.bye && <SmokingMark />}
                   </Box>
                   <Box component="span" aria-hidden sx={{display: "flex", alignItems: "center", gap: "8px"}}>
                     {t.live && <LiveLabel pulse={!still} />}
-                    {!t.live && !own && status && (
+                    {badge && badge(t)}
+                    {!badge && !t.live && !own && status && (
                       <Box component="span" sx={{fontSize: 12.5, fontWeight: 600, color: color.muted}}>
                         {status}
                       </Box>

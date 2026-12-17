@@ -448,6 +448,9 @@ export const PAGES: Row[] = [
   // the league's pages need a login (publicPaths.ts), but its Ukupni poredak, which a guest reads too (the user, 30.11.)
   {route: "/league/[leagueId]/daily-standings", path: (ids) => `/league/${ids.league}/daily-standings`, all: h((ids) => ids.night)},
   {route: "/league/[leagueId]/standings", path: (ids) => `/league/${ids.league}/standings`, public: true, all: h("Ukupni poredak")},
+  // Završeno natjecanje (DECISIONS 176): a night's start screen (its rows under "Liga") and the team's Moje partije
+  {route: "/league/[leagueId]/okupljanje/[date]", path: (ids) => `/league/${ids.league}/okupljanje/${ids.night.split(".").reverse().join("-")}`, all: shows({role: "navigation", name: "Liga"})},
+  {route: "/league/[leagueId]/moje-partije", path: (ids) => `/league/${ids.league}/moje-partije`, all: h("Moje partije")},
   // a table (DECISIONS #60): its own player goes into the game, the admin to Tko igra (every time), anyone else gets
   // Pregled stola
   {
@@ -554,6 +557,8 @@ export const PAGES: Row[] = [
   tournament("finished", "završen", "/poredak"),
   // a table of the live tournament: Pregled stola for a player, Tko igra for the admin; the organizer runs only their
   // own tournaments, so the server answers "Ovo nije tvoj turnir." (DECISIONS #86)
+  // Moje partije of a finished tournament (DECISIONS 176): needs a login
+  {route: "/turniri/[id]/moje-partije", path: (ids) => `/turniri/${ids.tournaments.finished.id}/moje-partije`, all: h("Moje partije")},
   {
     route: "/turniri/[id]/stol/[roundId]",
     path: (ids) => `/turniri/${ids.tournaments.live.id}/stol/${ids.tournamentTable.roundId}`,

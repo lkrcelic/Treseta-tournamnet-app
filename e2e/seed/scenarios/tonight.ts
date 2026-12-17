@@ -308,13 +308,25 @@ export async function seedScenarioLeagues(ctx: Ctx, people: People, freeTeams: T
   });
   ctx.catalog.ads.substitutePlayedOut = {id: ad.id, kind: ad.kind, open: false};
 
+  // Moje partije (DECISIONS 176): six teams played three past nights; a seventh signed up after them, so the league is
+  // its team's and it has played no night of it (Moje partije is there on every night, and empty). Only read.
+  const gamesTeams = take(7);
+  const games = await scenarioLeague(ctx, people, "mojePartije", "E2E · Moje partije", gamesTeams.slice(0, 6), null);
+  const newcomer = gamesTeams[6];
+  await ctx.prisma.leagueTeam.create({data: {league_id: games.built.league.league_id, team_id: newcomer.team_id}});
+  ctx.catalog.leagues.mojePartije.tonight = ctx.tonightString;
+  const newcomerId = people.activeRosters.get(newcomer.team_id)![0];
+  const newcomerRow = await ctx.prisma.player.findUniqueOrThrow({where: {id: newcomerId}});
+  ctx.catalog.accounts.newcomer = {id: newcomerId, username: newcomerRow.username, role: newcomerRow.player_role, teams: [newcomer.team_id]};
+  ctx.catalog.teams.newcomer = {id: newcomer.team_id, name: newcomer.team_name};
+
   // Each scenario team has a player who opens Početna without the birth-date or "Pušiš li?" sheet, so a test can log
   // that team in on Početna: its first active player finishes onboarding (the generated ones are like production,
   // ~60% with a birth date, ~45% answered)
-  const firstActive = [...newRoundTeams, ...arrivalTeams, ...scorepadTeams, ...playedOutTeams].map((t) => (people.activeRosters.get(t.team_id) ?? [])[0]).filter((id) => id != null);
+  const firstActive = [...newRoundTeams, ...arrivalTeams, ...scorepadTeams, ...playedOutTeams, ...gamesTeams].map((t) => (people.activeRosters.get(t.team_id) ?? [])[0]).filter((id) => id != null);
   await ctx.prisma.player.updateMany({where: {id: {in: firstActive}, birth_date: null}, data: {birth_date: new Date("1986-05-14")}});
   await ctx.prisma.player.updateMany({where: {id: {in: firstActive}, smoker_answered: false}, data: {smoker_answered: true, smoker: false}});
-  ctx.log(`scenario leagues: newRound, arrival, scorepad, playedOut (${tables.length} tables)`);
+  ctx.log(`scenario leagues: newRound, arrival, scorepad, playedOut, mojePartije (${tables.length} tables)`);
   return pool;
 }
 

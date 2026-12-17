@@ -79,8 +79,34 @@ test("Kolo 2 pairs the teams by the standings with Slobodna runda for the lowest
   await page.goto(`/turniri/${id}`);
   await expect(page.getByRole("heading", {name: `E2E C3 · Švicarski sustav`, level: 1})).toBeVisible();
   await expect(page.getByText(/^Završeno .* · 5 ekipa$/)).toBeVisible();
-  await expect(page.getByRole("region", {name: "Pobjednici"})).toContainText(w2.name);
-  await page.getByRole("link", {name: "Poredak i rezultati Konačni poredak i sva kola"}).click();
+  // Završeno natjecanje (Bela's DECISIONS 176): the winner played it, so Vaš turnir with its place of five, two wins
+  // and no loss, the difference; the rows under it
+  const mine = page.getByRole("region", {name: "Vaš turnir"});
+  await expect(mine).toContainText(/1\. mjesto\s*od 5/);
+  await expect(mine).toContainText(w2.name);
+  await expect(mine.getByRole("list", {name: "Rezultati"})).toContainText(/^2\s*pobjede\s*0\s*poraza\s*\+66\s*razlika$/);
+  const rows = page.getByRole("navigation", {name: "Turnir"});
+  await expect(rows.getByRole("link", {name: /^Poredak turnira/})).toContainText(`Pobjednik ${w2.name}`);
+  await expect(rows.getByRole("link", {name: /^Moje partije/})).toContainText("2 kola · 2 pobjede");
+  // Statistika is there, off: no link
+  await expect(rows.getByText("Uskoro dolazi")).toBeVisible();
+  // Podijeli (a finished tournament only) copies its address
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", {name: "Podijeli"}).click();
+  await expect(page.getByRole("status")).toHaveText("Poveznica je kopirana.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+  // Moje partije: the team's two tables, Kolo by Kolo, each won
+  await rows.getByRole("link", {name: /^Moje partije/}).click();
+  await expect(page).toHaveURL(new RegExp(`/turniri/${id}/moje-partije$`));
+  await expect(page.getByRole("heading", {name: "Moje partije", level: 1})).toBeVisible();
+  const cards = page.getByRole("region", {name: "E2E C3 · Švicarski sustav"}).getByRole("listitem");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText(/^Kolo 1 · Stol \d+POBJEDA/);
+  await expect(cards.nth(1)).toContainText(/^Kolo 2 · Stol \d+POBJEDA/);
+  await healthy(page);
+  await page.goBack();
+  await page.getByRole("navigation", {name: "Turnir"}).getByRole("link", {name: /^Poredak turnira/}).click();
+  await expect(page).toHaveURL(new RegExp(`/turniri/${id}/poredak$`));
   await expect(page.getByRole("heading", {name: "Poredak", level: 1})).toBeVisible();
   await expect(page.getByText("Konačni poredak")).toBeVisible();
   await expect(page.getByRole("tablist", {name: "Prikaz"}).getByRole("tab")).toHaveText(["Poredak", "Kolo 1", "Kolo 2"]);
@@ -231,7 +257,7 @@ test("a bye's match is won by the team that has the bye (winner_side), as a no-s
   expect(matches.map((m) => [m.player_pair1_score, m.player_pair2_score, m.winner_side])).toEqual([[BYE_MATCH_POINTS, 0, 1]]);
 });
 
-test("a finished tournament shows its winners, the final standings and every Kolo", async ({as, db, world, healthy}) => {
+test("a finished tournament shows its winner, the final standings and every Kolo", async ({as, db, world, healthy}) => {
   const {id, name} = world.tournaments.finished;
   const t = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
   // the standings from its tables played to the end: a table won is worth its matches, a draw 1; a skipped table counts
@@ -268,8 +294,11 @@ test("a finished tournament shows its winners, the final standings and every Kol
   await page.goto(`/turniri/${id}`);
   await expect(page.getByRole("heading", {name, level: 1})).toBeVisible();
   await expect(page.getByText(/^Završeno .* · 14 ekipa$/)).toBeVisible();
-  await expect(page.getByRole("region", {name: "Pobjednici"})).toContainText(first.name);
-  await page.getByRole("link", {name: "Poredak i rezultati Konačni poredak i sva kola"}).click();
+  await expect(page.getByRole("region", {name: "Pobjednik"})).toContainText(first.name);
+  await expect(page.getByRole("region", {name: "Vaš turnir"})).toHaveCount(0);
+  // a guest has no team in it: no Moje partije (Bela's DECISIONS 176)
+  await expect(page.getByRole("navigation", {name: "Turnir"}).getByText("Moje partije")).toHaveCount(0);
+  await page.getByRole("navigation", {name: "Turnir"}).getByRole("link", {name: /^Poredak turnira/}).click();
   await expect(page.getByText("Konačni poredak")).toBeVisible();
   await expect(page.getByRole("tablist", {name: "Prikaz"}).getByRole("tab")).toHaveText(["Poredak", ...Array.from({length: t.rounds}, (_, i) => `Kolo ${i + 1}`)]);
   const top = page.getByRole("list", {name: "Prva tri mjesta"}).getByRole("listitem");

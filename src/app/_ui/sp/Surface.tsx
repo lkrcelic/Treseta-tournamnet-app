@@ -13,6 +13,8 @@ type CardProps = {
   id?: string;
   "aria-labelledby"?: string;
   "aria-label"?: string;
+  // e.g. "status" for a notice read out when it comes
+  role?: string;
 };
 
 // White rounded surface

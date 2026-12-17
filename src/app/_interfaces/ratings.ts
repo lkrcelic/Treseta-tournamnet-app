@@ -33,6 +33,6 @@ export type RatingNight = {
 export type PlayerRatingDetail = {
   player: RatingRow;
   total: number; // players on the list ("#7 od 25")
-  history: {night: string; rating: number}[]; // oldest first
+  history: {night: string; rating: number; change?: number}[]; // oldest first; change: over that night (Završeno natjecanje's rating pill)
   lastNights: RatingNight[]; // newest first, at most 5
 };

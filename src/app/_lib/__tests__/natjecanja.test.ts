@@ -169,7 +169,7 @@ test("Završeno: newest first, the team's place or Rezultati, Otkazano; a league
   );
   const second = list.find((r) => r.key === "l3-2026-11-12")!;
   assert.equal(second.sub, "2. okupljanje · Lanterna");
-  assert.equal(second.href, "/league/3/daily-standings?date=2026-11-12");
+  assert.equal(second.href, "/league/3/okupljanje/2026-11-12");
   assert.equal(list.find((r) => r.key === "t1")?.sub, "Kartaš · 16 ekipa");
   assert.equal(list.find((r) => r.key === "t3")?.sub, "Kartaš");
   assert.deepEqual(chipLabel({kind: "mjesto", place: 3}), {text: "3", aria: "Vaše mjesto: 3."});
@@ -204,7 +204,7 @@ test("tonight's league night leaves Uživo for Završeno once played out, before
       ["l3-2026-11-21", {kind: "rezultati"}, "1. okupljanje · Lanterna", false],
     ]
   );
-  assert.equal(done[0].href, `/league/3/daily-standings?date=${TODAY}`);
+  assert.equal(done[0].href, `/league/3/okupljanje/${TODAY}`);
 });
 
 test("the place's pill has a medal for the first three places only: gold, silver, bronze", () => {
