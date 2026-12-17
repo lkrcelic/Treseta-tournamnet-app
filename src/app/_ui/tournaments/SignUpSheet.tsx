@@ -4,6 +4,7 @@ import {searchTeammatesAPI, signUpAPI, TeammateHit} from "@/app/_fetchers/tourna
 import {MyTeamOption, TournamentDetail} from "@/app/_interfaces/tournament";
 import {nightLabel} from "@/app/_lib/nights";
 import {BRAND} from "@/app/_lib/brand";
+import {authHref} from "@/app/_lib/publicPaths";
 import {tournamentHref} from "@/app/_ui/tournaments/PlayerParts";
 import {teamInitial} from "@/app/_lib/ui/profiles";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
@@ -177,9 +178,9 @@ function TeamOption({m, on, onPick}: {m: MyTeamOption; on: boolean; onPick: () =
   );
 }
 
-// The invitation: the tournament's page, which anyone may open, with a line to the teammate
+// The invitation: Registracija's link, which comes back to the tournament after logging in, with a line to the teammate
 function inviteText(teammate: string, t: Pick<TournamentDetail, "id" | "name">): string {
-  const url = `${window.location.origin}${tournamentHref(t.id)}`;
+  const url = `${window.location.origin}${authHref("/signup", tournamentHref(t.id))}`;
   return `${teammate ? `${teammate}, ` : ""}napravi račun u ${BRAND.name.replace("Liga", "Ligi")} pa se zajedno prijavimo na turnir ${t.name}: ${url}`;
 }
 

@@ -64,6 +64,7 @@ test("without SECRET_KEY production refuses to sign or verify", async () => {
 
 test("the open paths need no login, every other page does", () => {
   for (const path of [
+    "/",
     "/login",
     "/signup",
     "/league/2/standings",
@@ -88,7 +89,6 @@ test("the open paths need no login, every other page does", () => {
     assert.equal(isOpenPath(path), true, path);
   }
   for (const path of [
-    "/",
     "/league/2/manage",
     "/league/2/daily-standings",
     "/admin",
@@ -121,11 +121,11 @@ test("a page needs a signed password cookie or a Google session token", async ()
   assert.equal(await hasLoginCookie({password: "x.y", google: "x"}), false);
 });
 
-test("Prijava comes back to a Burza form after logging in, and to Početna from any other page", () => {
+test("Prijava comes back to the requested page after logging in", () => {
   const url = loginUrl("https://bela.example.hr/burza/novi/zamjena?team=4");
   assert.equal(url.pathname, "/login");
   assert.equal(url.origin, "https://bela.example.hr");
   assert.equal(url.searchParams.get("next"), "/burza/novi/zamjena?team=4");
-  assert.equal(loginUrl("https://bela.example.hr/ratings").searchParams.get("next"), null);
-  assert.equal(loginUrl("https://bela.example.hr/league/2/manage").searchParams.get("next"), null);
+  assert.equal(loginUrl("https://bela.example.hr/ratings").searchParams.get("next"), "/ratings");
+  assert.equal(loginUrl("https://bela.example.hr/league/2/daily-standings?view=night").searchParams.get("next"), "/league/2/daily-standings?view=night");
 });

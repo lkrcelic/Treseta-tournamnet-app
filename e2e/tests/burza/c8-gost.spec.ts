@@ -1,8 +1,7 @@
 // C8 · Burza igrača for a guest (nobody logged in). The list and each ad are public (Bela's DECISIONS #29), the numbers
 // aren't (Bela #11, Bela's DECISIONS #90, 3eb80df): GET /api/burza and an ad's page give a guest no phone number, and the
-// ad's page offers "Prijavi se da vidiš broj", which goes to Prijava (Treseta has no "Sjedni za stol." sheet: Gost i
-// poziv isn't copied, BELA_SYNC.md). Publishing needs a login: a form opened by a guest goes to Prijava and back
-// (?next=, which Treseta keeps for Burza).
+// ad's page offers "Prijavi se da vidiš broj", which opens "Sjedni za stol." (Gost i poziv) and comes back to the ad,
+// number and all, after logging in. Publishing needs a login: a form opened by a guest goes to Prijava and back (?next=).
 // Bela's spec: e2e/tests/burza/c8-gost.spec.ts (ba24386).
 import {expect, test} from "../../helpers/fixtures";
 import {PASSWORD} from "../../helpers/fixtures";
@@ -44,13 +43,7 @@ test("a guest sent to Prijava from Objavi comes back to the form once logged in"
   await expect(page.getByRole("heading", {name: "Dostupan sam", level: 1})).toBeVisible();
 });
 
-test("a guest gets no phone number, and Prijavi se da vidiš broj leads to Prijava, after which the ad shows its number (Bela #11)", async ({
-  as,
-  api,
-  db,
-  world,
-  healthy,
-}) => {
+test("a guest gets no phone number, and logging in from an ad brings its number back to the ad (Bela #11)", async ({as, api, db, world, healthy}) => {
   // the seeded availability ad with a number of its own
   const ad = world.ads.availablePartner;
   const row = await db.marketPost.findUniqueOrThrow({where: {id: ad.id}, include: {player: true}});
@@ -82,16 +75,16 @@ test("a guest gets no phone number, and Prijavi se da vidiš broj leads to Prija
   await expect(page.getByRole("link", {name: "Nazovi"})).toHaveCount(0);
   await healthy(page);
 
-  // Prijava (Bela opens "Sjedni za stol." here); once logged in, the ad shows its number
-  await page.getByRole("link", {name: "Prijavi se da vidiš broj"}).click();
-  await expect(page).toHaveURL(/\/login(\?|$)/);
-  await expect(page.getByRole("heading", {name: "Prijava"})).toBeVisible();
+  // "Sjedni za stol.", then Prijava with the way back to the ad
+  await page.getByRole("button", {name: "Prijavi se da vidiš broj"}).click();
+  const sheet = page.getByRole("dialog", {name: "Sjedni za stol."});
+  await sheet.getByRole("link", {name: "Prijavi se"}).click();
+  await expect(page).toHaveURL(new RegExp(`/login\\?next=%2Fburza%2F${ad.id}$`));
   await page.getByLabel("Korisničko ime ili Email").fill(world.accounts.player.username);
   await page.getByLabel("Lozinka", {exact: true}).fill(PASSWORD);
   await page.getByRole("button", {name: "Prijavi se", exact: true}).click();
-  await expect(page).not.toHaveURL(/\/login/);
 
-  await page.goto(`/burza/${ad.id}`);
+  await expect(page).toHaveURL(new RegExp(`/burza/${ad.id}$`));
   await expect(page.getByText(number, {exact: true})).toBeVisible();
   await expect(page.getByRole("link", {name: "Nazovi"})).toHaveAttribute("href", `tel:+${number.replace(/\D/g, "")}`);
   await expect(page.getByText("Broj vide igrači s računom.", {exact: true})).toHaveCount(0);

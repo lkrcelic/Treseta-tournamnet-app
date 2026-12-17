@@ -1,7 +1,7 @@
 // C6 · Prijava and Odjava on the phone: logging in with the username or the email in any case (phone keyboards
 // capitalize the first letter), a wrong password, a deactivated account (Bela's DECISIONS #40), the Google button
 // that is only looked at, and Odjava, after which the old session is refused and a page that needs a login opens
-// Prijava. In Treseta Prijava brings the player back only to a Burza form; from any other page it leads to Početna.
+// Prijava, which brings the player back to it.
 // The logins use bez.ekipe (accounts.noTeam): onboarded and in no team, so Početna opens without a sheet or a table.
 // Every wrong password is followed by the right one, which clears the account's failed-login counts again.
 import {PASSWORD} from "../../helpers/fixtures";
@@ -115,7 +115,7 @@ test("a deactivated account can't log in: the right password says so, a wrong on
   await healthy(page);
 });
 
-test("Odjava on Moj profil ends the session: the old cookie is refused, and a page that needs a login opens Prijava, which leads to Početna", async ({
+test("Odjava on Moj profil ends the session: the old cookie is refused, a page that needs a login opens Prijava, and Prijava brings the player back to it", async ({
   as,
   api,
   world,
@@ -135,13 +135,11 @@ test("Odjava on Moj profil ends the session: the old cookie is refused, and a pa
   // ended on the server too, not only forgotten by this phone
   expect((await elsewhere.get("/api/auth/me", {headers: {Cookie: cookie}})).status()).toBe(401);
 
-  // Moj profil needs a login. Treseta's Prijava has no way back to it (Bela's ?next= for every page came with Gost i
-  // poziv, not copied: BELA_SYNC.md · Not copied from Bela), so logging in lands on Početna
-  await openLogin(page, "/profile");
-  await expect(page).toHaveURL(/\/login$/);
+  // Rejting needs a login: Prijava opens with the way back, and logging in lands on Rejting
+  await openLogin(page, "/ratings");
+  await expect(page).toHaveURL(/\/login\?next=%2Fratings$/);
   expect((await logIn(page, world.accounts.noTeam.username, PASSWORD)).status()).toBe(200);
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", {name: "Moj profil"})).toBeVisible();
+  await expect(page).toHaveURL(/\/ratings$/);
   expect(await whoIsLoggedIn(page)).toBe(world.accounts.noTeam.username);
   await healthy(page);
 });
@@ -155,5 +153,68 @@ test("a Burza form opened without a login: Prijava keeps the way back, and loggi
   await expect(page).toHaveURL(/\/burza\/novi\/dostupan$/);
   await expect(page.getByRole("heading", {name: "Dostupan sam"})).toBeVisible();
   expect(await whoIsLoggedIn(page)).toBe(world.accounts.noTeam.username);
+  await healthy(page);
+});
+
+// Bela #79: logging in loads the page it came for in full, and that page takes Prijava's place in the page stack: Natrag
+// still steps back the way the guest came. The browser's history holds the tournament twice (before Prijava, and in
+// Prijava's place), so the first Natrag stays on it and the second returns to Nadolazeći turniri.
+test("a guest who logs in from a tournament's Prijavi se is back on it with the sign-up open, and Natrag still steps back the way they came (Bela #79)", async ({
+  as,
+  world,
+  healthy,
+}) => {
+  const t = world.tournaments.open;
+  const page = await as("guest");
+  await page.goto("/turniri/nadolazeci");
+  await page.getByRole("link", {name: t.name}).click();
+  await expect(page).toHaveURL(new RegExp(`/turniri/${t.id}$`));
+  await page.getByRole("region", {name: "Prijave otvorene"}).getByRole("button", {name: "Prijavi se", exact: true}).click();
+  await page.getByRole("dialog", {name: "Sjedni za stol."}).getByRole("link", {name: "Prijavi se"}).click();
+  await expect(page).toHaveURL(new RegExp(`/login\\?next=%2Fturniri%2F${t.id}%3Fprijava%3D1$`));
+  expect((await logIn(page, world.accounts.noTeam.username, PASSWORD)).status()).toBe(200);
+
+  await expect(page).toHaveURL(new RegExp(`/turniri/${t.id}\\?prijava=1$`));
+  // the sign-up sheet (Bez.ekipe has no team yet: Nova ekipa)
+  const sheet = page.getByRole("dialog", {name: "Nova ekipa"});
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", {name: "Zatvori"}).click();
+  await expect(sheet).toHaveCount(0);
+  const back = page.getByRole("button", {name: "Natrag"});
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/turniri/${t.id}$`));
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\/turniri\/nadolazeci$/);
+  expect(await whoIsLoggedIn(page)).toBe(world.accounts.noTeam.username);
+  await healthy(page);
+});
+
+
+// Treseta's own (BELA_SYNC.md · Gost i poziv with the league public): the guest's Liga tab opens Ukupni poredak, the
+// league's season table that Treseta keeps public, and shows Raspored, Dnevni poredak and Rejting locked; a locked tile
+// opens "Sjedni za stol.", whose Prijavi se and Registriraj se come back to that page.
+test("a guest's Liga on Početna opens Ukupni poredak and keeps the other league pages locked behind Sjedni za stol.", async ({as, healthy}) => {
+  const page = await as("guest");
+  await page.goto("/");
+  await page.getByRole("tablist", {name: "Početna"}).getByRole("tab", {name: /Liga/}).click();
+  const menu = page.getByRole("navigation", {name: "Izbornik"});
+  for (const locked of ["Raspored", "Dnevni poredak", "Rejting"]) {
+    await expect(menu.getByRole("button", {name: `${locked} (samo s računom)`})).toBeVisible();
+  }
+  await menu.getByRole("button", {name: "Rejting (samo s računom)"}).click();
+  const sheet = page.getByRole("dialog", {name: "Sjedni za stol."});
+  await expect(sheet).toContainText("Ovo vide samo igrači s računom.");
+  await expect(sheet.getByRole("link", {name: "Prijavi se"})).toHaveAttribute("href", "/login?next=%2Fratings");
+  await expect(sheet.getByRole("link", {name: "Registriraj se"})).toHaveAttribute("href", "/signup?next=%2Fratings");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+
+  await menu.getByRole("link", {name: "Ukupni poredak"}).click();
+  await expect(page).toHaveURL(/\/league\/(\d+|current)\/standings$/);
+  // the phone's season table: its podium, no lock or sheet
+  await expect(page.getByRole("heading", {name: "Ukupni poredak", level: 1})).toBeVisible();
+  await expect(page.getByRole("list", {name: "Prva tri mjesta"}).getByRole("listitem")).toHaveCount(3);
   await healthy(page);
 });

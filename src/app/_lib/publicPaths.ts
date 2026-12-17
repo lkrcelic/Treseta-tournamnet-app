@@ -12,16 +12,23 @@ export function isPublicTournamentPath(path: string): boolean {
   return /^\/turniri(\/uzivo|\/nadolazeci|\/zavrseni|\/\d+(\/poredak|\/ekipe)?)?\/?$/.test(path);
 }
 
-// Pages that work without logging in (the client's session check doesn't send these to /login): Prijava,
-// Registracija, a league's season table, Burza's list and ads, and the tournaments
+// Pages that work without logging in (the client's session check doesn't send these to /login): Početna (a guest's,
+// "Gost i poziv" G1, G2), Prijava, Registracija, a league's season table, Burza's list and ads, and the tournaments
 export function isPublicPagePath(path: string): boolean {
   return (
+    path === "/" ||
     path.startsWith("/login") ||
     path.startsWith("/signup") ||
     /^\/league\/(\d+|current)\/standings\/?$/.test(path) ||
     isPublicBurzaPath(path) ||
     isPublicTournamentPath(path)
   );
+}
+
+// Prijava or Registracija that comes back to next after logging in ("/login?next=%2Fratings"); "/" needs no next
+export function authHref(page: "/login" | "/signup", next: string | null | undefined): string {
+  const back = safeNextPath(next);
+  return back && back !== "/" ? `${page}?next=${encodeURIComponent(back)}` : page;
 }
 
 // two made-up origins: a path stays on whichever one it is read against, while an address of another site, even one of

@@ -4,13 +4,14 @@ import {verifyCookie} from "@/app/_lib/service/auth/signCookie";
 // The middleware's page gate, kept apart from middleware.ts so it can be tested without Next's request objects
 
 // Paths the middleware lets through without a login: the API (each route checks the login itself with requireUser),
-// Prijava and Registracija, the season table of any league, Burza igrača's ads, the tournaments, Next's own files, the
-// app manifest and icons (read by the browser before anyone logs in) and images
+// Prijava and Registracija, Početna (a guest's), the season table of any league, Burza igrača's ads, the tournaments,
+// Next's own files, the app manifest and icons (read by the browser before anyone logs in) and images
 export function isOpenPath(path: string): boolean {
   return (
     path.startsWith("/api") ||
     path.startsWith("/login") ||
     path.startsWith("/signup") ||
+    path === "/" ||
     /^\/league\/(\d+|current)\/standings\/?$/.test(path) ||
     isPublicBurzaPath(path) ||
     isPublicTournamentPath(path) ||
@@ -35,10 +36,11 @@ export async function hasLoginCookie(cookies: {password?: string; google?: strin
   return isPlausibleGoogleToken(cookies.google);
 }
 
-// The login page; someone opening a Burza form comes back to it after logging in
+// The login page; someone opening a page that needs a login (a Burza form, Rejting, a shared link) comes back to it
+// after logging in
 export function loginUrl(requestUrl: string): URL {
   const requested = new URL(requestUrl);
   const url = new URL("/login", requested);
-  if (requested.pathname.startsWith("/burza")) url.searchParams.set("next", requested.pathname + requested.search);
+  url.searchParams.set("next", requested.pathname + requested.search);
   return url;
 }

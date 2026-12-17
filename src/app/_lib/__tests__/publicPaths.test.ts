@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {safeNextPath} from "@/app/_lib/publicPaths";
+import {authHref, safeNextPath} from "@/app/_lib/publicPaths";
 
 // Where Prijava and Registracija go after logging in (?next=): only a page of this app, never another site, read the way
 // the browser will read the address. The browser drops tabs and line breaks from an address and reads "\" as "/", so
@@ -49,4 +49,12 @@ test("whatever comes back stays on this app in the browser", () => {
     const back = safeNextPath(next);
     if (back != null) assert.equal(lands(back), BASE, `${JSON.stringify(next)} → ${JSON.stringify(back)}`);
   }
+});
+
+test("Prijava and Registracija carry only such a page in ?next=, and none for Početna", () => {
+  assert.equal(authHref("/login", "/burza/novi/dostupan"), "/login?next=%2Fburza%2Fnovi%2Fdostupan");
+  assert.equal(authHref("/signup", "/turniri/6?prijava=1"), "/signup?next=%2Fturniri%2F6%3Fprijava%3D1");
+  assert.equal(authHref("/login", "/"), "/login");
+  assert.equal(authHref("/login", "/\t/evil.example"), "/login");
+  assert.equal(authHref("/login", null), "/login");
 });

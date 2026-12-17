@@ -96,7 +96,7 @@ changes (`179096c7`, `301a5f6b`) are Not copied. Treseta's own routine reads Bel
 
 | Phase | State |
 | --- | --- |
-| 1 | started 17 Dec 2026 |
+| 1 | done 17 Dec 2026 (Gost i poziv, the league public) |
 | 2 | – |
 | 3 | – |
 | 4 | – |

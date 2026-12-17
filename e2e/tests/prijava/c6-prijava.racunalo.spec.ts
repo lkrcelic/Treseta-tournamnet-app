@@ -25,10 +25,32 @@ test("on the computer, logging in opens Početna with the player in the menu, an
   await expect(page.getByRole("heading", {name: "Prijava", exact: true})).toBeVisible();
   expect(await whoIsLoggedIn(page)).toBeNull();
 
-  // Moj profil needs a login; Treseta's Prijava has no way back to it (Bela's ?next= came with Gost i poziv, not
-  // copied: BELA_SYNC.md · Not copied from Bela)
+  // Moj profil needs a login, and Prijava keeps the way back to it
   await page.goto("/profile");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
   await expect(page.getByRole("heading", {name: "Prijava", exact: true})).toBeVisible();
+  await healthy(page);
+});
+
+// Treseta's own (BELA_SYNC.md · Gost i poziv with the league public): the guest's menu on the computer opens Ukupni
+// poredak and shows Dnevni poredak, Rejting and Raspored locked; a locked item opens "Sjedni za stol.", back to that page.
+test("a guest's menu on the computer opens Ukupni poredak and keeps the other league pages locked behind Sjedni za stol.", async ({as, healthy}) => {
+  const page = await as("guest");
+  await page.goto("/turniri");
+  await page.getByRole("button", {name: "Izbornik"}).click();
+  for (const locked of ["Dnevni poredak", "Rejting", "Raspored"]) {
+    await expect(page.getByRole("button", {name: `${locked} (samo s računom)`})).toBeVisible();
+  }
+  await page.getByRole("button", {name: "Raspored (samo s računom)"}).click();
+  const sheet = page.getByRole("dialog", {name: "Sjedni za stol."});
+  await expect(sheet.getByRole("link", {name: "Prijavi se"})).toHaveAttribute("href", "/login?next=%2Fraspored");
+  await sheet.getByRole("link", {name: "Prijavi se"}).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Fraspored$/);
+
+  await page.goto("/turniri");
+  await page.getByRole("button", {name: "Izbornik"}).click();
+  await page.getByRole("link", {name: "Ukupni poredak"}).click();
+  await expect(page).toHaveURL(/\/league\/(\d+|current)\/standings$/);
+  await expect(page.getByRole("table", {name: /Ukupni poredak/})).toBeVisible();
   await healthy(page);
 });

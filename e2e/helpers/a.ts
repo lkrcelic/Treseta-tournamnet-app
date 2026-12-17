@@ -4,9 +4,8 @@
 //
 // Bela's section A (Bela f6c8af3) on Treseta: Treseta's pages (Lokacije, the hand's two steps Zvanja and Igra, the
 // conference and Podjela views of Upravljanje ligom, a tournament's Kolo with Vrati stol, Uredi ishod and Vrijeme kola),
-// its world (the "na prolaz" tournament where Bela has the one with hidden sign-ups) and its guest: without Bela's Gost
-// i poziv (BELA_SYNC.md · Not copied) a guest has no Početna, the league's season table is public, and only Burza's
-// pages send a guest to Prijava with ?next=.
+// its world (the "na prolaz" tournament where Bela has the one with hidden sign-ups) and its guest: Bela's Gost i poziv
+// (a guest's Početna, Prijava with ?next= from any page), with the league's season table public.
 //
 // Each test opens the page in a fresh logged-in context and checks that
 //   - it lands where it should: the page itself, or where it sends that role (a guest to Prijava, a player to Početna
@@ -25,7 +24,7 @@
 // (Sponzori, Ekipe and Igrači send whoever may not to Početna, DECISIONS #46; an admin screen on the phone tells
 // anyone who doesn't manage it "Ovo se uređuje na računalu.", #36; a table is the admin's scorepad, Pregled stola
 // for anyone else and the game for its own players, #60), publicPaths.ts (what a guest may open) and middleware.ts (a
-// guest is sent to Prijava, which comes back with ?next= from Burza only).
+// guest is sent to Prijava, which comes back with ?next=).
 import {appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync} from "node:fs";
 import {dirname, join} from "node:path";
 import type {Page, TestInfo} from "@playwright/test";
@@ -286,14 +285,7 @@ export function definePages(rows: Row[], device: Device) {
 
 function resolve(one: One, home: One): Outcome {
   if (one === "login") {
-    // Treseta's middleware (loginUrl) brings a guest back with ?next= from Burza's pages only (BELA_SYNC.md · Not
-    // copied, Gost i poziv)
-    const back = (path: string) => path.startsWith("/burza");
-    return {
-      title: "→ Prijava",
-      at: (_, path) => new RegExp(`^/login${back(path) ? `\\?next=${escape(encodeURIComponent(path))}` : ""}$`),
-      look: PRIJAVA,
-    };
+    return {title: "→ Prijava ?next=", at: (_, path) => new RegExp(`^/login\\?next=${escape(encodeURIComponent(path))}$`), look: PRIJAVA};
   }
   if (one === "home") {
     if (typeof home !== "object") throw new Error("Početna's own line must say what it shows");
@@ -403,11 +395,12 @@ const manageView = (view: string, label: string, admin: Expect): Row => ({
 
 export const PAGES: Row[] = [
   // Početna (page.tsx): a player's; on the phone an organizer opens on their Turniri and an admin on Večer lige
-  // (DECISIONS #59, #86); on the computer everyone logged in is welcomed by name. Treseta has no guest Početna (Gost i
-  // poziv isn't copied): a guest is sent to Prijava.
+  // (DECISIONS #59, #86); on the computer everyone logged in is welcomed by name; a guest gets the guest's Početna with
+  // Turniri · Liga (Gost i poziv)
   {
     route: "/",
     path: () => "/",
+    guest: shows({role: "tablist", name: "Početna"}),
     player: per(button("Moj profil"), h((ids) => `Dobrodošao, ${ids.firstName.player}`)),
     // the organizer's phone opens on their Turniri (Bela's 52ef6b3, on master since the sync of 17 Nov 2026)
     organizer: per(h("Turniri"), h((ids) => `Dobrodošao, ${ids.firstName.organizer}`)),

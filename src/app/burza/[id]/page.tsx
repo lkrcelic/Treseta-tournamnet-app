@@ -8,6 +8,7 @@ import {BurzaPost} from "@/app/_interfaces/burza";
 import {telHref, whatsappHref} from "@/app/_lib/phone";
 import {busyLine, postContact, postDetails, postHeadline, postTitle, timeAgo} from "@/app/_lib/ui/burza";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
+import useGuestSheet from "@/app/_store/guestSheetStore";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {buttonBase, Card, CenteredSpinner, DesktopShell, EmptyState, ErrorNote, IconCircleButton, Screen, SectionLabel, tabular, TopBar} from "@/app/_ui/sp";
 import CallRoundedIcon from "@mui/icons-material/CallRounded";
@@ -117,6 +118,9 @@ export default function BurzaPostPage() {
 
 function PostBody({post, desktop, closing, onClose, notice, error}: {post: BurzaPost; desktop: boolean; closing: boolean; onClose: () => void; notice: string | null; error: string | null}) {
   const details = postDetails(post);
+  const showGuestSheet = useGuestSheet((s) => s.show);
+  // "Sjedni za stol." with the way back to this ad, so the number is there right after logging in
+  const onSignIn = () => showGuestSheet(`/burza/${post.id}`);
   return (
     <>
       {post.closed && (
@@ -187,9 +191,8 @@ function PostBody({post, desktop, closing, onClose, notice, error}: {post: Burza
                 </ContactLink>
               </Box>
             )}
-            {/* Treseta has no guest sheet ("Gost i poziv" isn't copied): Prijava, as Prijavi se on a tournament */}
             {post.phone_hidden && (
-              <ContactLink href="/login" icon={<LockRoundedIcon />} primary>
+              <ContactLink onClick={onSignIn} icon={<LockRoundedIcon />} primary>
                 Prijavi se da vidiš broj
               </ContactLink>
             )}

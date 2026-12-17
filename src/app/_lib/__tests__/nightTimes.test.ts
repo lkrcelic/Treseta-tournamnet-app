@@ -29,6 +29,7 @@ import {
   ownTimeOf,
   playedNightRemovalText,
   sameLocation,
+  seasonGlance,
   suggestedNightDate,
   timeLabel,
 } from "../nights";
@@ -474,4 +475,16 @@ test("Uredi večer sets a night's own Broj kola beside its second place, and nul
     assert.deepEqual(updates[1].data, {start_time: undefined, rounds_per_night: null});
     assert.deepEqual([back?.rounds_per_night, back?.planned_rounds], [null, 3]);
   });
+});
+
+test("a guest's Liga: the season's next night, tonight included, and its number", () => {
+  const nights = [
+    {date: "2026-10-20", time: "19:00"},
+    {date: "2026-10-27", time: null},
+    {date: "2026-11-03", time: "19:30"},
+  ];
+  assert.deepEqual(seasonGlance(nights, "2026-10-27"), {label: "Večer 2 od 3", next: {date: "2026-10-27", time: null}});
+  assert.deepEqual(seasonGlance(nights, "2026-10-30"), {label: "Večer 3 od 3", next: {date: "2026-11-03", time: "19:30"}});
+  assert.deepEqual(seasonGlance(nights, "2026-11-04"), {label: "Sezona je završila", next: null});
+  assert.deepEqual(seasonGlance([], "2026-11-04"), {label: "Još nema večeri", next: null});
 });

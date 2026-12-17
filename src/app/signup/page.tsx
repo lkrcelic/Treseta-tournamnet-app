@@ -10,6 +10,8 @@ import ArrowBackRoundedIcon from "@mui/icons-material/ArrowBackRounded";
 import MailOutlineRoundedIcon from "@mui/icons-material/MailOutlineRounded";
 import {Box} from "@mui/material";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
+import {authHref, safeNextPath} from "@/app/_lib/publicPaths";
+import {useSearchParams} from "next/navigation";
 import {useEffect, useState} from "react";
 
 // Registracija: Google first, then the form. Google makes the player at once (googleAuth.ts) and the app then asks
@@ -20,7 +22,10 @@ export default function SignUp() {
   const isDesktop = useIsDesktop();
   const [created, setCreated] = useState(false);
   const [withEmail, setWithEmail] = useState(false);
-  const login = "/login";
+  // ?next=: the page a guest came from ("Sjedni za stol."). Google comes back to it logged in; the form passes it on to
+  // Prijava, which opens it after logging in.
+  const next = useSearchParams().get("next");
+  const login = authHref("/login", next);
 
   useEffect(() => {
     if (!created) return;
@@ -32,7 +37,7 @@ export default function SignUp() {
 
   const google = (
     <Box sx={{display: "flex", flexDirection: "column", gap: "8px"}}>
-      <GoogleLoginButton pill={isDesktop} label="Registriraj se s Googleom" />
+      <GoogleLoginButton pill={isDesktop} label="Registriraj se s Googleom" callbackUrl={safeNextPath(next) ?? "/"} />
       <Box component="p" sx={{m: 0, px: "8px", fontSize: 13, lineHeight: 1.4, color: color.muted, textAlign: "center", textWrap: "pretty"}}>
         Bez nove lozinke. Ime i email uzimamo s tvog Google računa.
       </Box>

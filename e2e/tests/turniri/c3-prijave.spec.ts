@@ -164,14 +164,20 @@ test("a tournament played \"na prolaz\" says so in its rules, with the player's 
   await healthy(page);
 });
 
-// Treseta's own (BELA_SYNC.md · Turniri): Bela opens its guest sheet "Sjedni za stol." here
-test("a guest's Prijavi se on a tournament's page goes to Prijava", async ({as, world, healthy}) => {
+// Gost i poziv (G3, G4): a guest's Prijavi se opens "Sjedni za stol.", whose Prijavi se and Registriraj se both carry
+// the way back to the sign-up
+test("a guest's Prijavi se on a tournament's page opens Sjedni za stol., which goes to Prijava with the way back", async ({as, world, healthy}) => {
   const {id, name} = world.tournaments.open;
   const page = await as("guest");
   await page.goto(`/turniri/${id}`);
   await expect(page.getByRole("heading", {name, level: 1})).toBeVisible();
   await page.getByRole("region", {name: "Prijave otvorene"}).getByRole("button", {name: "Prijavi se", exact: true}).click();
-  await expect(page).toHaveURL(/\/login$/);
+  const sheet = page.getByRole("dialog", {name: "Sjedni za stol."});
+  await expect(sheet).toContainText("Za prijavu na turnir treba ti račun.");
+  const back = encodeURIComponent(`/turniri/${id}?prijava=1`);
+  await expect(sheet.getByRole("link", {name: "Registriraj se"})).toHaveAttribute("href", `/signup?next=${back}`);
+  await sheet.getByRole("link", {name: "Prijavi se"}).click();
+  await expect(page).toHaveURL(new RegExp(`/login\\?next=${back.replace(/[.?]/g, "\\$&")}$`));
   await expect(page.getByRole("heading", {name: "Prijava", exact: true})).toBeVisible();
   await healthy(page);
 });
