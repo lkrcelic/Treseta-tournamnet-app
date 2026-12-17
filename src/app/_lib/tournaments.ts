@@ -574,6 +574,28 @@ function placesLabel(n: number): string {
   return `prvih ${n} mjesta`;
 }
 
+// The form's one field per place (DECISIONS 164) and the two columns it is stored in: the first line is the prize
+// (VarChar 100), the other lines the description (VarChar 200). Empty lines go; a saved place reads back as one text.
+export const PRIZE_FIRST_LINE_MAX = 100;
+export const PRIZE_REST_MAX = 200;
+
+export function prizeText(p: Pick<Prize, "prize" | "description">): string {
+  return [p.prize, p.description].map((t) => t.trim()).filter(Boolean).join("\n");
+}
+
+export function prizeOfText(text: string): {prize: string; description: string} {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  return {prize: lines[0] ?? "", description: lines.slice(1).join("\n")};
+}
+
+// What is wrong with one place's field, in the form's words; null when it fits the columns
+export function prizeTextError(text: string, place: number): string | null {
+  const p = prizeOfText(text);
+  if (p.prize.length > PRIZE_FIRST_LINE_MAX) return `${place}. mjesto: prvi red može imati najviše ${PRIZE_FIRST_LINE_MAX} znakova.`;
+  if (p.description.length > PRIZE_REST_MAX) return `${place}. mjesto: nagrade ispod prvog reda mogu imati najviše ${PRIZE_REST_MAX} znakova.`;
+  return null;
+}
+
 // One place's prizes, one per line of the open Nagrade card: the prize and its description, split where the organizer
 // listed several (a new line, a comma, ";" or "+"), each without a leading "i" / "+" and with a capital first letter.
 // A decimal comma between digits ("150,50 €", "1,5 kg") is part of the number, not a split.

@@ -328,6 +328,7 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | --- | --- | --- |
 | Početna i traka organizatora na mobitelu (52ef6b3) | organizator | `turniri/c7-svoj-turnir.spec.ts` › Početna otvara organizatorov mobitel na njegovim Turnirima, ispod trake samo s… |
 | Novi turnir | organizator | `turniri/c7-svoj-turnir.spec.ts` › organizator s Novi turnir radi turnir, i turnir je njegov |
+| Nagrade: jedno polje po mjestu, svaka nagrada u svoj red (Enter), kartica Nagrade jedna ispod druge (DECISIONS 163, 164) | organizator | `turniri/c7-svoj-turnir.spec.ts` › organizator upisuje nagrade u jedno polje, svaku u svoj red, i kartica Nagrade… |
 | Podaci · Spremi promjene (svoj turnir) | organizator | `turniri/c7-svoj-turnir.spec.ts` › organizator mijenja svoj turnir u Podacima, a Spremi promjene… |
 | Podaci bez Pušačkih stolova; Spremi promjene ne dira stolove sa Skice kola (DECISIONS 127) | organizator | `turniri/c7-svoj-turnir.spec.ts` › Podaci više nemaju Pušačke stolove, a Spremi promjene ne dira… |
 | Prijave otvorene / zatvorene, Dodaj ekipu | organizator | `turniri/c7-svoj-turnir.spec.ts` › organizator zatvara i ponovno otvara prijave i dodaje ekipu s Dodaj ekipu |

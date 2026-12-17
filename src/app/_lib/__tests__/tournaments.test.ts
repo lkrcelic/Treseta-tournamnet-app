@@ -19,6 +19,9 @@ import {
   liveKolo,
   opponentsOf,
   prizeItems,
+  prizeOfText,
+  prizeText,
+  prizeTextError,
   prizeSummary,
   rankTeams,
   repechageRow,
@@ -853,4 +856,24 @@ test("the Turniri card shows a tournament being played only to a team still wait
   // a guest, or a team on the waiting list, and nothing coming up: no card
   assert.equal(turniriTopTournament([{...live, me: null}], today), null);
   assert.equal(turniriTopTournament([{...live, me: {...me, status: "WAITING" as const}}], today), null);
+});
+
+// Nagrade in the form: one field per place, stored as the prize (first line) and the description (the rest; DECISIONS 164)
+test("a place's one prize field keeps its first line as the prize and the other lines as the description", () => {
+  assert.deepEqual(prizeOfText("300 €\nPehar\r\n\n  Pršut iz Drniša  \n"), {prize: "300 €", description: "Pehar\nPršut iz Drniša"});
+  assert.deepEqual(prizeOfText("\n\nPehar"), {prize: "Pehar", description: ""});
+  assert.deepEqual(prizeOfText("  \n "), {prize: "", description: ""});
+});
+
+test("a saved place reads back into the form as one text, a line per prize", () => {
+  assert.equal(prizeText({prize: "200 €", description: "i pehar"}), "200 €\ni pehar");
+  assert.equal(prizeText({prize: "Pršut", description: ""}), "Pršut");
+  const text = "300 €\nPehar\nMedalje";
+  assert.equal(prizeText(prizeOfText(text)), text);
+});
+
+test("a place's field fits the columns: the first line up to 100 characters, the rest up to 200", () => {
+  assert.equal(prizeTextError("a".repeat(100) + "\n" + "b".repeat(200), 1), null);
+  assert.equal(prizeTextError("a".repeat(101), 2), "2. mjesto: prvi red može imati najviše 100 znakova.");
+  assert.equal(prizeTextError("Pehar\n" + "b".repeat(201), 3), "3. mjesto: nagrade ispod prvog reda mogu imati najviše 200 znakova.");
 });

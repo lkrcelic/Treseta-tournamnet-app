@@ -352,35 +352,32 @@ export function PrizesCard({prizes, startsOpen = false}: {prizes: TournamentPriz
   );
 }
 
-// One place's prizes, one under the other (prizeItems): the prizes bold, what the description adds below them. A place
-// with more than one prize gets a dot before each, so the list reads as a list on the phone.
+// One place's prizes, one under the other (prizeItems), all in the same black text. A place with more than one prize
+// gets a dot before each, so the list reads as a list on the phone.
 function PrizeList({prize, description}: {prize: string; description: string}) {
-  const main = prizeItems({prize, description: ""});
-  const extra = prizeItems({prize: "", description});
-  const dots = main.length + extra.length > 1;
-  const row = (text: string, strong: boolean, k: string) => (
-    <Box
-      component="li"
-      key={k}
-      sx={{
-        display: "flex",
-        alignItems: "baseline",
-        gap: "8px",
-        fontSize: strong ? 15 : 14,
-        fontWeight: strong ? 700 : 500,
-        lineHeight: "22px",
-        color: strong ? color.ink : color.ink2,
-        overflowWrap: "anywhere",
-        ...(dots && {"&::before": {content: '""', flex: "none", width: 6, height: 6, borderRadius: "50%", background: "currentColor", opacity: 0.55, transform: "translateY(-2px)"}}),
-      }}
-    >
-      {text}
-    </Box>
-  );
+  const items = prizeItems({prize, description});
+  const dots = items.length > 1;
   return (
     <Box component="ul" sx={{flex: 1, minWidth: 0, listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
-      {main.map((t, j) => row(t, true, `m${j}`))}
-      {extra.map((t, j) => row(t, false, `e${j}`))}
+      {items.map((text, j) => (
+        <Box
+          component="li"
+          key={j}
+          sx={{
+            display: "flex",
+            alignItems: "baseline",
+            gap: "8px",
+            fontSize: 15,
+            fontWeight: 600,
+            lineHeight: "22px",
+            color: color.ink,
+            overflowWrap: "anywhere",
+            ...(dots && {"&::before": {content: '""', flex: "none", width: 6, height: 6, borderRadius: "50%", background: "currentColor", transform: "translateY(-2px)"}}),
+          }}
+        >
+          {text}
+        </Box>
+      ))}
     </Box>
   );
 }

@@ -84,6 +84,61 @@ test("the organizer makes a tournament with Novi turnir, and it is theirs", asyn
   }
 });
 
+// Nagrade (DECISIONS 163, 164): one field per place, Enter starts the next prize on a new line, a long line wraps
+// instead of scrolling sideways; the first line is stored as the prize, the rest as the description, and the
+// tournament's Nagrade card lists every prize on its own line
+test("the organizer types the prizes into one field, one per line, and the Nagrade card lists them one under another", async ({as, db, healthy}) => {
+  await removeOwnTournaments(db);
+  try {
+    const name = `${OWN_PREFIX}Turnir s nagradama`;
+    const page = await as("organizer");
+    await page.goto("/turniri/upravljanje");
+    await page.getByRole("button", {name: "Novi turnir"}).click();
+    await page.getByRole("textbox", {name: "Naziv turnira"}).fill(name);
+    await page.getByRole("textbox", {name: "Datum"}).fill(todayInZagreb(new Date(Date.now() + 30 * 24 * 60 * 60_000)));
+    await page.getByLabel("Okupljanje", {exact: true}).fill("17:30");
+    await page.getByLabel("Početak", {exact: true}).fill("18:00");
+    await page.getByRole("textbox", {name: "Telefon organizatora *"}).fill("+385 91 000 0003");
+
+    // one field for the place, no second one
+    await expect(page.getByRole("textbox", {name: /^1\. mjesto/})).toHaveCount(1);
+    const first = page.getByRole("textbox", {name: "1. mjesto · nagrade"});
+    await first.click();
+    await page.keyboard.type("300 €");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Pehar");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Pršut iz Drniša i dvije boce domaćeg vina iz podruma");
+    await expect(first).toHaveValue("300 €\nPehar\nPršut iz Drniša i dvije boce domaćeg vina iz podruma");
+    // the long line wraps: nothing to scroll sideways
+    expect(await first.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.getByRole("button", {name: "Dodaj nagradu"}).click();
+    await page.getByRole("textbox", {name: "2. mjesto · nagrade"}).fill("150 €");
+    await page.getByRole("button", {name: "Kreiraj turnir"}).click();
+
+    await expect(page).toHaveURL(/\/turniri\/\d+\/upravljanje\?view=prijave$/);
+    const id = Number(new URL(page.url()).pathname.split("/")[2]);
+    const prizes = await db.tournamentPrize.findMany({where: {tournament_id: id}, orderBy: {place: "asc"}});
+    expect(prizes.map((p) => [p.place, p.prize, p.description])).toEqual([
+      [1, "300 €", "Pehar\nPršut iz Drniša i dvije boce domaćeg vina iz podruma"],
+      [2, "150 €", ""],
+    ]);
+
+    await page.goto(`/turniri/${id}`);
+    const card = page.getByRole("region", {name: "Nagrade"});
+    await card.getByRole("button", {name: /^Nagrade/}).click();
+    await expect(card.getByRole("listitem", {name: "1. mjesto"}).getByRole("listitem")).toHaveText(["300 €", "Pehar", "Pršut iz Drniša i dvije boce domaćeg vina iz podruma"]);
+    await expect(card.getByRole("listitem", {name: "2. mjesto"}).getByRole("listitem")).toHaveText(["150 €"]);
+
+    // Podaci reads the place back into its one field, a line per prize
+    await page.goto(`/turniri/${id}/upravljanje?view=podaci`);
+    await expect(page.getByRole("textbox", {name: "1. mjesto · nagrade"})).toHaveValue("300 €\nPehar\nPršut iz Drniša i dvije boce domaćeg vina iz podruma");
+    await healthy(page);
+  } finally {
+    await removeOwnTournaments(db);
+  }
+});
+
 test("the organizer changes their tournament in Podaci (Lokacija, Kotizacija, Igra se do, Kraj partije), and Spremi promjene saves it", async ({as, db, world, healthy}) => {
   const id = world.tournaments.organizer.id;
   const before = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
