@@ -42,7 +42,7 @@ async function expectInView(pin: Locator, controls: Locator) {
     .toBe(true);
 }
 
-test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, koju otvara bez prijave", async ({as, healthy}) => {
+test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, koju otvara bez prijave, i Pitanja s imenom i brojem admina", async ({as, healthy}) => {
   const page = await as("player");
   await page.goto("/zajednica");
   const rows = page.getByRole("navigation", {name: "Zajednica"});
@@ -50,6 +50,7 @@ test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, 
   await expect(rows.getByRole("link", {name: /^Ekipe/})).toHaveAttribute("href", "/teams");
   await expect(rows.getByRole("link", {name: /^Rejting/})).toHaveAttribute("href", "/ratings");
   await expect(rows.getByRole("link", {name: /^Karta/})).toHaveAttribute("href", "/zajednica/karta");
+  await expect(page.getByRole("region", {name: "Pitanja"}).getByRole("button", {name: /^Pitanja/})).toBeVisible();
   await healthy(page);
 
   // a guest: no Igrači, Ekipe or Rejting (their pages need a login); Karta opens without one (a public page)
@@ -58,6 +59,21 @@ test("Zajednica: igrač ima Igrače, Ekipe, Rejting i Kartu, a gost samo Kartu, 
   const hub = guest.getByRole("navigation", {name: "Zajednica"});
   await expect(hub.getByRole("link", {name: /^Karta/})).toBeVisible();
   for (const name of [/^Igrači/, /^Ekipe/, /^Rejting/]) await expect(hub.getByRole("link", {name})).toHaveCount(0);
+  // Pitanja, for everyone: closed until tapped, then the admin's name and number to call or write on WhatsApp
+  const questions = guest.getByRole("region", {name: "Pitanja"});
+  const toggle = questions.getByRole("button", {name: /^Pitanja/});
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(questions.getByText("Lovro Krčelić")).toHaveCount(0);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(questions.getByText("Za sve upite pošaljite WhatsApp poruku ili nazovite.")).toBeVisible();
+  await expect(questions.getByText("Lovro Krčelić")).toBeVisible();
+  await expect(questions.getByText("+385 99 571 3133")).toBeVisible();
+  await expect(questions.getByRole("link", {name: "Nazovi"})).toHaveAttribute("href", "tel:+385995713133");
+  await expect(questions.getByRole("link", {name: "WhatsApp"})).toHaveAttribute("href", "https://wa.me/385995713133");
+  await toggle.click();
+  await expect(questions.getByText("Lovro Krčelić")).toHaveCount(0);
+
   await hub.getByRole("link", {name: /^Karta/}).click();
   await expect(guest).toHaveURL(/\/zajednica\/karta$/);
   await expect(guest.getByRole("button", {name: /^Caffe bar Pitanik, /})).toBeVisible();

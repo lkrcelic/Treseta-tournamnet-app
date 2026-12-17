@@ -6,6 +6,7 @@ import {useMyRating} from "@/app/_hooks/useRatings";
 import {useAllComplaints, useMyComplaints} from "@/app/_hooks/useZalbe";
 import {waitingCount, zajednicaRow} from "@/app/_lib/zalbe/rules";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
+import {telHref, whatsappHref} from "@/app/_lib/phone";
 import useAuthStore from "@/app/_store/authStore";
 import {color, tint} from "@/app/_styles/tokens";
 import {PlayerTabPage} from "@/app/_ui/shell/PlayerTabPage";
@@ -13,18 +14,23 @@ import {buttonBase, Card} from "@/app/_ui/sp";
 import {CountBadge} from "@/app/_ui/zalbe/ZalbeParts";
 import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
+import CallRoundedIcon from "@mui/icons-material/CallRounded";
+import ChatRoundedIcon from "@mui/icons-material/ChatRounded";
 import ChevronRightRoundedIcon from "@mui/icons-material/ChevronRightRounded";
+import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
+import HelpOutlineRoundedIcon from "@mui/icons-material/HelpOutlineRounded";
 import LeaderboardOutlinedIcon from "@mui/icons-material/LeaderboardOutlined";
 import PersonOutlineRoundedIcon from "@mui/icons-material/PersonOutlineRounded";
 import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import {Box} from "@mui/material";
-import React, {useState} from "react";
+import React, {useId, useState} from "react";
 
 // Zajednica, the player's fourth tab on the phone ("Belatronika — navigacija" ZajE, REDESIGN_PLAN.md package 4): only a
 // way to the community's pages, nothing counted (answer 12). Burza igrača as the main card, then the rows: Igrači and
 // Ekipe (to read, for a signed-in player: DECISIONS 114), Rejting (a signed-in player's), Karta (everyone) and, last,
-// Knjiga žalbi (a signed-in player's, DECISIONS 167: the one row with a count, of the admin's new answers). Public.
+// Knjiga žalbi (a signed-in player's, DECISIONS 167: the one row with a count, of the admin's new answers). Under them
+// Pitanja (everyone): a card that opens to the admin's name and number, to call or write on WhatsApp. Public.
 // The computer goes to its Burza igrača.
 export default function ZajednicaPage() {
   const router = useTransitionRouter();
@@ -59,6 +65,8 @@ export default function ZajednicaPage() {
         {signedIn && <ComplaintsRow />}
       </Card>
 
+      <QuestionsCard />
+
       <KindPicker
         open={picking}
         onClose={() => setPicking(false)}
@@ -87,6 +95,67 @@ const burzaButton = {
   fontWeight: 700,
   textDecoration: "none",
 } as const;
+
+// who answers the questions (the user, 17.12.)
+const QUESTIONS_CONTACT = {name: "Lovro Krčelić", phone: "+385 99 571 3133"};
+
+// Pitanja: closed, a row like the card's above with a chevron; open, the line, the name and the number, and Nazovi /
+// WhatsApp like the tournament organizer's card (DayParts OrganizerCard)
+function QuestionsCard() {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const link = {...buttonBase, flex: 1, height: 46, borderRadius: "14px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", fontSize: 15, fontWeight: 700, textDecoration: "none", "& svg": {fontSize: 20}} as const;
+  return (
+    <Card component="section" aria-label="Pitanja" sx={{p: 0, overflow: "hidden"}}>
+      <Box
+        component="button"
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((o) => !o)}
+        sx={{...buttonBase, width: "100%", display: "flex", alignItems: "center", gap: "12px", p: "11px 16px", textAlign: "left", color: color.ink}}
+      >
+        <Box component="span" aria-hidden sx={{width: 40, height: 40, flex: "none", borderRadius: "12px", background: color.cream, color: color.navy, display: "flex", alignItems: "center", justifyContent: "center", "& svg": {fontSize: 22}}}>
+          <HelpOutlineRoundedIcon />
+        </Box>
+        <Box component="span" sx={{flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px"}}>
+          <Box component="strong" sx={{fontSize: 15, fontWeight: 700}}>
+            Pitanja
+          </Box>
+          <Box component="span" sx={{fontSize: 13, color: color.muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"}}>
+            Kome se javiti za sve upite
+          </Box>
+        </Box>
+        <ExpandMoreRoundedIcon aria-hidden sx={{fontSize: 22, color: color.faint, transition: "transform .2s", transform: open ? "rotate(180deg)" : "none"}} />
+      </Box>
+      {open && (
+        <Box id={panelId} sx={{p: "4px 16px 16px", display: "flex", flexDirection: "column", gap: "12px"}}>
+          <Box component="p" sx={{m: 0, fontSize: 15, lineHeight: 1.4, color: color.ink2, textWrap: "pretty"}}>
+            Za sve upite pošaljite WhatsApp poruku ili nazovite.
+          </Box>
+          <Box sx={{display: "flex", flexDirection: "column"}}>
+            <Box component="span" sx={{fontSize: 15, fontWeight: 700}}>
+              {QUESTIONS_CONTACT.name}
+            </Box>
+            <Box component="span" sx={{fontSize: 14, color: color.ink2}}>
+              {QUESTIONS_CONTACT.phone}
+            </Box>
+          </Box>
+          <Box sx={{display: "flex", gap: "8px"}}>
+            <Box component="a" href={telHref(QUESTIONS_CONTACT.phone)} sx={{...link, background: color.navy, color: color.white}}>
+              <CallRoundedIcon aria-hidden />
+              Nazovi
+            </Box>
+            <Box component="a" href={whatsappHref(QUESTIONS_CONTACT.phone)} target="_blank" rel="noopener noreferrer" sx={{...link, background: color.paper, color: color.navy}}>
+              <ChatRoundedIcon aria-hidden />
+              WhatsApp
+            </Box>
+          </Box>
+        </Box>
+      )}
+    </Card>
+  );
+}
 
 // Rejting with the player's place and rating (only a signed-in player's: Rejting needs a login)
 function RatingRow() {
