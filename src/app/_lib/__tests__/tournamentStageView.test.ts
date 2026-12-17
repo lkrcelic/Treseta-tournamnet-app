@@ -177,16 +177,33 @@ test("the teams of a table that didn't play it: Nedolazak's team that didn't com
   assert.deepEqual(absentOf({...x, attendance: "PRESENT"}), []);
 });
 
-test("the final standings with a finalist that didn't come: below the match for 3rd place; a finalist that played and went home keeps its place (DECISIONS 174)", () => {
+test("the final standings with a finalist that didn't come: 2nd, above the match for 3rd place; a finalist that played and went home keeps its place (DECISIONS 174)", () => {
   const es = ids.map((id) => entry(id, id === 2 || id === 3 || id === 4 ? {eliminatedKolo: 2, repechageFrom: 3} : id > 4 ? {eliminatedKolo: 2} : {}));
   const semis = [playoff(5, 1, 1, 4, 2, 1), playoff(5, 2, 2, 3, 0, 2)];
   // team 3 didn't come to the final: 1 won it 2 : 0 by Nedolazak; 4 beat 2 for 3rd place
   const noShow = [{...playoff(6, 1, 1, 3, 2, 0), absent: [3]}, playoff(6, 2, 4, 2, 1, 0, 1)];
-  assert.deepEqual(stageView(T, es, [...k1, ...k2, ...semis, ...noShow], 6, 12).finalPlaces!.slice(0, 4), [1, 4, 2, 3]);
+  assert.deepEqual(stageView(T, es, [...k1, ...k2, ...semis, ...noShow], 6, 12).finalPlaces!.slice(0, 4), [1, 3, 4, 2]);
   // the final played (3 beat 1), then 1 went home (out of the tournament now): still 2nd
   const played = [playoff(6, 1, 1, 3, 1, 2), playoff(6, 2, 4, 2, 1, 0, 1)];
   const gone = es.map((e) => (e.teamId === 1 ? {...e, outAfter: 2} : e));
   assert.deepEqual(stageView(T, gone, [...k1, ...k2, ...semis, ...played], 6, 12).finalPlaces!.slice(0, 4), [3, 1, 4, 2]);
+});
+
+test("the tables' teams that didn't play reach the final standings: a 1/4 finala's team that didn't come is the last of that round's losers (DECISIONS 174)", () => {
+  const T8 = {...NO_REPASAZ, playoff_size: 8, ...playoffDefaults(8), rounds: 2};
+  const es = ids.map((id) => entry(id));
+  const seeds = stageView(T8, es, [...k1, ...k2], 2, 12).nextSeats!;
+  assert.equal(seeds.length, 8);
+  const [a, b, c, d, e, f, g, h] = seeds;
+  // the first team of every table wins: 1/4 finala, 1/2 finala, the final and the match for 3rd place
+  const quarter = [playoff(3, 1, a, h, 2, 0), playoff(3, 2, d, e, 2, 0), playoff(3, 3, c, f, 2, 0), playoff(3, 4, b, g, 2, 0)];
+  const rest = [playoff(4, 1, a, d, 2, 0), playoff(4, 2, c, b, 2, 0), playoff(5, 1, a, c, 2, 0), playoff(5, 2, d, b, 1, 0, 1)];
+  const played = stageView(T8, es, [...k1, ...k2, ...quarter, ...rest], 5, 12).finalPlaces!;
+  // the 1/4 finala's losers by seed: e (5th) first
+  assert.deepEqual(played.slice(0, 8), [a, c, d, b, e, f, g, h]);
+  // e didn't come to its table (Nedolazak): below f, g and h, who lost theirs at the table
+  const noShow = quarter.map((x) => (x.team2Id === e ? {...x, absent: [e]} : x));
+  assert.deepEqual(stageView(T8, es, [...k1, ...k2, ...noShow, ...rest], 5, 12).finalPlaces!.slice(0, 8), [a, c, d, b, f, g, h, e]);
 });
 
 test("the final not played yet: no final standings", () => {

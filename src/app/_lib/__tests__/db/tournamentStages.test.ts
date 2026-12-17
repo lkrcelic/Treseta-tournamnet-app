@@ -9,7 +9,7 @@ import {adminAddTeam} from "@/app/_lib/service/tournament/entries";
 import {adminSetActive, arrivalAction, excludeTeam, restoreTeam, STAGED_NO_JOINING, STAGED_NO_LEAVING, STAGED_PLAYOFF_STARTED} from "@/app/_lib/service/tournament/day";
 import {REPECHAGE_NOT_DROPPED} from "@/app/_lib/service/tournament/stages";
 import {loadSnapshot} from "@/app/_lib/service/tournament/load";
-import {setTableOutcome, skipDueTables} from "@/app/_lib/service/tournament/attendance";
+import {answerAttendance, setTableOutcome, skipDueTables} from "@/app/_lib/service/tournament/attendance";
 import {addCompetitionTable, editTablePair, PLAYOFF_PAIRS_FIXED} from "@/app/_lib/service/admin/tables";
 import {deleteHand, updateHand} from "@/app/_lib/service/admin/hands";
 import {createOngoingMatch} from "@/app/_lib/service/ongoingMatch/create";
@@ -20,13 +20,15 @@ import {GAME_MINUTES_DEFAULT} from "@/app/_lib/gameTime";
 
 // Švicarac + playoff played through the services against a real Postgres (DECISIONS 168; the rules in
 // FORMAT_TURNIRA_PLAN.md §4, §5, §10 and FORMAT_TURNIRA_FAZA2_PLAN.md §11). Every game is played with its hands, so a
-// correction goes through the admin scorepad's service. Three tournaments:
+// correction goes through the admin scorepad's service. Four tournaments:
 // - A: 12 teams, 4 Kolos, playoff 4 with a repasaž (4, 4 and 3 drop after Kolos 2, 3 and 4: 12 → 8 → 4 → 1), from
 //   Kolo 1 to the final: drops, Platili repasaž and its lock, a correction before Objavi, Obriši kolo, a team going
 //   home, the playoff to the majority of its games and the corrections it refuses.
 // - B: 3 teams (and one that never plays), 2 Kolos, playoff 4 without a repasaž, Automatska kola: the Swiss Kolos go
 //   out by themselves, the playoff's first round waits, free passes, the final's Nedolazak.
 // - C: 7 teams, 3 Kolos, playoff 4 with a repasaž: Glavna and Repasaž both odd share a mixed table.
+// - D: 8 teams, 2 Kolos, playoff 8 without a repasaž: seed 1 doesn't come to its 1/4 finala (Nedolazak), and the final
+//   standings read from the tables put it below the three that lost theirs at the table (DECISIONS 174).
 // Run with `npm run test:db` and DATABASE_URL on a throwaway database with the migrations applied (it adds its own
 // tournaments, teams and players and removes them afterwards). Never point it at production.
 
@@ -607,6 +609,38 @@ describe("B: 3 teams, 2 Kolos, playoff 4 without a repasaž, Automatska kola", (
     const done = await prisma.round.findUniqueOrThrow({where: {id: final.id}});
     assert.deepEqual([done.team1_wins, done.team2_wins, done.open], [3, 0, false]);
     assert.equal((await loadSnapshot(c.id, null))!.phase, "finished");
+  });
+});
+
+describe("D: 8 teams, 2 Kolos, playoff 8 without a repasaž: a team doesn't come to its 1/4 finala", () => {
+  let c: Ctx;
+
+  before(async () => {
+    c = await tournamentOf("D", 8, {rounds: 2, repechage: false, repechage_fee: 0, playoff_size: 8, playoff_best_of: [1, 1, 1], third_place_best_of: 1});
+  });
+
+  test("the final standings read from the tables: seed 1 doesn't come to its 1/4 finala and is below the three that lost theirs at the table (DECISIONS 174)", async () => {
+    await fixedKolo1(c);
+    await playKolo(c, 1);
+    await publishKolo(c.id, 2);
+    await playKolo(c, 2);
+    const seeds = await standingsOf(c, c.teams, 2);
+    await publishKolo(c.id, 3);
+    const quarter = await tablesOf(c, 3);
+    // seed 1's opponent says Ne, nisu došli at 7 minutes: seed 1 is out, its opponent goes on
+    const away = quarter.find((r) => r.team1_id === seeds[0] || r.team2_id === seeds[0])!;
+    const here = away.team1_id === seeds[0] ? away.team2_id : away.team1_id;
+    await prisma.round.update({where: {id: away.id}, data: {published_at: new Date(Date.now() - 7 * 60_000)}});
+    assert.equal(await answerAttendance(away.id, viewer(c, here), "NO_SHOW"), "NO_SHOW");
+    for (const r of quarter) if (r.id !== away.id) await playTable(c, r.id);
+    // the 1/2 finala, then the final and the match for 3rd place, go out by themselves
+    await playKolo(c, 4);
+    await playKolo(c, 5);
+    const lost = (r: {team1_id: number; team2_id: number; team1_wins: number; team2_wins: number}) => (r.team1_wins > r.team2_wins ? r.team2_id : r.team1_id);
+    const atTable = (await tablesOf(c, 3)).filter((r) => r.id !== away.id).map(lost).sort((a, b) => seeds.indexOf(a) - seeds.indexOf(b));
+    const a = await adminRead(c);
+    assert.equal(a.phase, "finished");
+    assert.deepEqual(a.results.stage!.final_places!.slice(4, 8), [...atTable, seeds[0]]);
   });
 });
 

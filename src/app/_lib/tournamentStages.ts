@@ -428,10 +428,11 @@ const realTeam = (id: number | null): id is number => id != null && !isByeTeam(i
 // from the final, 3rd and 4th from the match for 3rd place, then the teams out in each round before the semi-finals,
 // the later round first and by seed within it, then the rest in their order (Repasaž, then the teams that dropped
 // without one, the later first: DECISIONS 160).
-// A team that didn't play its table (the tables' `absent`) never ranks above a team that played that round: the 1/4
-// finala's losers at the table come before it, and a finalist that didn't come is below the match for 3rd place. A
-// team not seated in a round (out of the tournament before it) is placed with the round before, so below it too. A
-// team that played its table and went home afterwards keeps its place (DECISIONS 174).
+// A finalist is 2nd unless it won the final, also when it didn't come to the final or was out of the tournament before
+// it (the user, 17.12.: "ako ode finalist ostaje drugi"). Before the last round a team that didn't play its table (the
+// tables' `absent`) never ranks above a team that played that round: the 1/4 finala's losers at the table come before
+// it, and a team not seated in a round (out of the tournament before it) is placed with the round before. A team that
+// played its table and went home afterwards keeps its place (DECISIONS 174).
 export function finalPlaces(t: StageTournament, tables: PlayoffTable[], seeds: number[], rest: number[]): number[] | null {
   const rounds = playoffRoundCount(t);
   if (rounds === 0) return null;
@@ -441,16 +442,25 @@ export function finalPlaces(t: StageTournament, tables: PlayoffTable[], seeds: n
   const third = at(lastKolo, 2);
   const settled = (x: PlayoffTable | undefined) => x != null && (x.winner != null || [x.team1, x.team2].filter(realTeam).length < 2);
   if (!settled(final) || (third && !settled(third))) return null;
+  const winnerOf = (x: PlayoffTable) => {
+    const teams = [x.team1, x.team2].filter(realTeam);
+    return x.winner ?? (teams.length === 1 ? teams[0] : null);
+  };
   const sides = (x: PlayoffTable | undefined): number[] => {
     if (!x) return [];
     const teams = [x.team1, x.team2].filter(realTeam);
-    const winner = x.winner ?? (teams.length === 1 ? teams[0] : null);
+    const winner = winnerOf(x);
     return winner == null ? teams : [winner, ...teams.filter((id) => id !== winner)];
   };
+  // the finalists are the 1/2 finala's winners: one not seated at the final (out of the tournament before it, the
+  // other's free pass) is 2nd all the same
+  const finalists = tables.filter((x) => x.kolo === lastKolo - 1).map(winnerOf);
+  const finalSides = sides(final);
+  const unseated = finalists.filter((id): id is number => id != null && realTeam(id) && !finalSides.includes(id));
+  const order: number[] = [...finalSides, ...unseated, ...sides(third)];
   // the teams that didn't play last, keeping the order (Array.sort is stable)
   const absent = new Set(tables.flatMap((x) => x.absent ?? []));
   const outLast = (ids: number[]) => [...ids].sort((a, b) => Number(absent.has(a)) - Number(absent.has(b)));
-  const order: number[] = outLast([...sides(final), ...sides(third)]);
   const seedOf = (id: number) => {
     const i = seeds.indexOf(id);
     return i < 0 ? Infinity : i;

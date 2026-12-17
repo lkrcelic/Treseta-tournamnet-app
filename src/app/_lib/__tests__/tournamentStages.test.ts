@@ -603,7 +603,7 @@ test("final standings with a team out of the playoff before its last round: righ
   assert.deepEqual(finalPlaces(t, skipped, [1, 2, 3, 4], [5, 6]), [1, 4, 2, 3, 5, 6]);
 });
 
-test("final standings: a team that didn't play its table never ranks above a team that played that round; one that played and went home keeps its place (DECISIONS 174)", () => {
+test("final standings: before the last round a team that didn't play its table never ranks above a team that played that round; a finalist that didn't come to the final is 2nd; one that played and went home keeps its place (DECISIONS 174)", () => {
   // playoff 8: seed 3 doesn't come to its 1/4 finala, so 6 goes on; 3 is below 5, 7 and 8, who lost theirs at the table
   const t8 = T(2, 8);
   const quarter: PlayoffTable[] = [
@@ -620,7 +620,7 @@ test("final standings: a team that didn't play its table never ranks above a tea
   // all played at the table: the 1/4 finala's losers by seed
   const played = quarter.map((x) => ({...x, absent: undefined}));
   assert.deepEqual(finalPlaces(t8, played, range(1, 8), [9]), [1, 2, 4, 6, 3, 5, 7, 8, 9]);
-  // a finalist that doesn't come to the final: below the match for 3rd place, whose winner is 2nd
+  // a finalist that doesn't come to the final stays 2nd, above the match for 3rd place (the user, 17.12.)
   const t = T(2, 4);
   const final: PlayoffTable[] = [
     {kolo: 3, slot: 1, team1: 1, team2: 4, winner: 1},
@@ -628,14 +628,27 @@ test("final standings: a team that didn't play its table never ranks above a tea
     {kolo: 4, slot: 1, team1: 1, team2: 2, winner: 1, absent: [2]},
     {kolo: 4, slot: 2, team1: 4, team2: 3, winner: 3},
   ];
-  assert.deepEqual(finalPlaces(t, final, [1, 2, 3, 4], [5]), [1, 3, 4, 2, 5]);
+  assert.deepEqual(finalPlaces(t, final, [1, 2, 3, 4], [5]), [1, 2, 3, 4, 5]);
+  // the same when the seed 1 is the one that doesn't come
+  const otherAway = final.map((x) => (x.kolo === 4 && x.slot === 1 ? {...x, winner: 2, absent: [1]} : x));
+  assert.deepEqual(finalPlaces(t, otherAway, [1, 2, 3, 4], [5]), [2, 1, 3, 4, 5]);
   // the final played: its loser 2nd, whatever it does afterwards
   const finalPlayed = final.map((x) => ({...x, absent: undefined}));
   assert.deepEqual(finalPlaces(t, finalPlayed, [1, 2, 3, 4], [5]), [1, 2, 3, 4, 5]);
-  // a finalist the organizer took out before the final (a free pass for the other, nobody absent at a table): the
-  // same places as a finalist that didn't come
-  const freePass = finalPlayed.map((x) => (x.kolo === 4 && x.slot === 1 ? {...x, team2: BYE_TEAM_ID} : x));
-  assert.deepEqual(finalPlaces(t, freePass, [1, 2, 3, 4], [5]), [1, 3, 4, 2, 5]);
+});
+
+test("a finalist taken out before the final (not seated, the other's free pass) is still 2nd; a 1/2 finala's loser taken out before the match for 3rd place is 4th (DECISIONS 174)", () => {
+  const t = T(2, 4);
+  const semis: PlayoffTable[] = [
+    {kolo: 3, slot: 1, team1: 1, team2: 4, winner: 1},
+    {kolo: 3, slot: 2, team1: 2, team2: 3, winner: 2},
+  ];
+  // 2 won its 1/2 finala and was taken out: the final is 1's free pass, and 2 is never left out of the standings
+  const freePass: PlayoffTable[] = [...semis, {kolo: 4, slot: 1, team1: 1, team2: BYE_TEAM_ID, winner: 1}, {kolo: 4, slot: 2, team1: 4, team2: 3, winner: 3}];
+  assert.deepEqual(finalPlaces(t, freePass, [1, 2, 3, 4], [5]), [1, 2, 3, 4, 5]);
+  // 3 lost its 1/2 finala and was taken out: 4 is 3rd by its free pass
+  const thirdAlone: PlayoffTable[] = [...semis, {kolo: 4, slot: 1, team1: 1, team2: 2, winner: 1}, {kolo: 4, slot: 2, team1: 4, team2: BYE_TEAM_ID, winner: 4}];
+  assert.deepEqual(finalPlaces(t, thirdAlone, [1, 2, 3, 4], [5]), [1, 2, 4, 3, 5]);
 });
 
 test("playoff 16: after the semi-finals the quarter-finals' losers come before the 1/8 finals' losers", () => {
