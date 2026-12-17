@@ -86,12 +86,13 @@ routine flow (brought here by hand on 15 Nov 2026, so its commits came up empty 
 after `1ac528b`) and DECISIONS 102 (Otključaj partiju, brought by hand on 23 Nov 2026, so `05c6df9` came up empty).
 Decisions for Bela work that touches Treseta's differences before it comes over go here.
 
-**The player redesign (Bela's REDESIGN_PLAN.md, from `8a6a8ce2`, 28 Nov 2026) waits for a decision.** Its package 1
-puts a bottom bar Početna · Natjecanja · Blok · Zajednica on the player's phone, for guests too, with `/natjecanja`,
-`/blok` and `/zajednica` open without an account, and the later packages build Početna, Natjecanja, Zajednica, Karta
-and Bela blok (package 5, Bela's own scorepad for any game of bela, with migration `bela_blok`) on it. Not settled here:
-whether Treseta takes the redesign, what its Blok tab is (Bela blok scores Bela's game), and the guest's bar and
-pages (Gost i poziv isn't copied). The sync stops at `8a6a8ce2` until this section says.
+**The player redesign (Bela's REDESIGN_PLAN.md, from `8a6a8ce2`, 28 Nov 2026) comes over by hand, in phases**
+(decided 17 Dec 2026; [REDESIGN_SYNC_PLAN.md](REDESIGN_SYNC_PLAN.md)). Treseta takes the redesign. Its Blok is a
+Treseta blok: Bela blok's screens and data, scored by Treseta's rules (an Own version of Bela blok's rules). The guest
+gets what Bela's guest gets, so Gost i poziv comes over first (Phase 1), with Treseta's league still public. The
+phases are Gost i poziv, then `8a6a8ce2..411c5efb`, then `5bac4bb1..dbfc9eac` (Treseta blok), then
+`dbfc9eac..a50ad6ac`, then `a50ad6ac..c06f2cbe`. The nightly sync doesn't bring these commits over itself: it stops at
+the first Bela commit of the first phase that REDESIGN_SYNC_PLAN.md's Progress doesn't mark done, and reports it.
 
 **Playwright tests waiting for a Bela fix.** Some of the suite's tests (`e2e/`) are `test.fail()` with `// BUG: …`
 because a Bela fix hasn't reached Treseta's `master`. Once the fix is in the branch under test, the test passes and
@@ -249,7 +250,7 @@ The database part (the `Conference` table and `LeagueTeam.conference_id`) is und
 | `.claude/skills/testovi/SKILL.md`, `.claude/agents/e2e-reviewer.md` | Small edit (below) |
 | `rutine/` | Treseta only: `README.md` and `treseta-e2e-nightly.md`, the prompt of Treseta's nightly test run. Bela's `rutine/` is Not copied, so a Bela change to its `rutine/README.md` is dropped here |
 | `docs/arhiva/` | Treseta only: `TRANSITION_PLAN.md`, `CONFERENCES_PLAN.md`, `TOURNAMENTS_PLAN.md`, `ZVANJA_PLAN.md`, `ProcessFlow.md` and `Task.md`, moved there on 15 Nov 2026 as Bela did with its own; Bela's `docs/arhiva/` is Not copied |
-| `BELA_SYNC.md`, `LOCATIONS_PLAN.md`, `.env.example` | Treseta only |
+| `BELA_SYNC.md`, `LOCATIONS_PLAN.md`, `REDESIGN_SYNC_PLAN.md`, `.env.example` | Treseta only |
 | `e2e/seed/play.ts`, `e2e/seed/live.ts`, `e2e/seed/verify.ts` | Own version: the generator plays and checks Treseta's game (11 points, Kaput, zvanja 3 and 4, Custom and "s ovim dosta", 41/51, "na prolaz", bye and no-show 5 : 0, table wins by `winner_side`). A Bela change that isn't about Bela's game (a new scenario field, a faster write) is carried in |
 | `e2e/seed/scenarios/places.ts`, `e2e/local/env.e2e`, `e2e/sekcije/K.md`, `e2e/sekcije/L.md`, `e2e/helpers/k.ts`, `e2e/tests/liga/k-*.spec.ts`, `e2e/helpers/l.ts`, `e2e/tests/liga/l-*.spec.ts` | Treseta only: the places (Lokacije) the leagues and tournaments point at; the suite's made-up env (Treseta doesn't track `.env`); the conferences and places sections, and their tests (Bela has no conferences, and keeps one place per night as text) |
 | `e2e/seed/context.ts`, `e2e/seed/index.ts`, `e2e/seed/scenarios/*.ts` | Small edit: places in the catalog and made first; Treseta's league names, 45 minutes, `location_id`, `NO_SHOW_SCORE`, `BYE_MATCH_POINTS`, wins by `winner_side`, `score_threshold` and `match_end` on tournaments, and the "na prolaz" tournament where Bela has the one with hidden sign-ups (Sakrij broj prijava came with the sync of 17 Nov 2026; the world's tournaments send `hide_entries: false`, and none hides its count yet) |
