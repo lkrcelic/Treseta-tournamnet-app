@@ -5,7 +5,7 @@ import {MyMatch, MyResult, TournamentCard, TournamentDetail, TournamentEntryView
 import useAuthStore from "@/app/_store/authStore";
 import useGuestSheet from "@/app/_store/guestSheetStore";
 import {isSafeUrl, nightLabel} from "@/app/_lib/nights";
-import {daysUntilLabel, feeLabel, formatLabel, liveProgressLabel, prizeSummary, rulesLabel} from "@/app/_lib/tournaments";
+import {daysUntilLabel, feeLabel, formatLabel, liveProgressLabel, prizeSummary, rulesLabel, rulesChips} from "@/app/_lib/tournaments";
 import {teamInitial} from "@/app/_lib/ui/profiles";
 import {formatChange} from "@/app/_lib/ui/ratings";
 import {count, NOUN, plural} from "@/app/_lib/ui/text";
@@ -599,9 +599,7 @@ export function NextTournamentCard({t, arrival, invite = false}: {t: TournamentC
       <Box sx={{display: "flex", flexDirection: "column", gap: "4px"}}>
         <Box component="span" sx={{fontSize: 13, fontWeight: 700, color: color.cream}}>
           {formatLabel(t.rounds, t.matches_per_round)}
-          {t.declarations ? "" : " · bez zvanja"}
-          {t.score_threshold > 41 ? ` · do ${t.score_threshold}` : ""}
-          {t.match_end === "NA_PROLAZ" ? " · na prolaz" : ""}
+          {rulesChips(t)}
         </Box>
         <Box
           component={TransitionLink}

@@ -450,6 +450,13 @@ export function rulesLabel(declarations: boolean, threshold: number = MATCH_THRE
 
 export const matchEndLabel = (end: MatchEnd): string => (end === "NA_PROLAZ" ? "na prolaz" : "s ovim dosta");
 
+// A tournament's chips after its format on a card ("5 kola · bez zvanja · do 51 · na prolaz"): what differs from a
+// league night's match (zvanja, to 41, "s ovim dosta"), so the usual tournament says nothing more. Treseta's Igra se do
+// and Kraj partije (BELA_SYNC.md · Game rules); Bela's cards have only "bez zvanja"
+export function rulesChips(t: {declarations: boolean; score_threshold: number; match_end: MatchEnd}): string {
+  return `${t.declarations ? "" : " · bez zvanja"}${t.score_threshold > MATCH_THRESHOLD ? ` · do ${t.score_threshold}` : ""}${t.match_end === "NA_PROLAZ" ? " · na prolaz" : ""}`;
+}
+
 // The tournament form's grey note under Kraj partije
 export function matchEndNote(end: MatchEnd): string {
   return end === "NA_PROLAZ"

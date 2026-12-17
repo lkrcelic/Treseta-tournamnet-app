@@ -415,7 +415,7 @@ export const PAGES: Row[] = [
   // the player's tabs on the phone besides Početna (REDESIGN_PLAN.md package 1): public, like Početna, and the same for
   // every role; the computer has none and goes to its page for the same thing (Turniri, Početna, Burza igrača)
   {route: "/natjecanja", path: () => "/natjecanja", public: true, all: per(h("Natjecanja"), at("Turniri", () => /^\/turniri$/, h("Turniri")))},
-  {route: "/blok", path: () => "/blok", public: true, all: per(h("Tvoj bela blok"), "home")},
+  {route: "/blok", path: () => "/blok", public: true, all: per(h("Tvoj trešeta blok"), "home")},
   {route: "/zajednica", path: () => "/zajednica", public: true, all: per(h("Zajednica"), at("Burza igrača", () => /^\/burza$/, h("Burza igrača")))},
   // Karta (package 4): public, a map with the places; its title is for screen readers only (the canvas draws none)
   {route: "/zajednica/karta", path: () => "/zajednica/karta", public: true, all: per(shows({role: "heading", name: "Karta", hidden: true}), at("Burza igrača", () => /^\/burza$/, h("Burza igrača")))},

@@ -19,6 +19,7 @@ import {
   prizeSummary,
   rankTeams,
   rulesLabel,
+  rulesChips,
   typicalGameMinutes,
   gameLengthNote,
   screenKolo,
@@ -769,4 +770,12 @@ test("Uživo and Nadolazeći: the lists behind Početna's rows and their pages",
   assert.equal(liveDayLabel("2026-11-08", today), "08.11.2026");
   assert.equal(monthLabel("2026-11-22", today), "Studeni");
   assert.equal(monthLabel("2027-01-09", today), "Siječanj 2027");
+});
+
+test("a tournament card's chips name only what differs from a league match: bez zvanja, do 51, na prolaz", () => {
+  assert.equal(rulesChips({declarations: true, score_threshold: 41, match_end: "S_OVIM_DOSTA"}), "");
+  assert.equal(rulesChips({declarations: false, score_threshold: 41, match_end: "S_OVIM_DOSTA"}), " · bez zvanja");
+  assert.equal(rulesChips({declarations: true, score_threshold: 51, match_end: "S_OVIM_DOSTA"}), " · do 51");
+  assert.equal(rulesChips({declarations: true, score_threshold: 41, match_end: "NA_PROLAZ"}), " · na prolaz");
+  assert.equal(rulesChips({declarations: false, score_threshold: 51, match_end: "NA_PROLAZ"}), " · bez zvanja · do 51 · na prolaz");
 });

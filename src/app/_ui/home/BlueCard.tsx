@@ -10,7 +10,7 @@ import type {KoloTable, TournamentCard, TournamentResults} from "@/app/_interfac
 import {isByeTeam} from "@/app/_lib/bye";
 import {asksAdmin, leagueArrivalPhase} from "@/app/_lib/leagueArrival";
 import {nightLabel, nightTimeLabel} from "@/app/_lib/nights";
-import {formatLabel} from "@/app/_lib/tournaments";
+import {formatLabel, rulesChips} from "@/app/_lib/tournaments";
 import {blueTitle, isTableShape, lastTournamentTable, leagueCanLeave, leagueCardState, leagueLeaveSheet, leaguePlaceRow, leaveUnder, nextKoloOf, tournamentCanLeave, tournamentCardState, tournamentPlaceRow, type BlueKind, type BlueState, type PlaceRow} from "@/app/_lib/ui/blueCard";
 import {tableKolo} from "@/app/_lib/ui/livePanel";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
@@ -749,7 +749,7 @@ function TournamentTeamCard({
       title={title}
       date={<DateChip text={row ? nightLabel(t.date) : nightTimeLabel(t.date, t.start_time)} />}
       chevron
-      kindLine={`${formatLabel(t.rounds, t.matches_per_round)}${t.declarations ? "" : " · bez zvanja"}${t.score_threshold > 41 ? ` · do ${t.score_threshold}` : ""}${t.match_end === "NA_PROLAZ" ? " · na prolaz" : ""}`}
+      kindLine={`${formatLabel(t.rounds, t.matches_per_round)}${rulesChips(t)}`}
       name={t.name}
       nameHref={tournamentHref(t.id)}
       team={me.team_name}

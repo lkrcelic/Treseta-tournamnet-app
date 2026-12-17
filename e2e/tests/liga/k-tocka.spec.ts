@@ -4,6 +4,7 @@
 // teams' conference colors instead of green and red. The dot is named after its conference for screen readers.
 // Each test has its own league (helpers/k.ts) with Sjever (plava) and Jug (tirkizna) and tonight's Kolo published.
 import {LEAGUE_NAME, addConferences, escape, expect, expectDot, publishKolo, rgb, standingsRow, test} from "../../helpers/k";
+import {playLeagueTable, setNightRounds} from "../../helpers/leagueTable";
 
 test("each team's dot in its conference color shows on Ukupni poredak, Dnevni poredak and the Kolo's tables", async ({as, db, liga, healthy}) => {
   const conf = await addConferences(liga);
@@ -61,4 +62,47 @@ test("Započni igru on Početna shows the two teams' conference colors, the play
     }
     await healthy(page);
   }
+});
+
+// Treseta's own (BELA_SYNC.md · The player redesign): the league's Poredak i kola under Početna's blue box (Bela's
+// LeagueLivePanel) shows each team's conference dot on Ukupni poredak, Dnevni poredak and the Kolo's tables, as the
+// standings pages do
+test("Poredak i kola under Početna's blue box shows each team's dot in its conference color on Ukupni and Dnevni poredak and the Kolo's tables", async ({as, db, liga, healthy}) => {
+  const conf = await addConferences(liga);
+  await publishKolo(liga, db);
+  const page = await as(liga.phone);
+  await page.goto("/");
+  const pills = page.getByRole("tablist", {name: "Poredak i kola"});
+  for (const tab of ["Ukupni poredak", "Dnevni poredak"]) {
+    await pills.getByRole("tab", {name: tab}).click();
+    const panel = page.getByRole("tabpanel", {name: tab});
+    for (const team of liga.teams) await expectDot(panel.getByRole("listitem").filter({hasText: team.name}).first(), conf.of(team));
+  }
+  await pills.getByRole("tab", {name: /^Kolo 1/}).click();
+  const kolo = page.getByRole("tabpanel", {name: /^Kolo 1/});
+  for (const team of liga.teams) await expectDot(kolo.getByRole("link", {name: `Ekipa ${team.name}`, exact: true}), conf.of(team));
+  await healthy(page);
+});
+
+// Treseta's own: between Kolos the blue card's Sljedeći stol (the table just played) shows both teams' conference dots
+// beside their initials, as Započni igru does. The night plays two Kolos (Broj kola 2), so Kolo 1 played isn't the end.
+test("Sljedeći stol on Početna shows the two teams' conference colors, the player's own team first", async ({as, db, liga, healthy}) => {
+  const conf = await addConferences(liga);
+  // the league is the test's own (removed after it), so its Broj kola needn't be put back
+  await setNightRounds(liga.admin, liga.id, liga.night, 2);
+  const tables = await publishKolo(liga, db);
+  const table = tables.find((t) => t.team1 === liga.teams[0].id || t.team2 === liga.teams[0].id)!;
+  await playLeagueTable(liga.admin, db, table.roundId);
+  const mine = liga.teams[0];
+  const opponent = liga.teams.find((t) => t.id === (table.team1 === mine.id ? table.team2 : table.team1))!;
+  const page = await as(liga.phone);
+  await page.goto("/");
+  const next = page.getByRole("region", {name: "Sljedeći stol"});
+  const dots = next.getByRole("img");
+  await expect(dots).toHaveCount(2);
+  for (const [i, t] of [mine, opponent].entries()) {
+    await expect(dots.nth(i)).toHaveAccessibleName(conf.of(t).name);
+    await expect(dots.nth(i)).toHaveCSS("background-color", rgb(conf.of(t).color));
+  }
+  await healthy(page);
 });
