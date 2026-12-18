@@ -9,7 +9,7 @@ own; everything else is kept identical to Bela.
 | | |
 |---|---|
 | Bela branch | `development`, read through the remote `bela` (the local Bela repo). Only commits come over, never Bela's uncommitted work |
-| Last synced Bela commit | `411c5efb` (30 Nov 2026) |
+| Last synced Bela commit | `dbfc9eac` (30 Nov 2026) |
 | Target branch | `master` |
 | Sync branch | `bela-sync` in the repo itself (no worktree): created from `master`, or rebased onto it, by every run |
 
@@ -325,7 +325,7 @@ Phase 2), each adapted commit with its "Treseta:" paragraph. What stays Treseta'
 | `_ui/home/LeagueArrival.tsx` | Without Bela's `banLine` |
 | `_ui/home/PhoneHome.tsx` | The Blok card reads "Trešeta blok" and "Upiši igre i zvanja." (Bela: Bela blok, štiglje); no ban on Odlazimo |
 | `_ui/home/GuestHome.tsx` | (the computer's guest Početna) Ukupni poredak is an open tile (`OpenTile`, Bela's former HomeTile); the tab is kept under `treseta.homeTab` |
-| `blok/page.tsx` | The teaser until Phase 3 reads "Tvoj trešeta blok" |
+| `blok/page.tsx` | The teaser until Phase 3 read "Tvoj trešeta blok"; since Phase 3 it is Trešeta blok's home (see below) |
 | `_lib/service/location/coords.ts` | The Maps link lookup's User-Agent is "TresetaLiga" |
 | `_lib/service/league/nights.ts` | `tonightOverLeagues`, `playedOut` and a night's `over` (Bela's DECISIONS 104, 115) without `second_rounds_per_night`: a night is played out once every place has played the night's Broj kola (Lokacije). Tested by `_lib/__tests__/db/tonightOver.test.ts` (two Kola at each of two places) |
 | `_lib/service/league/arrival.ts` (Treseta's own) | Odlazimo after a Kolo is out at the team's place leaves (`koloOut`, Bela's DECISIONS 119); the night is still over only when every place has played the night's Broj kola, and there are no bans. Bela's `notHereTonight` and `lockArrivals` are as Bela's. Tested by `_lib/__tests__/db/arrivalLeave.test.ts` › two places: a Kolo out only at the other place keeps Odlazimo a withdrawal; one out at the team's own place makes it a leave |
@@ -351,6 +351,31 @@ The Playwright that came with it:
   `playedOut` league.
 
 Migration `20261129120000_location_coords` is Bela's SQL as it is (two nullable columns on `Location`).
+
+### Trešeta blok (Phase 3, 18 Dec 2026)
+
+Bela blok (`5bac4bb1..dbfc9eac`, Bela's REDESIGN_PLAN.md package 5) came over by hand as Trešeta blok
+([REDESIGN_SYNC_PLAN.md](REDESIGN_SYNC_PLAN.md) Phase 3): Bela's screens, serije, Mi · Vi, history, sharing, public
+pages and Izreka dana, scored by Treseta's rules. What stays Treseta's:
+
+| File | Treseta's version |
+|---|---|
+| `_lib/blok/rules.ts`, `_lib/blok/entry.ts` | Own version on `_lib/game/scoring.ts`: a hand is 11 points, or a custom hand (Ručno, up to 99 a side, no zvanja); zvanja 3 and 4 by count as the cards allow (`canAddZvanje`); a partija goes to 31, 41 (default) or 51 by `matchState` (level at or above the target: 10 more; "s ovim dosta" with a custom hand that reaches it wins), so `gameWinner` and `gameState` take the hands (Bela: the score); `dostaSides`; the stats are Zvanja (points), Kaput (hands of 11 : 0) and Dosta (partije won by the call). Bela: the trump caller, pad, štiglja, zvanja 20–200, 501/701/1001, Padovi, Rušenja, Zvao adut, Štiglje. Tested by `blokRules` and `blokEntry` (Treseta's own) |
+| `_lib/blok/device.ts`, `_lib/blok/view.ts`, `_interfaces/blok.ts` | A guest's Mi · Vi checks Treseta's hand (zvanja counts, `custom`, `dosta`) and refuses a call that can't stand, also in a copy read back from the phone; "41 · sa zvanjima" / "bez zvanja"; the requests take Treseta's hand and targets. Tested by Bela's `blokDevice`, `blokView`, `blokRequests` with Treseta's hands |
+| `prisma/schema.prisma`, migration `20261130120000_treseta_blok` | Bela's `bela_blok` with Treseta's `BlokHand` (`game_points1/2`, `team1_zvanja3/4`, `team2_zvanja3/4`, `custom`, `dosta_side`, CHECKs for 11 together unless custom, a custom hand ≤ 99 without zvanja, "s ovim dosta" only on a custom hand), a target of 31, 41 or 51, and `CardSuit` with Treseta's suits (`SPADE`, `KOPE`, `BATE`, `DINARI`; Bela: `HERC`, `KARO`, `PIK`, `TREF`) |
+| `_lib/service/blok/core.ts`, `games.ts` | The hand's columns as above; a partija's winner from its hands, and a new hand or a correction that leaves "s ovim dosta" short of its target is refused (`checkCall`). Tested by `db/blok.test.ts`: Bela's with Treseta's hands, plus Treseta's own ("s ovim dosta" on the server, a level score and a correction that takes a call away, the hand's CHECKs) |
+| `_ui/blok/HandEntry.tsx` | Own version: the side boxes with the zvanja strip, Zvanja 3 and 4, the keypad with Ručno in Štiglja's place (`PointsKeypad`'s `onCustom`), and after a custom hand that reached the target the league's `DostaPrompt` (its sides from `entry.ts`'s `askDosta`); a board's tap opens it on that side (`?strana=`, Bela's `?zvao=` picks the caller) |
+| `_ui/blok/Scorepad.tsx` | The winner and the target from the hands (`gameState`): "Izjednačeno · igra se do 41", "Pobjednik partije: … (s ovim dosta)" |
+| `_ui/blok/Settings.tsx` | Igra se do 31 · 41 · 51; Sa zvanjima · Bez zvanja (Bela: Samo Bela); the sheet lists Treseta's zvanja (tri iste ili napola 3, četiri iste 4) |
+| `_ui/blok/Result.tsx`, `Share.tsx`, `PublicResult.tsx` | Zvanja, Kaput, S ovim dosta (`STAT_ROWS`, three rows on the picture too); `BRAND.name` where Bela has `APP_NAME` (Belatronika); the public page says "bod/boda/bodova" |
+| `_ui/blok/BlokParts.tsx`, `blok/izreka/page.tsx`, `izreke/page.tsx` | Treseta's suits by name; `SuitMark` draws a tile with the suit's initial until Treseta has its suit pictures (`SUIT_IMAGE` is empty). Bela's `public/blok/herc.png`, `karo.png`, `pik.png`, `tref.png` are Not copied. The score sheet drawing has Treseta's hands |
+| `blok/page.tsx`, `blok/ekipe/page.tsx`, `_ui/teams/NewTeamForm.tsx`, `TeammateAdd.tsx`, `_ui/tournaments/SignUpSheet.tsx` | "Tvoj trešeta blok"; the invites and the team form say `BRAND.name` ("Trešeta Ligi") and "igramo trešetu" where Bela says Belatronici and Belu |
+| `ongoing-match/ui/WizardParts.tsx` | Treseta's version with Bela's `compact` keypad, and `onCustom` (Ručno) |
+
+The Playwright: `e2e/tests/blok/*` are Bela's with Treseta's hands (`helpers/blok.ts` `enterHand`: a side, its zvanja
+and points, or Ručno with the "s ovim dosta" answer), targets and suits, plus Treseta's own test of a level score and
+"s ovim dosta" in Mi · Vi (`blok-mi-vi.spec.ts` › Mi · Vi do 31: izjednačeno na cilju …); `e2e/FLOWS.md` has the
+section.
 
 ### Turniri
 
@@ -542,3 +567,4 @@ The nightly sync adds a row when it brings something over or stops.
 | 11 Dec 2026 | `0d48380..d3aec1ff` (90 of 183 deployed) | Stopped at `8a6a8ce2` (the player redesign, not decided). 52 came over (most adapted: Treseta's hands, places, conferences, no bans, Treseta's Broj kola), 38 skipped (Bela's documents and routines, the hand-made ports from Treseta and Bela's test flow that came up empty, Bela's wordmark fix, the Σ with pad); 2 migrations (`20261123120000_join_indexes`, `20261123120100_tournament_smoking_tables`), and the Playwright tests of the Bela fixes that came (#79, #80, #83, #88, DECISIONS #99) |
 | 17 Dec 2026 | Gost i poziv by hand (`3b85bfa`, `8e91edf`, `578330e`, `78caddb`) | Phase 1 of the redesign (REDESIGN_SYNC_PLAN.md): the guest's Početna, "Sjedni za stol." on Prijavi se, Burza's number and the menu's locked items, `?next=` from any page; the league's season table stays public. Playwright C3, C6, C8 and A follow it; no migration |
 | 17 Dec 2026 | `d3aec1ff..411c5efb` (25) | Phase 2 of the redesign, by hand: 24 came over (most adapted: conference dots on the new Početna, no league bans, the night's Broj kola at both places, Treseta's hands in the tests), `0ef69ef0` empty (DECISIONS only); Treseta's own specs keep their English test names. 1 migration, `20261129120000_location_coords` (Bela's SQL); MapLibre added (`maplibre-gl`). Checked: npm test 823, db tests 140, a fresh database with 47 migrations, no drift, the seed; Playwright A 523, liga 60, dozvole/burza/prijava/profil 269, navigacija 34; turniri 112 of 131, the 19 red from the sync of 11 Dec (DECISIONS 103 in Treseta's own C3/C7, REDESIGN_SYNC_PLAN.md · Before Phase 3) |
+| 18 Dec 2026 | `411c5efb..dbfc9eac` (4) | Phase 3 of the redesign, Trešeta blok, by hand: 3 came over adapted (rules and entry Own version, the tables with Treseta's hand and suits, the screens and specs on Treseta's hands), `5bac4bb1` empty (REDESIGN_PLAN only); before it Treseta's own C3/C7 specs took DECISIONS 103 (`a470aeda`). 1 migration, `20261130120000_treseta_blok`. Checked: npm test 871, db tests 156, eslint (src), tsc (src, e2e), next build, a fresh database with 48 migrations, no drift, the seed; Playwright blok and navigacija 39, dozvole and prijava 255, A 627; a guest's Mi · Vi clicked through on the phone. The e2e-reviewer's findings are in `897de0e2` (among them a phone copy with a "s ovim dosta" that can't stand, now dropped), but Bela's own `blok-izreka.spec.ts` setting the world's approved sayings back to waiting, which is Bela's to change. Treseta's suit pictures are still to come (SuitMark until then) |

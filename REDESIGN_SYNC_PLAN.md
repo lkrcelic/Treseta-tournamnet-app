@@ -32,8 +32,8 @@ They are the defaults this plan uses. Change any of them before Phase 3 and the 
 - Not in Treseta blok: the trump caller, pad, štiglja and bela, and with them Padovi and Rušenja. The statistics keep
   what Treseta has: partije won, points.
 - The suit pictures (Bela: herc, karo, pik, tref on Izreka dana and the win screen; herc, bundeva, list, žir on "Sjedni
-  za stol.") need Treseta's suits (kupe, špade, dinari, baštoni). **Open: the user to send four images.** Until then
-  those places show no picture.
+  za stol.") need Treseta's suits (špade, kope, bate, dinari, as `_lib/game/scoring.ts` names them). **Open: the user to send four images.** Until then
+  `SuitMark` shows a tile with the suit's initial (`SUIT_IMAGE` in `_ui/blok/BlokParts.tsx` takes the pictures).
 - Migration: `prisma/migrations/<timestamp>_treseta_blok`, Bela's `bela_blok` tables adapted (the hand keeps
   `dosta_side`; no caller or štiglja columns).
 
@@ -105,6 +105,6 @@ red test is Bela's own known #100 (`c7-kolo-ekran` 960 px: Playwright can't resi
 | --- | --- |
 | 1 | done 17 Dec 2026 (Gost i poziv, the league public) |
 | 2 | done 17 Dec 2026 (packages 1–4, `411c5efb`). Playwright green but for the turniri section: 18 C3/C7 tests stop at Složi kolo on Bela's DECISIONS 103 (only arrived teams go into a Kolo), which came with the sync of 11 Dec and Treseta's own C3/C7 specs don't follow yet |
-| 3 | – |
+| 3 | done 18 Dec 2026 (Trešeta blok, `dbfc9eac`; BELA_SYNC.md · Trešeta blok). Open: Treseta's four suit pictures |
 | 4 | – |
 | 5 | – |
