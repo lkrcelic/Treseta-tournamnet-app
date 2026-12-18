@@ -39,6 +39,8 @@ export const TEAM_RENAME_ADMIN_ONLY = "Ime ekipe mijenja admin.";
 export const TEAM_NOT_FOUND = "Ekipa ne postoji.";
 // Obriši ekipu: what keeps a team
 export const TEAM_DELETE_PLAYED = "Ekipa je već igrala, pa se ne može obrisati: s njom bi nestali i rezultati njezinih protivnika.";
+// #42: only seated, at a table of a Skica or of a kolo that hasn't started
+export const TEAM_DELETE_SEATED = "Ekipa je za stolom u skici ili u kolu koje još nije odigrano. Makni je sa stola ili obriši to kolo, pa obriši ekipu.";
 export const TEAM_DELETE_TOURNAMENT = "Ekipa je prijavljena na turnir. Prvo je ukloni s turnira.";
 export const TEAM_PHOTO_VISIBILITY_MEMBERS_ONLY = "Tko vidi sliku ekipe biraju njezini igrači.";
 

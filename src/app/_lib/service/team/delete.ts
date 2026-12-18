@@ -3,7 +3,7 @@ import {prisma} from "@/app/_lib/prisma";
 import {isByeTeam} from "@/app/_lib/bye";
 import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
-import {TEAM_DELETE_PLAYED, TEAM_DELETE_TOURNAMENT, TEAM_NOT_FOUND} from "@/app/_interfaces/team";
+import {TEAM_DELETE_PLAYED, TEAM_DELETE_SEATED, TEAM_DELETE_TOURNAMENT, TEAM_NOT_FOUND} from "@/app/_interfaces/team";
 
 /**
  * "Obriši ekipu" (admin): only a team that has never sat at a table. Every row that points at a team is deleted with
@@ -26,14 +26,23 @@ export async function deleteTeam(teamId: number): Promise<void> {
   });
 }
 
-// Why the team can't be deleted (TEAM_DELETE_PLAYED, TEAM_DELETE_TOURNAMENT), null when it can: the Team page asks it
-// for an admin, so Obriši ekipu shows disabled with the reason instead of being refused
+// Why the team can't be deleted (TEAM_DELETE_PLAYED, TEAM_DELETE_SEATED, TEAM_DELETE_TOURNAMENT), null when it can: the
+// Team page asks it for an admin, so Obriši ekipu shows disabled with the reason instead of being refused. A table with a
+// game (finished or running), a won game, a Nedolazak or a skip, or a closed table is played; a table of a Skica or of a
+// kolo before its first game only seats the team, and the note says how to clear it (#42).
 export async function teamDeleteBlocker(teamId: number, db: Prisma.TransactionClient | typeof prisma = prisma): Promise<string | null> {
-  const [tables, tournaments] = await Promise.all([
-    db.round.count({where: {OR: [{team1_id: teamId}, {team2_id: teamId}]}}),
+  const atTable: Prisma.RoundWhereInput = {OR: [{team1_id: teamId}, {team2_id: teamId}]};
+  const result: Prisma.RoundWhereInput = {OR: [
+    {matches: {some: {}}}, {ongoingMatches: {some: {}}}, {team1_wins: {gt: 0}}, {team2_wins: {gt: 0}},
+    {attendance: {in: ["NO_SHOW", "SKIPPED"]}}, {open: false},
+  ]};
+  const [tables, played, tournaments] = await Promise.all([
+    db.round.count({where: atTable}),
+    db.round.count({where: {AND: [atTable, result]}}),
     db.tournamentTeam.count({where: {team_id: teamId}}),
   ]);
-  if (tables) return TEAM_DELETE_PLAYED;
+  if (played) return TEAM_DELETE_PLAYED;
+  if (tables) return TEAM_DELETE_SEATED;
   if (tournaments) return TEAM_DELETE_TOURNAMENT;
   return null;
 }
