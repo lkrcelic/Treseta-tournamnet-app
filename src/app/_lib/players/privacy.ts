@@ -1,8 +1,8 @@
 import {PlayerView} from "@/app/_interfaces/player";
 import {PHOTO_BLOCKED_ERROR, PhotoVisibility} from "@/app/_interfaces/photo";
+import {isAdminRole} from "./admin";
 import {can} from "@/app/_lib/auth/permissions";
 import {Role, rolesOf} from "@/app/_lib/auth/roles";
-import {isAdminRole} from "./admin";
 import {fullName} from "./names";
 
 // Who sees which personal data of a player (handoff §6 "Privacy", enforced on the server), in three steps
@@ -59,7 +59,9 @@ export function playerView(p: PrivatePlayer, viewer: Viewer | null): PlayerView 
     username: p.username,
     ...(publicRole(p) && {role: publicRole(p)}),
   };
-  if (!fullAccess(viewer, p.id)) return contactAccess(viewer, p.id) ? {...view, phone: p.phone} : view;
+  const full = fullAccess(viewer, p.id);
+  const contact = full || contactAccess(viewer, p.id);
+  if (!full) return contact ? {...view, phone: p.phone} : view;
   return {
     ...view,
     email: p.email,
