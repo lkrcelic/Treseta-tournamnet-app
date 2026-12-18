@@ -42,7 +42,9 @@ test("ekipe iz aplikacije: Tko igra, igre s oba mobitela, pitanje za igru s drug
     const them = await as(b1.username);
     await them.goto(`/blok/partija/${gameId}`);
     await expect(handRow(them, 1)).toHaveAccessibleName(/^Igra 1: 0 prema 18,/);
-    await them.getByRole("button", {name: "Upiši igru", exact: true}).click();
+    // their own board opens the entry on their side (?strana= in the serija's order, their team being side 2)
+    await them.getByRole("button", {name: `Upiši igru, bodovi za ${theirs.name}`}).click();
+    await expect(them.getByRole("radio", {name: new RegExp(`^${theirs.name}: igra`)})).toHaveAttribute("aria-checked", "true");
     await enterHand(them, {side: theirs.name, points: "11", zvanja: [3]});
     await expect(handRow(them, 2)).toHaveAccessibleName(/^Igra 2: 14 prema 0, ukupno 14 prema 18/);
 

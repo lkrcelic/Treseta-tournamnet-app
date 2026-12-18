@@ -98,5 +98,13 @@ test("a \"s ovim dosta\" that doesn't reach the target is refused, and one that 
   const called = addHand(s, {gamePoints: [13, 2], zvanja: [{...NONE}, {...NONE}], custom: true, dosta: 1}, T0);
   assert.deepEqual(deviceSummary(called).open?.score, [41, 2]);
   assert.deepEqual(deviceSummary(finishGame(called, T0)).wins, [1, 0]);
+  // a correction that takes the caller's points away leaves the call short: refused, as a new hand is
+  assert.throws(() => editHand(called, 0, {...win, gamePoints: [0, 11], zvanja: [{...NONE}, {...NONE}]}), /mora s tom igrom doći do 41/);
+});
+
+test("a copy read back from the phone with a \"s ovim dosta\" short of the target is dropped", () => {
+  const s = newMiVi(41, true, T0);
+  const forged = {...s, games: [{...s.games[0], hands: [{gamePoints: [5, 0], zvanja: [{...NONE}, {...NONE}], custom: true, dosta: 1}]}]};
+  assert.equal(parseDeviceMiVi(JSON.parse(JSON.stringify(forged))), null);
 });
 

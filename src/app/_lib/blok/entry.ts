@@ -5,7 +5,7 @@
 // entry.ts (Bela: who called trumps, štiglja, zvanja by their points).
 
 import {canAddZvanje, CUSTOM_HAND_MAX, HAND_POINTS, NO_ZVANJA, zvanjaPoints, type Side, type Zvanje, type ZvanjaCounts} from "@/app/_lib/game/scoring";
-import {blokHandError, type BlokHandInput, type Pair} from "./rules";
+import {blokHandError, type BlokHandInput, dostaSides, type Pair} from "./rules";
 
 export type HandEntry = {
   gamePoints: Pair<number>;
@@ -94,6 +94,12 @@ export function entryToSave(e: HandEntry, declarations: boolean, dosta: Side | n
 // The Σ line under each side: what Spremi will save, its points and its zvanja
 export function entryPreview(e: HandEntry): {sums: Pair<number>} {
   return {sums: [e.gamePoints[0] + zvanjaPoints(e.zvanja[0]), e.gamePoints[1] + zvanjaPoints(e.zvanja[1])]};
+}
+
+// After Spremi: the sides the "s ovim dosta" question names for this hand, the ones it took to the target (none for a
+// hand that isn't custom). A correction (editIndex, 0-based) counts only the hands before it, as the partija played them.
+export function askDosta(hands: BlokHandInput[], editIndex: number | null, hand: BlokHandInput, target: number): Side[] {
+  return dostaSides(editIndex == null ? hands : hands.slice(0, editIndex), hand, target);
 }
 
 export {other as otherSide};

@@ -223,9 +223,9 @@ izvještaja sekcija; sesija koja doda tok ili test dopiše svoj redak u istom co
 | Tok | Uloga | Test |
 | --- | --- | --- |
 | Mi · Vi gosta do 31: igre (11 i zvanja), Kraj partije, Završi partiju, pobjeda (Zvanja, Kaput), Nova partija s ploče druge strane, Restart | gost | `tests/blok/blok-mi-vi.spec.ts` › gost igra Mi · Vi do 31 … |
-| Mi · Vi: izjednačeno na cilju igra se do 41; „s ovim dosta” s ručnom igrom pita samo stranu koja je došla do cilja i pobjeđuje s manje bodova | gost | `tests/blok/blok-mi-vi.spec.ts` › Mi · Vi do 31: izjednačeno na cilju igra se do 41 … |
+| Mi · Vi bez zvanja (Upis igre bez tipki Zvanja); izjednačeno na cilju igra se do 41; „s ovim dosta” s ručnom igrom pita strane koje su došle do cilja i pobjeđuje s manje bodova | gost | `tests/blok/blok-mi-vi.spec.ts` › Mi · Vi do 31 bez zvanja: izjednačeno na cilju igra se do 41 … |
 | Gostov Mi · Vi prelazi na račun nakon prijave; na poslužitelju ispravak igre, Završi partiju, Nova partija, Restart i novi Mi · Vi umjesto staroga | igrač | `tests/blok/blok-mi-vi.spec.ts` › gostov Mi · Vi prelazi na račun … |
-| Ekipe iz aplikacije: Tko igra, igre s oba mobitela, Je li ovo nova igra?, Završi partiju, pobjeda, nova partija serije, Povijest, javni rezultat | igrač, gost | `tests/blok/blok-ekipe.spec.ts` › ekipe iz aplikacije … |
+| Ekipe iz aplikacije: Tko igra, igre s oba mobitela (ploča protivnika otvara upis na njihovoj strani), Je li ovo nova igra?, Završi partiju, pobjeda, nova partija serije, Povijest, javni rezultat | igrač, gost | `tests/blok/blok-ekipe.spec.ts` › ekipe iz aplikacije … |
 | Kreiraj ekipu u Bloku: suigrač s računom, zauzeto ime se odbija, pa protivnik | igrač | `tests/blok/blok-ekipe.spec.ts` › igrač bez ekipe kreira ekipu u Bloku … |
 | Igrač ekipe dodaje suigrača na stranici ekipe | igrač | `tests/blok/blok-ekipe.spec.ts` › igrač ekipe dodaje suigrača s računom na stranici ekipe |
 | Izreka: igrač šalje, admin jednu odobrava, a drugu odbija na računalu, Blok pokazuje odobrenu kao izreku dana | igrač, admin, gost | `tests/blok/blok-izreka.spec.ts` › igrač šalje izreke, admin jednu odobrava … |

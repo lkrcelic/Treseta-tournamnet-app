@@ -56,31 +56,40 @@ test("gost igra Mi · Vi do 31: igre, Kraj partije i Završi partiju, pobjeda, n
 });
 
 // Treseta's own: as at a league table, level at the target the partija goes on to 10 more, and a side that calls
-// "s ovim dosta" with a custom hand that reaches it wins with fewer points
-test("Mi · Vi do 31: izjednačeno na cilju igra se do 41, a „s ovim dosta” s ručnom igrom pobjeđuje i s manje bodova", async ({as, healthy}) => {
+// "s ovim dosta" with a custom hand that reaches it wins with fewer points; a serija bez zvanja has no Zvanja keys
+test("Mi · Vi do 31 bez zvanja: izjednačeno na cilju igra se do 41, a „s ovim dosta” s ručnom igrom pobjeđuje i s manje bodova", async ({as, healthy}) => {
   const page = await as("guest");
   await page.goto("/blok/mi-vi/nova");
   await page.getByRole("radiogroup", {name: "Igra se do"}).getByRole("radio", {name: "31"}).click();
+  await page.getByRole("radiogroup", {name: "Zvanja"}).getByRole("radio", {name: "Bez zvanja"}).click();
   await page.getByRole("button", {name: "Kreni"}).click();
+  await expect(page.getByText("31 · bez zvanja")).toBeVisible();
 
   // Ručno, 31 : 31: both reached the target and nobody called, so nobody has won and the target is 41
   await page.getByRole("button", {name: "Upiši igru", exact: true}).click();
+  await expect(page.getByRole("button", {name: /^Zvanje 3/})).toHaveCount(0);
   await enterHand(page, {custom: {Mi: "31", Vi: "31"}, dosta: null});
   await expect(handRow(page, 1)).toHaveAccessibleName(/^Igra 1: 31 prema 31,/);
   await expect(page.getByRole("status").filter({hasText: "Izjednačeno · igra se do 41"})).toBeVisible();
   await expect(page.getByRole("button", {name: "Završi partiju"})).toHaveCount(0);
-
-  // Ručno, 8 : 10 with Vi's call: Vi has 41, Mi 39, and only Vi reached it, so the question names Vi alone
+  // Ručno, 9 : 0: 40 : 31, nobody at 41, no question
   await page.getByRole("button", {name: "Upiši igru", exact: true}).click();
-  await page.getByRole("group", {name: "Bodovi igre"}).getByRole("button", {name: "Ručno"}).click();
+  await enterHand(page, {custom: {Mi: "9"}});
+  await expect(handRow(page, 2)).toHaveAccessibleName(/^Igra 2: 9 prema 0, ukupno 40 prema 31/);
+
+  // Ručno, 12 : 10: 52 : 41, both at the target; Vi called, so Vi wins with fewer points
+  await page.getByRole("button", {name: "Upiši igru", exact: true}).click();
+  const keys = page.getByRole("group", {name: "Bodovi igre"});
+  await keys.getByRole("button", {name: "Ručno"}).click();
   await page.getByRole("radio", {name: /^Mi: igra/}).click();
-  await page.getByRole("group", {name: "Bodovi igre"}).getByRole("button", {name: "8", exact: true}).click();
+  for (const d of "12") await keys.getByRole("button", {name: d, exact: true}).click();
   await page.getByRole("radio", {name: /^Vi: igra/}).click();
-  for (const d of "10") await page.getByRole("group", {name: "Bodovi igre"}).getByRole("button", {name: d, exact: true}).click();
+  for (const d of "10") await keys.getByRole("button", {name: d, exact: true}).click();
   await page.getByRole("button", {name: "Spremi", exact: true}).click();
   const ask = page.getByRole("dialog", {name: "Je li netko zvao „s ovim dosta”?"});
-  await expect(ask.getByRole("button", {name: "Mi", exact: true})).toHaveCount(0);
+  await expect(ask.getByRole("button", {name: "Mi", exact: true})).toBeVisible();
   await ask.getByRole("button", {name: "Vi", exact: true}).click();
+  await expect(handRow(page, 3)).toHaveAccessibleName(/^Igra 3: 12 prema 10, ukupno 52 prema 41/);
   await expect(page.getByText(/Pobjednik partije: Vi \(s ovim dosta\)\./)).toBeVisible();
   await page.getByRole("button", {name: "Završi partiju"}).click();
   await expect(page.getByRole("heading", {name: "Pobjeda, Vi!"})).toBeAttached();

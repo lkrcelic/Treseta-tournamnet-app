@@ -96,6 +96,8 @@ export function parseDeviceMiVi(raw: unknown): DeviceMiVi | null {
       if (!isHandInput(h) || blokHandError(h, s.declarations)) return null;
       hands.push(scoreHand(h));
     }
+    // Treseta: a "s ovim dosta" that doesn't stand, which addHand and editHand would have refused
+    if (gameState(hands, s.target).callError) return null;
     const finishedAt = typeof g.finishedAt === "string" ? g.finishedAt : null;
     const winner = finishedAt ? gameWinner(hands, s.target) : null;
     if (finishedAt && winner == null) return null;

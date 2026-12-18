@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {
   addZvanje,
+  askDosta,
   canAdd,
   clearPoints,
   clearZvanja,
@@ -91,3 +92,17 @@ test("the Σ line shows each side's points and zvanja, what Spremi saves", () =>
   const e = addZvanje(addZvanje(typed(newEntry(1), "7"), 3, true), 4, true);
   assert.deepEqual(entryPreview(e), {sums: [14, 4]});
 });
+
+test("after Spremi \"s ovim dosta\" is asked about the sides a custom hand took to the target; a correction counts the hands before it", () => {
+  const hand = (points: [number, number], custom = true) => ({gamePoints: points, zvanja: [{...NONE}, {...NONE}] as [typeof NONE, typeof NONE], custom, dosta: null});
+  const played = [hand([30, 20]), hand([5, 6])]; // 35 : 26, to 41
+  // a new custom hand of 6 : 15 takes both to 41
+  assert.deepEqual(askDosta(played, null, hand([6, 15]), 41), [1, 2]);
+  // a hand of 11 isn't custom: no question
+  assert.deepEqual(askDosta(played, null, hand([11, 0], false), 41), []);
+  // correcting the second hand: only the first counts (30 : 20), so 10 : 21 takes Vi alone to 41
+  assert.deepEqual(askDosta(played, 1, hand([10, 21]), 41), [2]);
+  // correcting the first: nothing before it, 45 : 3 takes Mi there
+  assert.deepEqual(askDosta(played, 0, hand([45, 3]), 41), [1]);
+});
+

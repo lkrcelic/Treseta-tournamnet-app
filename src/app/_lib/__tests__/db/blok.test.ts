@@ -317,16 +317,18 @@ test("a player's own team: them and a partner with an account, in no league; it 
 // and the hand's table checks
 test("\"s ovim dosta\" stands only with the custom hand that reaches the target, and wins the partija with fewer points", async () => {
   const gameId = await startTeamSeries(P(0), {team1Id: teams[0], team2Id: teams[1], target: 41, declarations: true, players: lineup()});
+  // 14 : 33
   await addBlokHand(P(0), gameId, win, null);
-  await addBlokHand(P(3), gameId, win, null);
+  for (let i = 0; i < 3; i++) await addBlokHand(P(3), gameId, lose, null);
   const custom = (points: [number, number], dosta: 1 | 2 | null): BlokHandInput => ({gamePoints: points, zvanja: [{...NONE}, {...NONE}], custom: true, dosta});
   await assert.rejects(addBlokHand(P(0), gameId, custom([10, 0], 1), null), /mora s tom igrom doći do 41/);
   // "s ovim dosta" goes with a custom hand only
   await assert.rejects(addBlokHand(P(0), gameId, {...win, dosta: 1}, null), /ručnoj igri/);
-  await addBlokHand(P(3), gameId, custom([13, 2], 1), null);
+  // 41 : 43 with side 1's call: side 1 wins with fewer points
+  await addBlokHand(P(3), gameId, custom([27, 10], 1), null);
   assert.deepEqual(await finishBlokGame(P(4), gameId), {winner: 1});
   const g = await prisma.blokGame.findUniqueOrThrow({where: {id: gameId}});
-  assert.deepEqual([g.score1, g.score2], [41, 2]);
+  assert.deepEqual([g.score1, g.score2, g.winner], [41, 43, 1]);
   const called = await prisma.blokHand.findFirstOrThrow({where: {game_id: gameId}, orderBy: {id: "desc"}});
   assert.deepEqual([called.custom, called.dosta_side, called.team1_zvanja3], [true, 1, 0]);
 });
@@ -335,18 +337,18 @@ test("level at the target, a partija plays on to 10 more; a correction that take
   const gameId = await startTeamSeries(P(1), {team1Id: teams[0], team2Id: teams[1], target: 31, declarations: true, players: lineup()});
   const custom = (points: [number, number], dosta: 1 | 2 | null): BlokHandInput => ({gamePoints: points, zvanja: [{...NONE}, {...NONE}], custom: true, dosta});
   await addBlokHand(P(1), gameId, custom([35, 35], null), null);
-  // 35 : 35: nobody has won, the target is 41 now
+  // 38 : 36 would win at 31: the target is 41 now, so nobody has won
+  await addBlokHand(P(1), gameId, custom([3, 1], null), null);
   await assert.rejects(finishBlokGame(P(1), gameId), /još nije gotova/);
-  const level = await gameView(gameId, P(1));
-  assert.equal(level.winner, null);
-  // Vi call "s ovim dosta" at 41 with fewer points in the hand
+  assert.equal((await gameView(gameId, P(1))).winner, null);
+  // Vi call "s ovim dosta" at 42 (40 : 42)
   await addBlokHand(P(4), gameId, custom([2, 6], 2), null);
   const first = await prisma.blokHand.findFirstOrThrow({where: {game_id: gameId}, orderBy: {id: "asc"}});
-  // 35 : 20 first would leave Vi's call at 26: refused, and nothing changes
+  // 35 : 20 first would leave Vi's call at 27: refused, and nothing changes
   await assert.rejects(editBlokHand(P(1), first.id, custom([35, 20], null)), /mora s tom igrom doći do/);
   assert.deepEqual(await finishBlokGame(P(4), gameId), {winner: 2});
   const g = await prisma.blokGame.findUniqueOrThrow({where: {id: gameId}});
-  assert.deepEqual([g.score1, g.score2], [37, 41]);
+  assert.deepEqual([g.score1, g.score2], [40, 42]);
   // a finished partija isn't corrected
   await assert.rejects(editBlokHand(P(1), first.id, custom([30, 30], null)), /već završena/);
 });

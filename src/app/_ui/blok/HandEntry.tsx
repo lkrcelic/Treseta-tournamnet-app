@@ -5,6 +5,7 @@ import type {BlokGameView} from "@/app/_interfaces/blok";
 import {zvanjaPoints, type Side} from "@/app/_lib/game/scoring";
 import {
   addZvanje,
+  askDosta,
   canAdd,
   clearPoints,
   clearZvanja,
@@ -19,7 +20,7 @@ import {
   zvanjaCounts,
 } from "@/app/_lib/blok/entry";
 import type {BlokHandInput} from "@/app/_lib/blok/rules";
-import {dostaSides, forSide} from "@/app/_lib/blok/rules";
+import {forSide} from "@/app/_lib/blok/rules";
 import {HANDS_CHANGED} from "@/app/_lib/validation/validateResult";
 import {color, teamColor} from "@/app/_styles/tokens";
 import {ActionPair, ConfirmSheet, ErrorNote, Screen} from "@/app/_ui/sp";
@@ -86,13 +87,11 @@ export function BlokHandEntry({
       setSaving(false);
     }
   };
-  // the hands before this one, as the partija will play them
-  const before = editing ? view.hands.slice(0, view.hands.indexOf(editing)) : view.hands;
   const spremi = () => {
     const r = entryToSave(entry, s.declarations);
     if ("error" in r) return setError(r.error);
     const expectedHands = editing ? null : expected;
-    const callers = dostaSides(before, r.hand, s.target);
+    const callers = askDosta(view.hands, editing ? view.hands.indexOf(editing) : null, r.hand, s.target);
     if (callers.length > 0) {
       const teams = callers.map((x) => ({side: x, name: names[indexOf(x)], color: teamColor[indexOf(x)]})).sort((a, b) => indexOf(a.side) - indexOf(b.side));
       return setDosta({hand: r.hand, expectedHands, teams});
