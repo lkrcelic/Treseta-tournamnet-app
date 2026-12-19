@@ -4,14 +4,14 @@ import {join} from "node:path";
 import {after, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
 
-// The data part of migration 20261219120000_blok_dealer (Tko miješa, DECISIONS 179): every partija being played gets a
+// The data part of migration 20261219130000_blok_dealer (Tko miješa, DECISIONS 180): every partija being played gets a
 // random dealer, one of the four seats (0–3), and a finished partija keeps none. The migration's own SQL runs, unchanged,
 // on a BlokGame table in a schema of this file's own, so no other row in the database is read or changed. Run with
 // `npm run test:db` and DATABASE_URL on a throwaway database with the migrations applied.
 
 const schema = `dealmig_${Date.now()}`;
 // read as LF, whatever line ends the checkout has
-const migration = readFileSync(join(process.cwd(), "prisma/migrations/20261219120000_blok_dealer/migration.sql"), "utf8").replace(/\r\n/g, "\n");
+const migration = readFileSync(join(process.cwd(), "prisma/migrations/20261219130000_blok_dealer/migration.sql"), "utf8").replace(/\r\n/g, "\n");
 const dataPart = migration.slice(migration.indexOf("-- a partija being played now gets a random dealer"));
 
 after(async () => {

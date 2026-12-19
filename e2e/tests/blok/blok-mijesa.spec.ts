@@ -1,4 +1,4 @@
-// Tko miješa (dizajn B, korisnik 19.12., DECISIONS 179): smjer miješanja se bira u postavkama nove serije, prvi miješač
+// Tko miješa (dizajn B, korisnik 19.12., DECISIONS 180): smjer miješanja se bira u postavkama nove serije, prvi miješač
 // je nasumičan, mali stol na bodovniku pokazuje tko miješa i tko je sljedeći, dodir na njega otvara Tko miješa? (mjesto
 // za stolom i klizač Udesno · Ulijevo), a nova partija počinje igračem pobjedničke ekipe koji je sljedeći u krugu. U
 // Ekipama mobitel druge strane vidi stol okrenut (njegova ekipa su Ja i Partner), a promjena s jednog mobitela vidi se
