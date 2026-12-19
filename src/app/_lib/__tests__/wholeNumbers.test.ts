@@ -10,7 +10,8 @@ import {resultOf} from "@/app/_ui/blok/Result";
 // A number is written whole on every screen: "1890 bodova" and "+1818", never "1 890" or "+1 818" (korisnik 7.12.: the
 // space split the thousands off from the rest of the number).
 
-// a finished partija to 1001 with zvanja: Mi won it 1890 : 72, so the serija is 1 : 0
+// a long serija to 41 with zvanja (Treseta: a partija never reaches 1000 points, a serija does): Mi won the last
+// partija and lead the serija 45 : 1 with 1890 points to 72
 function finished(): BlokGameView {
   const side = (name: string) => ({name, teamId: null, photoUrl: null});
   return {
@@ -19,22 +20,22 @@ function finished(): BlokGameView {
     series: {
       id: 1,
       kind: "MI_VI",
-      target: 1001,
+      target: 41,
       declarations: true,
       publicId: null,
       sides: [side("Mi"), side("Vi")],
       viewerSide: 1,
-      tally: [1, 0],
+      tally: [45, 1],
       points: [1890, 72],
-      stats: [{...NO_STATS, zvanja: 1800, zvaoAdut: 1}, NO_STATS],
-      games: 1,
+      stats: [{...NO_STATS, zvanja: 120, kaput: 9}, NO_STATS],
+      games: 46,
     },
     hands: [],
-    score: [1890, 72],
+    score: [41, 30],
     winner: 1,
     finishedAt: "2026-12-07T22:59:00Z",
     players: [],
-    stats: [{...NO_STATS, zvanja: 1800, zvaoAdut: 1}, NO_STATS],
+    stats: [{...NO_STATS, zvanja: 3, kaput: 1}, NO_STATS],
   };
 }
 
@@ -57,8 +58,8 @@ test("the win screen's Ukupno writes the serija's points and the lead whole", ()
 test("the win screen's Ova partija writes the serija's points whole", () => {
   const r = resultOf(finished(), "partija");
   // the tally in bold, then the serija's points
-  assert.equal(text(r.sub[0]), "1|1890");
-  assert.deepEqual(r.subText, ["1 pobjeda, 1890 bodova", "0 pobjeda, 72 boda"]);
+  assert.equal(text(r.sub[0]), "45|1890");
+  assert.deepEqual(r.subText, ["45 pobjeda, 1890 bodova", "1 pobjeda, 72 boda"]);
 });
 
 // No screen may bring the grouping back: no three-digit grouping pattern and no Intl.NumberFormat. toLocaleString is
