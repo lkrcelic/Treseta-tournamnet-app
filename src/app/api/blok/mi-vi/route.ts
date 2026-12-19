@@ -26,8 +26,8 @@ export async function POST(request: NextRequest) {
   const auth = await requireUser(request);
   if (auth.response) return auth.response;
   try {
-    const {target, declarations} = parseSettings(await request.json());
-    await startMiVi(auth.user, target, declarations);
+    const {target, declarations, dealDir} = parseSettings(await request.json());
+    await startMiVi(auth.user, target, declarations, dealDir);
     return new NextResponse(null, {status: STATUS.NoContent});
   } catch (error) {
     return errorResponse(error, "Mi · Vi nije započet.");

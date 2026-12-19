@@ -128,8 +128,9 @@ export function seriesHref(r: {kind: string; id: number; open: {gameId: number} 
 
 // Nova serija on the win screen (answer 35): Mi · Vi's settings with this one's target and zvanja (it replaces this
 // one), or the same two teams with the viewer's first, straight to the settings
-export function newSeriesHref(s: {kind: string; target: number; declarations: boolean; viewerSide: number; sides: Pair<{teamId: number | null}>}): string {
-  const settings = `do=${s.target}&zvanja=${s.declarations ? 1 : 0}`;
+export function newSeriesHref(s: {kind: string; target: number; declarations: boolean; dealDir?: number; viewerSide: number; sides: Pair<{teamId: number | null}>}): string {
+  // Tko miješa: a serija dealt ulijevo keeps its direction (udesno is the default, left out)
+  const settings = `do=${s.target}&zvanja=${s.declarations ? 1 : 0}${s.dealDir === -1 ? "&smjer=-1" : ""}`;
   if (s.kind === "MI_VI") return `/blok/mi-vi/nova?${settings}`;
   const [team1, team2] = [s.sides[0].teamId, s.sides[1].teamId];
   const [mine, other] = s.viewerSide === 1 ? [team1, team2] : [team2, team1];

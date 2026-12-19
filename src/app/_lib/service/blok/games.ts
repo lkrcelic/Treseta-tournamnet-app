@@ -2,6 +2,7 @@ import {prisma} from "@/app/_lib/prisma";
 import type {Side} from "@/app/_lib/game/scoring";
 import {blokHandError, type BlokHandInput, gameScore, gameState, gameWinner, scoreHand} from "@/app/_lib/blok/rules";
 import {GAME_FINISHED, GAME_NOT_OVER, GAME_OVER, NO_SUCH_HAND} from "@/app/_lib/blok/device";
+import {type DealDir, DEFAULT_DEAL_DIR, isDealDir, isSeat, nextDealer, type Seat} from "@/app/_lib/blok/dealer";
 import {HANDS_CHANGED, HandsChangedWarning, InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
 import type {Viewer} from "@/app/_lib/players/privacy";
@@ -43,10 +44,13 @@ export async function addBlokHand(viewer: Viewer, gameId: number, hand: BlokHand
     if (gameWinner(hands, game.series.target) != null) throw new InvalidResultError(GAME_OVER);
     checkCall([...hands, hand], game.series.target);
     const scored = scoreHand(hand);
-    await tx.blokHand.create({data: {game_id: gameId, ...handData(scored)}});
+    // Tko miješa: the hand was dealt by the partija's dealer, and the next one is dealt by the one after them
+    const dealer = isSeat(game.dealer) ? game.dealer : null;
+    const dir = isDealDir(game.series.deal_dir) ? game.series.deal_dir : DEFAULT_DEAL_DIR;
+    await tx.blokHand.create({data: {game_id: gameId, ...handData(scored), dealer}});
     await tx.blokGame.update({
       where: {id: gameId},
-      data: {score1: {increment: scored.totals[0]}, score2: {increment: scored.totals[1]}, played_at: new Date()},
+      data: {score1: {increment: scored.totals[0]}, score2: {increment: scored.totals[1]}, played_at: new Date(), dealer: dealer == null ? null : nextDealer(dealer, dir)},
     });
   });
 }
@@ -83,6 +87,18 @@ export async function finishBlokGame(viewer: Viewer, gameId: number): Promise<{w
     if (winner == null) throw new InvalidResultError(GAME_NOT_OVER);
     await tx.blokGame.update({where: {id: gameId}, data: {winner, finished_at: new Date()}});
     return {winner};
+  });
+}
+
+// Tko miješa sljedeću igru?: a player of the partija sets who deals the next hand and the serija's direction (the
+// round goes on from them). dealer is a seat as side 1's phone sees the table (the screen turns it, tableSeat).
+export async function setBlokDealing(viewer: Viewer, gameId: number, dealer: Seat, dealDir: DealDir): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const game = await lockGame(tx, gameId);
+    await assertMayPlay(viewer, game.series, tx);
+    if (game.finished_at) throw new InvalidResultError(GAME_FINISHED);
+    await tx.blokGame.update({where: {id: gameId}, data: {dealer}});
+    await tx.blokSeries.update({where: {id: game.series.id}, data: {deal_dir: dealDir}});
   });
 }
 

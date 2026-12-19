@@ -3,6 +3,9 @@
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import useNavStack from "@/app/_hooks/useNavStack";
 import {BLOK_TARGETS, type BlokTarget} from "@/app/_lib/blok/rules";
+import {type DealDir, dealDirLabel, dealOrder} from "@/app/_lib/blok/dealer";
+import RotateLeftRoundedIcon from "@mui/icons-material/RotateLeftRounded";
+import RotateRightRoundedIcon from "@mui/icons-material/RotateRightRounded";
 import {sideInitials} from "@/app/_lib/blok/view";
 import {color, font, shadow, teamColor, tint} from "@/app/_styles/tokens";
 import {BottomSheet, buttonBase, PageBar, Screen, Segmented} from "@/app/_ui/sp";
@@ -170,6 +173,43 @@ export function ZvanjaPicker({declarations, onChange}: {declarations: boolean; o
       </Box>
       <ZvanjaSheet open={sheet} onClose={() => setSheet(false)} declarations={declarations} />
     </>
+  );
+}
+
+// Smjer miješanja (Tko miješa, dizajn B): Udesno · Ulijevo before a serija starts, with the round it makes under it; the
+// first partija's dealer is random
+export function DealDirPicker({value, onChange}: {value: DealDir; onChange: (d: DealDir) => void}) {
+  return (
+    <>
+      <Segmented<DealDir>
+        variant="track"
+        size={52}
+        asTabs={false}
+        label="Smjer miješanja"
+        value={value}
+        onChange={onChange}
+        items={[
+          {key: 1, label: <DirLabel dir={1} />},
+          {key: -1, label: <DirLabel dir={-1} />},
+        ]}
+      />
+      <Box component="p" sx={{m: "-6px 0 0", textAlign: "center", fontSize: 13, fontWeight: 500, color: color.muted}}>
+        Prvi miješa nasumično, zatim {dealOrder(value)}
+      </Box>
+    </>
+  );
+}
+
+// "↺ Udesno", "Ulijevo ↻": the turning arrow on the side the round goes
+export function DirLabel({dir}: {dir: DealDir}) {
+  const Icon = dir === 1 ? RotateLeftRoundedIcon : RotateRightRoundedIcon;
+  const icon = <Icon aria-hidden sx={{fontSize: 20}} />;
+  return (
+    <Box component="span" sx={{display: "inline-flex", alignItems: "center", gap: "4px"}}>
+      {dir === 1 && icon}
+      {dealDirLabel(dir)}
+      {dir === -1 && icon}
+    </Box>
   );
 }
 

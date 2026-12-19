@@ -7,7 +7,8 @@ import {ForbiddenError} from "@/app/_lib/auth/forbidden";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import type {Viewer} from "@/app/_lib/players/privacy";
 import type {BlokGameView} from "@/app/_interfaces/blok";
-import {assertMayPlay, buildGameView, GAME_SELECT, handData, newPublicId, SERIES_NOT_FOUND, SERIES_SELECT, type Tx} from "./core";
+import {assertMayPlay, buildGameView, GAME_SELECT, handData, newGameDealer, newPublicId, SERIES_NOT_FOUND, SERIES_SELECT, serverRandom, type Tx} from "./core";
+import {type DealDir, DEFAULT_DEAL_DIR, isDealDir, isSeat, randomSeat} from "@/app/_lib/blok/dealer";
 import {scoreHand} from "@/app/_lib/blok/rules";
 
 // Starting a serija and its partije: Mi · Vi (one a player, answer 36) and a serija of two teams (any number of them
@@ -41,11 +42,21 @@ export async function getMiVi(viewer: Viewer, which: "current" | "result" = "cur
 }
 
 // Mi · Vi from Nova partija: a new serija from 0 : 0 with an empty partija, replacing the viewer's old Mi · Vi
-export async function startMiVi(viewer: Viewer, target: BlokTarget, declarations: boolean): Promise<void> {
+// (Tko miješa: the direction chosen there, and a random first dealer)
+export async function startMiVi(viewer: Viewer, target: BlokTarget, declarations: boolean, dealDir: DealDir = DEFAULT_DEAL_DIR): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.blokSeries.deleteMany({where: {kind: "MI_VI", owner_id: viewer.id}});
     await tx.blokSeries.create({
-      data: {kind: "MI_VI", owner_id: viewer.id, created_by: viewer.id, target, declarations, public_id: newPublicId(), games: {create: {public_id: newPublicId()}}},
+      data: {
+        kind: "MI_VI",
+        owner_id: viewer.id,
+        created_by: viewer.id,
+        target,
+        declarations,
+        deal_dir: dealDir,
+        public_id: newPublicId(),
+        games: {create: {public_id: newPublicId(), dealer: randomSeat(serverRandom)}},
+      },
     });
   });
 }
@@ -63,8 +74,10 @@ export async function restartMiVi(viewer: Viewer): Promise<void> {
     const {openId} = await openMiViGame(tx, viewer);
     if (openId == null) throw new InvalidResultError(GAME_FINISHED);
     await tx.$queryRaw`SELECT id FROM "BlokGame" WHERE id = ${openId} FOR UPDATE`;
+    // Tko miješa: the partija's first hand is dealt again by the one who dealt it
+    const first = await tx.blokHand.findFirst({where: {game_id: openId}, orderBy: {id: "asc"}, select: {dealer: true}});
     await tx.blokHand.deleteMany({where: {game_id: openId}});
-    await tx.blokGame.update({where: {id: openId}, data: {score1: 0, score2: 0, played_at: new Date()}});
+    await tx.blokGame.update({where: {id: openId}, data: {score1: 0, score2: 0, played_at: new Date(), ...(isSeat(first?.dealer) ? {dealer: first.dealer} : {})}});
   });
 }
 
@@ -72,7 +85,10 @@ export async function restartMiVi(viewer: Viewer): Promise<void> {
 export async function nextMiVi(viewer: Viewer): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const {seriesId, openId} = await openMiViGame(tx, viewer);
-    if (openId == null) await tx.blokGame.create({data: {series_id: seriesId, public_id: newPublicId()}});
+    if (openId != null) return;
+    const series = await tx.blokSeries.findUniqueOrThrow({where: {id: seriesId}, select: {deal_dir: true}});
+    const dealer = await newGameDealer(tx, seriesId, isDealDir(series.deal_dir) ? series.deal_dir : DEFAULT_DEAL_DIR);
+    await tx.blokGame.create({data: {series_id: seriesId, public_id: newPublicId(), dealer}});
   });
 }
 
@@ -84,7 +100,16 @@ export async function importMiVi(viewer: Viewer, raw: unknown): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.blokSeries.deleteMany({where: {kind: "MI_VI", owner_id: viewer.id}});
     const series = await tx.blokSeries.create({
-      data: {kind: "MI_VI", owner_id: viewer.id, created_by: viewer.id, target: device.target, declarations: device.declarations, public_id: newPublicId(), created_at: new Date(device.createdAt)},
+      data: {
+        kind: "MI_VI",
+        owner_id: viewer.id,
+        created_by: viewer.id,
+        target: device.target,
+        declarations: device.declarations,
+        deal_dir: device.dealDir,
+        public_id: newPublicId(),
+        created_at: new Date(device.createdAt),
+      },
       select: {id: true},
     });
     for (const g of device.games) {
@@ -99,7 +124,8 @@ export async function importMiVi(viewer: Viewer, raw: unknown): Promise<void> {
           finished_at: g.finishedAt ? new Date(g.finishedAt) : null,
           created_at: new Date(g.startedAt),
           played_at: new Date(g.playedAt),
-          hands: {create: g.hands.map((h) => handData(scoreHand(h)))},
+          dealer: g.dealer,
+          hands: {create: g.hands.map((h, i) => ({...handData(scoreHand(h)), dealer: g.dealers[i] ?? null}))},
         },
       });
     }
@@ -129,7 +155,7 @@ const lineupRows = (players: Pair<Pair<number>>) => [
 // and who plays it. Returns the partija.
 export async function startTeamSeries(
   viewer: Viewer,
-  req: {team1Id: number; team2Id: number; target: BlokTarget; declarations: boolean; players: Pair<Pair<number>>}
+  req: {team1Id: number; team2Id: number; target: BlokTarget; declarations: boolean; dealDir?: DealDir; players: Pair<Pair<number>>}
 ): Promise<number> {
   if (req.team1Id === req.team2Id) throw new InvalidResultError(SAME_TEAM);
   return prisma.$transaction(async (tx) => {
@@ -145,9 +171,10 @@ export async function startTeamSeries(
         team2_id: req.team2Id,
         target: req.target,
         declarations: req.declarations,
+        deal_dir: req.dealDir ?? DEFAULT_DEAL_DIR,
         created_by: viewer.id,
         public_id: newPublicId(),
-        games: {create: {public_id: newPublicId(), players: {create: lineupRows(req.players)}}},
+        games: {create: {public_id: newPublicId(), dealer: randomSeat(serverRandom), players: {create: lineupRows(req.players)}}},
       },
       select: {games: {select: {id: true}}},
     });
@@ -160,13 +187,14 @@ export async function startTeamSeries(
 export async function nextTeamGame(viewer: Viewer, seriesId: number, players: Pair<Pair<number>>): Promise<number> {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "BlokSeries" WHERE id = ${seriesId} FOR UPDATE`;
-    const series = await tx.blokSeries.findUnique({where: {id: seriesId}, select: {id: true, kind: true, owner_id: true, team1_id: true, team2_id: true}});
+    const series = await tx.blokSeries.findUnique({where: {id: seriesId}, select: {id: true, kind: true, owner_id: true, team1_id: true, team2_id: true, deal_dir: true}});
     if (!series || series.kind !== "TEAMS" || series.team1_id == null || series.team2_id == null) throw new NotFoundError(SERIES_NOT_FOUND);
     await assertMayPlay(viewer, series, tx);
     const open = await tx.blokGame.findFirst({where: {series_id: seriesId, finished_at: null}, select: {id: true}});
     if (open) return open.id;
     await checkLineup(tx, [series.team1_id, series.team2_id], players);
-    const game = await tx.blokGame.create({data: {series_id: seriesId, public_id: newPublicId(), players: {create: lineupRows(players)}}, select: {id: true}});
+    const dealer = await newGameDealer(tx, seriesId, isDealDir(series.deal_dir) ? series.deal_dir : DEFAULT_DEAL_DIR);
+    const game = await tx.blokGame.create({data: {series_id: seriesId, public_id: newPublicId(), dealer, players: {create: lineupRows(players)}}, select: {id: true}});
     return game.id;
   });
 }

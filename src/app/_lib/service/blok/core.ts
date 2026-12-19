@@ -1,4 +1,5 @@
-import {randomBytes} from "node:crypto";
+import {randomBytes, randomInt} from "node:crypto";
+import {type DealDir, DEFAULT_DEAL_DIR, firstDealer, isDealDir, isSeat, type Seat} from "@/app/_lib/blok/dealer";
 import {Prisma} from "@prisma/client";
 import {prisma} from "@/app/_lib/prisma";
 import {zvanjaColumns, type Side} from "@/app/_lib/game/scoring";
@@ -34,6 +35,7 @@ export const SERIES_SELECT = {
   team2_id: true,
   target: true,
   declarations: true,
+  deal_dir: true,
   public_id: true,
   created_at: true,
   team1: TEAM_SIDE,
@@ -137,6 +139,7 @@ export const GAME_SELECT = {
   finished_at: true,
   played_at: true,
   public_id: true,
+  dealer: true,
   hands: {select: HAND_SELECT, orderBy: {id: "asc"}},
   players: {select: {side: true, player: {select: {id: true, first_name: true, last_name: true, username: true, ...PLAYER_PHOTO}}}},
 } as const;
@@ -169,6 +172,7 @@ export async function buildGameView(game: GameRow, series: SeriesRow, viewer: Vi
     kind: series.kind,
     target: series.target,
     declarations: series.declarations,
+    dealDir: isDealDir(series.deal_dir) ? series.deal_dir : DEFAULT_DEAL_DIR,
     publicId: series.public_id,
     sides,
     viewerSide: viewerSide(series, teamIds),
@@ -191,15 +195,37 @@ export async function buildGameView(game: GameRow, series: SeriesRow, viewer: Vi
     finishedAt: game.finished_at?.toISOString() ?? null,
     players,
     stats: handStats(hands),
+    dealer: isSeat(game.dealer) ? game.dealer : null,
   };
 }
+
+// Tko miješa: the first dealer of a new partija of this serija, from its last finished partija (_lib/blok/dealer.ts)
+export async function newGameDealer(tx: Tx, seriesId: number, dir: DealDir): Promise<Seat> {
+  const last = await tx.blokGame.findFirst({
+    where: {series_id: seriesId, winner: {not: null}},
+    orderBy: [{finished_at: "desc"}, {id: "desc"}],
+    select: {winner: true, hands: {select: {dealer: true}, orderBy: {id: "desc"}, take: 1}},
+  });
+  const lastDealer = last?.hands[0]?.dealer;
+  return firstDealer(last ? {lastDealer: isSeat(lastDealer) ? lastDealer : null, winner: last.winner as Side} : null, dir, serverRandom);
+}
+
+export const serverRandom = () => randomInt(1_000_000) / 1_000_000;
 
 // Locks the partija's row for a change (a hand, Završi partiju, Restart), so two phones can't write it at once
 export async function lockGame(tx: Tx, gameId: number) {
   await tx.$queryRaw`SELECT id FROM "BlokGame" WHERE id = ${gameId} FOR UPDATE`;
   const game = await tx.blokGame.findUnique({
     where: {id: gameId},
-    select: {id: true, score1: true, score2: true, finished_at: true, winner: true, series: {select: {id: true, kind: true, owner_id: true, team1_id: true, team2_id: true, target: true, declarations: true}}},
+    select: {
+      id: true,
+      score1: true,
+      score2: true,
+      finished_at: true,
+      winner: true,
+      dealer: true,
+      series: {select: {id: true, kind: true, owner_id: true, team1_id: true, team2_id: true, target: true, declarations: true, deal_dir: true}},
+    },
   });
   if (!game) throw new NotFoundError(GAME_NOT_FOUND);
   return game;

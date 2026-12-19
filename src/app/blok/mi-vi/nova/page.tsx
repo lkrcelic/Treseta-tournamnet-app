@@ -5,7 +5,8 @@ import {miViReplaceNote} from "@/app/_lib/blok/view";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {NotRatedNote} from "@/app/_ui/blok/BlokParts";
 import {useMiVi} from "@/app/_ui/blok/data";
-import {BlokSubPage, SectionTitle, TargetPicker, VersusCard, ZvanjaPicker} from "@/app/_ui/blok/Settings";
+import {BlokSubPage, DealDirPicker, SectionTitle, TargetPicker, VersusCard, ZvanjaPicker} from "@/app/_ui/blok/Settings";
+import type {DealDir} from "@/app/_lib/blok/dealer";
 import {ActionBar, ErrorNote, PrimaryButton} from "@/app/_ui/sp";
 import {useSearchParams} from "next/navigation";
 import {useState} from "react";
@@ -19,6 +20,7 @@ export default function MiViNewPage() {
   const asked = Number(q.get("do"));
   const [target, setTarget] = useState<BlokTarget>(isBlokTarget(asked) ? asked : DEFAULT_TARGET);
   const [declarations, setDeclarations] = useState(q.get("zvanja") !== "0");
+  const [dealDir, setDealDir] = useState<DealDir>(q.get("smjer") === "-1" ? -1 : 1);
   const miVi = useMiVi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export default function MiViNewPage() {
     setBusy(true);
     setError(null);
     try {
-      await miVi.start(target, declarations);
+      await miVi.start(target, declarations, dealDir);
       router.replace("/blok/mi-vi");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Mi · Vi nije započet.");
@@ -44,6 +46,8 @@ export default function MiViNewPage() {
       <TargetPicker value={target} onChange={setTarget} />
       <SectionTitle>Zvanja</SectionTitle>
       <ZvanjaPicker declarations={declarations} onChange={setDeclarations} />
+      <SectionTitle>Smjer miješanja</SectionTitle>
+      <DealDirPicker value={dealDir} onChange={setDealDir} />
       <ActionBar note={replaces ?? <NotRatedNote text="Nije rejtingirano" />}>
         {error && <ErrorNote>{error}</ErrorNote>}
         <PrimaryButton onClick={start} loading={busy} disabled={miVi.view === undefined && !miVi.guest}>

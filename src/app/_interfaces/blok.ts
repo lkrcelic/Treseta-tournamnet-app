@@ -2,6 +2,7 @@ import {z} from "zod";
 import {CUSTOM_HAND_MAX, type Side} from "@/app/_lib/game/scoring";
 import type {BlokHand, BlokHandInput as BlokHandInputType, BlokTarget, Pair, SideStats} from "@/app/_lib/blok/rules";
 import {BLOK_TARGETS} from "@/app/_lib/blok/rules";
+import {type DealDir, DEFAULT_DEAL_DIR, type Seat} from "@/app/_lib/blok/dealer";
 import {SAYING_MAX, SAYING_TOO_LONG} from "@/app/_lib/blok/saying";
 
 // Trešeta blok's requests and answers (Bela's REDESIGN_PLAN.md package 5, on Treseta's hand). Pairs are in the serija's own side order (1, 2);
@@ -26,7 +27,14 @@ export const BlokHandRequest = z.object({
 export const BlokHandAddRequest = z.object({hand: BlokHandRequest, expectedHands: z.number().int().min(0).nullable()});
 export const BlokHandEditRequest = z.object({hand: BlokHandRequest});
 
-export const BlokSettingsRequest = z.object({target, declarations: z.boolean()});
+// Tko miješa: the direction of the deal (1 udesno, -1 ulijevo) and a seat (0 Ja … 3 Desni protivnik, side 1's phone)
+const dealDir = z.union([z.literal(1), z.literal(-1)]);
+const seat = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
+
+export const BlokSettingsRequest = z.object({target, declarations: z.boolean(), dealDir: dealDir.optional()});
+
+// Tko miješa sljedeću igru?: the dealer of the next hand and the direction, changed during a partija
+export const BlokDealingRequest = z.object({dealer: seat, dealDir});
 
 // two players a side, in side order (Tko igra ovu partiju?)
 const lineup = z.tuple([z.tuple([id, id]), z.tuple([id, id])]);
@@ -34,7 +42,7 @@ export const BlokLineupRequest = z.object({players: lineup});
 
 // a new team serija from "Ekipe iz aplikacije": the viewer's team, the opponents, the settings and who plays its first
 // partija
-export const BlokNewSeriesRequest = z.object({team1Id: id, team2Id: id, target, declarations: z.boolean(), players: lineup});
+export const BlokNewSeriesRequest = z.object({team1Id: id, team2Id: id, target, declarations: z.boolean(), dealDir: dealDir.optional(), players: lineup});
 
 // Kreiraj ekipu in Blok: the viewer and a partner with an account (answer 7)
 export const BlokNewTeamRequest = z.object({name: z.string().trim().min(1, "Upiši ime ekipe.").max(100), partnerId: id});
@@ -77,6 +85,8 @@ export type BlokSeriesView = {
   kind: BlokKindName;
   target: number;
   declarations: boolean;
+  // Tko miješa: 1 udesno, -1 ulijevo
+  dealDir: DealDir;
   publicId: string | null;
   sides: Pair<BlokSideView>;
   viewerSide: Side;
@@ -99,6 +109,9 @@ export type BlokGameView = {
   finishedAt: string | null;
   players: BlokPlayerView[];
   stats: Pair<SideStats>;
+  // Tko miješa: the seat that deals the next hand, as side 1's phone sees the table (viewerSeat turns it for side 2);
+  // null on a partija from before Tko miješa
+  dealer: Seat | null;
 };
 
 // Ekipe iz aplikacije: the viewer's teams and every other team, with the tally of all serije against each other
@@ -173,13 +186,17 @@ export function parseHandAdd(raw: unknown): {hand: BlokHandInputType; expectedHa
 }
 export const parseHandEdit = (raw: unknown): BlokHandInputType => handOf(BlokHandEditRequest.parse(raw).hand);
 export const parseLineup = (raw: unknown): Lineup => lineupOf(BlokLineupRequest.parse(raw).players);
-export function parseNewSeries(raw: unknown): {team1Id: number; team2Id: number; target: BlokTarget; declarations: boolean; players: Lineup} {
+export function parseNewSeries(raw: unknown): {team1Id: number; team2Id: number; target: BlokTarget; declarations: boolean; dealDir: DealDir; players: Lineup} {
   const r = BlokNewSeriesRequest.parse(raw);
-  return {team1Id: r.team1Id, team2Id: r.team2Id, target: r.target as BlokTarget, declarations: r.declarations, players: lineupOf(r.players)};
+  return {team1Id: r.team1Id, team2Id: r.team2Id, target: r.target as BlokTarget, declarations: r.declarations, dealDir: (r.dealDir ?? DEFAULT_DEAL_DIR) as DealDir, players: lineupOf(r.players)};
 }
-export function parseSettings(raw: unknown): {target: BlokTarget; declarations: boolean} {
+export function parseSettings(raw: unknown): {target: BlokTarget; declarations: boolean; dealDir: DealDir} {
   const r = BlokSettingsRequest.parse(raw);
-  return {target: r.target as BlokTarget, declarations: r.declarations};
+  return {target: r.target as BlokTarget, declarations: r.declarations, dealDir: (r.dealDir ?? DEFAULT_DEAL_DIR) as DealDir};
+}
+export function parseDealing(raw: unknown): {dealer: Seat; dealDir: DealDir} {
+  const r = BlokDealingRequest.parse(raw);
+  return {dealer: r.dealer as Seat, dealDir: r.dealDir as DealDir};
 }
 export function parseNewTeam(raw: unknown): {name: string; partnerId: number} {
   const r = BlokNewTeamRequest.parse(raw);

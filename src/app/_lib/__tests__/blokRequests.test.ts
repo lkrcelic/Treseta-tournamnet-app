@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {parseHandAdd, parseSaying, parseSettings} from "@/app/_interfaces/blok";
+import {parseDealing, parseHandAdd, parseSaying, parseSettings} from "@/app/_interfaces/blok";
 
 // What Trešeta blok's routes take from a phone: a saying of 1–80 characters, a target of 31, 41 or 51, a hand with two
 // sides' points and zvanja (counts of 3 and 4); anything else is refused before it reaches the rules
@@ -15,8 +15,17 @@ test("an izreka has 1 to 80 characters, without the spaces around it", () => {
 });
 
 test("a serija is played to 31, 41 or 51", () => {
-  assert.deepEqual(parseSettings({target: 51, declarations: false}), {target: 51, declarations: false});
+  // (Tko miješa: the serija's direction of the deal comes with its settings, udesno when the request has none)
+  assert.deepEqual(parseSettings({target: 51, declarations: false}), {target: 51, declarations: false, dealDir: 1});
   assert.throws(() => parseSettings({target: 1001, declarations: true}), /31, 41 ili 51/);
+});
+
+test("a serija is dealt udesno or ulijevo, and Tko miješa picks one of the four seats", () => {
+  assert.deepEqual(parseSettings({target: 41, declarations: true, dealDir: -1}), {target: 41, declarations: true, dealDir: -1});
+  assert.throws(() => parseSettings({target: 41, declarations: true, dealDir: 2}));
+  assert.deepEqual(parseDealing({dealer: 3, dealDir: 1}), {dealer: 3, dealDir: 1});
+  assert.throws(() => parseDealing({dealer: 4, dealDir: 1}));
+  assert.throws(() => parseDealing({dealer: 0}));
 });
 
 test("a hand has both sides' points and zvanja, whether it is custom and who called \"s ovim dosta\"; expectedHands may be left out by the player's answer", () => {

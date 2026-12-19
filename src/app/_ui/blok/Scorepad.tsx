@@ -12,6 +12,8 @@ import DoneRoundedIcon from "@mui/icons-material/DoneRounded";
 import RestartAltRoundedIcon from "@mui/icons-material/RestartAltRounded";
 import {Box} from "@mui/material";
 import React, {useMemo} from "react";
+import {viewerSeat} from "@/app/_lib/blok/dealer";
+import {DealerMap} from "./Dealer";
 
 // Trešeta blok's scorepad (Bela's canvas BlokSpMiVi, BlokSpEkipe, BlokSpEkipeKraj): the league's board (ScorePanel, HandList),
 // the viewer's side on the left. Mi · Vi has Restart as a round icon next to Home, the title centred (note d1); a team partija shows
@@ -123,7 +125,13 @@ export function BlokScorepad({
           </Box>
         )}
       </Box>
-      <HandList rows={rows} onOpen={(id) => open(`?igra=${id}`)} sx={{mt: "14px"}} />
+      {/* Tko miješa (dizajn B): the small table between the boards and the hands, a tap changes the dealer */}
+      <DealerMap
+        dealer={view.dealer == null ? null : viewerSeat(view.dealer, s.viewerSide)}
+        dir={s.dealDir}
+        onOpen={() => router.push(`${base}/mijesa`)}
+      />
+      <HandList rows={rows} onOpen={(id) => open(`?igra=${id}`)} sx={{mt: "32px"}} />
       <ActionBar sx={{pt: "14px"}}>
         {winner != null && (
           <Box sx={{p: "14px 16px", borderRadius: "18px", background: color.white, display: "flex", flexDirection: "column", gap: "4px"}}>

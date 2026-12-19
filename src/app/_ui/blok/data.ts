@@ -9,6 +9,7 @@ import {
   importMiViAPI,
   nextMiViAPI,
   restartMiViAPI,
+  setBlokDealingAPI,
   startMiViAPI,
 } from "@/app/_fetchers/blok";
 import type {BlokGameView, BlokSeriesRow} from "@/app/_interfaces/blok";
@@ -24,8 +25,10 @@ import {
   nextGame,
   parseDeviceMiVi,
   restartGame,
+  setDealing,
 } from "@/app/_lib/blok/device";
 import type {BlokHandInput, BlokTarget} from "@/app/_lib/blok/rules";
+import type {DealDir, Seat} from "@/app/_lib/blok/dealer";
 import useAuthStore from "@/app/_store/authStore";
 import {checkSession} from "@/app/_bootstrap/sessionCheck";
 import {useCallback, useEffect, useRef, useState} from "react";
@@ -113,7 +116,9 @@ export type MiVi = {
   error: string | null;
   guest: boolean;
   reload: () => Promise<void>;
-  start: (target: BlokTarget, declarations: boolean) => Promise<void>;
+  start: (target: BlokTarget, declarations: boolean, dealDir: DealDir) => Promise<void>;
+  // Tko miješa sljedeću igru? (dealer as side 1's phone sees the table; Mi · Vi is always side 1)
+  setDealing: (dealer: Seat, dealDir: DealDir) => Promise<void>;
   // expectedHands: the hands the scorepad showed (a logged-in player's other phone may have added one)
   addHand: (hand: BlokHandInput, expectedHands: number | null) => Promise<void>;
   editHand: (handId: number, hand: BlokHandInput) => Promise<void>;
@@ -175,10 +180,11 @@ export function useMiVi(which: "current" | "result" = "current"): MiVi {
     error,
     guest,
     reload,
-    start: (target, declarations) =>
+    start: (target, declarations, dealDir) =>
       guest
-        ? (writeDevice(newMiVi(target, declarations)), reload())
-        : onServer(() => startMiViAPI(target, declarations)),
+        ? (writeDevice(newMiVi(target, declarations, new Date(), dealDir)), reload())
+        : onServer(() => startMiViAPI(target, declarations, dealDir)),
+    setDealing: (dealer, dealDir) => (guest ? onDevice((d) => setDealing(d, dealer, dealDir)) : onServer(() => setBlokDealingAPI(gameId!, dealer, dealDir))),
     addHand: (hand, expected) => (guest ? onDevice((d) => addHand(d, hand)) : onServer(() => addBlokHandAPI(gameId!, hand, expected))),
     editHand: (handId, hand) => (guest ? onDevice((d) => editHand(d, handId, hand)) : onServer(() => editBlokHandAPI(handId, hand))),
     finish: () => (guest ? onDevice((d) => finishGame(d)) : onServer(() => finishBlokGameAPI(gameId!))),

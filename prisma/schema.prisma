@@ -1017,6 +1017,8 @@ model BlokSeries {
   target       Int
   // true: Sa zvanjima; false: bez zvanja
   declarations Boolean
+  // Tko miješa: 1 udesno (Ja → Desni → Partner → Lijevi), -1 ulijevo (CHECK); _lib/blok/dealer.ts
+  deal_dir     Int      @default(1)
   // the address of its public Ukupno page
   public_id    String   @unique @db.VarChar(32)
   created_by   Int?
@@ -1045,6 +1047,9 @@ model BlokGame {
   created_at  DateTime  @default(now())
   // its last hand's time: Blok's navy card shows the unfinished partija played last (answer 43)
   played_at   DateTime  @default(now())
+  // Tko miješa: the seat that deals the next hand, 0–3 as side 1's phone sees the table (_lib/blok/dealer.ts); null on a
+  // partija finished before Tko miješa
+  dealer      Int?
   // the address of its public result page
   public_id   String    @unique @db.VarChar(32)
 
@@ -1088,6 +1093,8 @@ model BlokHand {
   custom        Boolean  @default(false)
   // the side that called "s ovim dosta" on this custom hand (1 or 2, CHECK)
   dosta_side    Int?
+  // the seat that dealt it (as BlokGame.dealer); null on a hand saved before Tko miješa
+  dealer        Int?
   created_at    DateTime @default(now())
 
   game BlokGame @relation(fields: [game_id], references: [id], onDelete: Cascade)

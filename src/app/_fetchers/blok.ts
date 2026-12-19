@@ -11,6 +11,7 @@ import type {
 } from "@/app/_interfaces/blok";
 import type {BlokHandInput, BlokTarget, Pair} from "@/app/_lib/blok/rules";
 import type {DeviceMiVi} from "@/app/_lib/blok/device";
+import type {DealDir, Seat} from "@/app/_lib/blok/dealer";
 
 // Trešeta blok's requests (REDESIGN_PLAN.md package 5). A refusal carries its status and code: 404 is a partija or serija
 // that isn't there, 409 "hands_changed" a hand saved from another phone meanwhile.
@@ -52,7 +53,9 @@ export const getBlokSeriesAPI = () => send<BlokSeriesRow[]>("/api/blok/series", 
 // "result": the last finished partija (the win screen Blok's row opens) instead of the one on the scorepad
 export const getMiViAPI = (which: "current" | "result" = "current") =>
   send<BlokGameView | null>(which === "result" ? "/api/blok/mi-vi?rezultat=1" : "/api/blok/mi-vi", "GET", undefined, "Mi · Vi se nije učitao.");
-export const startMiViAPI = (target: BlokTarget, declarations: boolean) => send<null>("/api/blok/mi-vi", "POST", {target, declarations}, "Mi · Vi nije započet.");
+export const startMiViAPI = (target: BlokTarget, declarations: boolean, dealDir: DealDir) => send<null>("/api/blok/mi-vi", "POST", {target, declarations, dealDir}, "Mi · Vi nije započet.");
+// Tko miješa sljedeću igru?: dealer is a seat as side 1's phone sees the table (tableSeat)
+export const setBlokDealingAPI = (gameId: number, dealer: Seat, dealDir: DealDir) => send<null>(`/api/blok/games/${gameId}/dealer`, "PUT", {dealer, dealDir}, "Miješač nije spremljen.");
 export const restartMiViAPI = () => send<null>("/api/blok/mi-vi/restart", "POST", undefined, "Partija nije krenula ispočetka.");
 export const nextMiViAPI = () => send<null>("/api/blok/mi-vi/next", "POST", undefined, "Partija nije započeta.");
 export const importMiViAPI = (device: DeviceMiVi) => send<null>("/api/blok/mi-vi/import", "POST", device, "Mi · Vi nije spremljen.");
@@ -72,7 +75,7 @@ export const getBlokLineupAPI = (q: {seriesId: number} | {team1Id: number; team2
     undefined,
     "Igrači se nisu učitali."
   );
-export const startTeamSeriesAPI = (body: {team1Id: number; team2Id: number; target: BlokTarget; declarations: boolean; players: Pair<Pair<number>>}) =>
+export const startTeamSeriesAPI = (body: {team1Id: number; team2Id: number; target: BlokTarget; declarations: boolean; dealDir: DealDir; players: Pair<Pair<number>>}) =>
   send<{gameId: number}>("/api/blok/series", "POST", body, "Serija nije započeta.");
 export const nextTeamGameAPI = (seriesId: number, players: Pair<Pair<number>>) => send<{gameId: number}>(`/api/blok/series/${seriesId}/games`, "POST", {players}, "Partija nije započeta.");
 export const getBlokHistoryAPI = () => send<BlokHistoryGame[]>("/api/blok/history", "GET", undefined, "Povijest se nije učitala.");
