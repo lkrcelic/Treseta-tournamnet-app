@@ -207,10 +207,17 @@ export function TeamValueBoxes({
   );
 }
 
+// A compact screen that holds the whole hand (Trešeta blok's Upis igre, Bela's DECISIONS 130 and 140) must fit above
+// Nazad · Spremi on an iPhone SE (667 px) and in a phone browser with its toolbars (~550 px): below these heights its
+// parts get lower. A window of 721–750 px is short too and grows into its room from the short sizes.
+export const SHORT = "@media (max-height: 750px)";
+export const SHORTER = "@media (max-height: 600px)";
+
 // The zvanja step: 3 and 4 side by side for the team picked above, each click one zvanje, with how many of each (in
 // the team's colour), and Obriši zvanja across the width under them. canAdd: whether one more of a value is still possible (the button is off otherwise, so a
 // hand the cards can't make isn't clicked together). compact: the row above the keypad in the desktop panels (the
-// players' and the admin's), lower and without the line under each value.
+// players' and the admin's), lower and without the line under each value. blok: compact keys as Trešeta blok's Upis igre
+// draws them (Bela's), lower still on short screens (SHORT, SHORTER), on the page's paper.
 export function ZvanjaButtons({
   label,
   counts,
@@ -219,6 +226,7 @@ export function ZvanjaButtons({
   onClear,
   canAdd,
   compact = false,
+  blok = false,
 }: {
   label: string;
   counts: Partial<Record<number, number>>;
@@ -227,9 +235,18 @@ export function ZvanjaButtons({
   onClear: () => void;
   canAdd?: (v: Zvanje) => boolean;
   compact?: boolean;
+  blok?: boolean;
 }) {
-  const height = compact ? {height: 48, [SHORT_WINDOW]: {height: 40}} : {height: 84};
-  const clearHeight = compact ? {height: 40, [SHORT_WINDOW]: {height: 34}} : {height: 56};
+  const height = blok
+    ? {height: 50, [SHORT]: {height: 40}, [SHORTER]: {height: 32}}
+    : compact
+      ? {height: 48, [SHORT_WINDOW]: {height: 40}}
+      : {height: 84};
+  const clearHeight = blok
+    ? {height: 40, [SHORT]: {height: 34}, [SHORTER]: {height: 28, fontSize: 13}}
+    : compact
+      ? {height: 40, [SHORT_WINDOW]: {height: 34}}
+      : {height: 56};
   const radius = compact ? "14px" : "20px";
   const badge = compact ? 24 : 28;
   return (
@@ -238,7 +255,7 @@ export function ZvanjaButtons({
       aria-label={label}
       sx={
         compact
-          ? {display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "8px", [SHORT_WINDOW]: {gap: "6px"}}
+          ? {display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "8px", ...(blok ? {[SHORT]: {gap: "6px"}, [SHORTER]: {gap: "4px"}} : {[SHORT_WINDOW]: {gap: "6px"}})}
           : {flex: 1, display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "12px", alignContent: "center", py: "16px"}
       }
     >
@@ -307,7 +324,7 @@ export function ZvanjaButtons({
                 alignItems: "center",
                 justifyContent: "center",
                 // the ring is the colour of what the buttons sit on: the panel's card, or the phone's page
-                boxShadow: `0 0 0 3px ${compact ? color.white : color.paper}`,
+                boxShadow: `0 0 0 3px ${compact && !blok ? color.white : color.paper}`,
                 opacity: cnt ? 1 : 0,
                 transform: cnt ? "scale(1)" : "scale(.4)",
                 transition: "opacity 160ms ease, transform 200ms ease, background 200ms ease",
@@ -345,7 +362,9 @@ export function ZvanjaButtons({
 
 // Step 3: the keypad for the picked team's points. onStiglja: the Štiglja key (left out on Ručni unos, which keeps
 // its place empty); keysOff: the digits are off (after Štiglja)
-// compact: smaller keys, for a screen that holds the whole hand (Trešeta blok's Upis igre). onCustom (Treseta): the
+// compact: smaller keys, for a screen that holds the whole hand (Trešeta blok's Upis igre); there the keys are at least
+// 52 px high (40, 35 on short screens) and the keypad takes the height its screen gives it, its four rows alike (Bela's
+// DECISIONS 140). onCustom (Treseta): the
 // Ručno key in Štiglja's place, pressed while the hand is a custom one (custom).
 export function PointsKeypad({
   onDigit,
@@ -368,12 +387,14 @@ export function PointsKeypad({
 }) {
   const key = {
     ...buttonBase,
-    height: compact ? 50 : 66,
+    height: compact ? "auto" : 66,
     borderRadius: "16px",
     background: color.white,
     color: color.ink,
     fontFamily: font.display,
     fontSize: compact ? 25 : 30,
+    // the line no higher than the digit, so a key's least height is minHeight, not its text's line
+    ...(compact && {minHeight: 52, lineHeight: 1, [SHORT]: {minHeight: 40}, [SHORTER]: {minHeight: 35}}),
     fontWeight: 700,
     boxShadow: shadow.card,
     transition: "transform 100ms ease, opacity 200ms ease",
@@ -381,8 +402,8 @@ export function PointsKeypad({
     "&:disabled": {opacity: 0.35},
   } as const;
   return (
-    <Box sx={{flex: compact ? "none" : 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", pb: compact ? 0 : "16px"}}>
-      <Box role="group" aria-label="Bodovi igre" sx={{display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px"}}>
+    <Box sx={{flex: compact ? "1 0 auto" : 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", pb: compact ? 0 : "16px"}}>
+      <Box role="group" aria-label="Bodovi igre" sx={{display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px", ...(compact && {flex: "1 0 auto", gridAutoRows: "1fr", [SHORT]: {gap: "8px"}, [SHORTER]: {gap: "6px"}})}}>
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
           <Box key={d} component="button" type="button" onClick={() => onDigit(d)} disabled={keysOff} sx={key}>
             {d}

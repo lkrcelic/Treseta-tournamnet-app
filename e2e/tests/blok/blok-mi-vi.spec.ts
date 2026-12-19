@@ -137,6 +137,124 @@ test("Mi · Vi do 31 bez zvanja: izjednačeno na cilju igra se do 41, a „s ovi
   await healthy(page);
 });
 
+// Upis igre's layout, Bela's chain of 7–9 Dec (DECISIONS 130–134, 140; canvas A6.1) on Treseta's hand, which has no
+// Tko je zvao: the sides' boxes, Zvanja (3, 4, Obriši zvanja) and the keypad with Ručno, Nazad and Spremi.
+async function openEntry(page: import("@playwright/test").Page) {
+  await page.goto("/blok/mi-vi/nova");
+  await page.getByRole("button", {name: "Kreni"}).click();
+  await page.getByRole("button", {name: "Upiši igru", exact: true}).click();
+  await expect(page.getByRole("heading", {name: /^Upis igre, \d+\. igra$/})).toBeAttached();
+}
+const scrolls = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => [...document.querySelectorAll("main, main *")].some((e) => getComputedStyle(e).overflowY === "auto" && e.scrollHeight > e.clientHeight + 1));
+
+test("Upis igre: kartica strane pokazuje bodove igre i zvanja, a dolje ukupno", async ({as, healthy}) => {
+  const page = await as("guest");
+  await openEntry(page);
+  const keypad = page.getByRole("group", {name: "Bodovi igre"});
+  const box = (name: string) => page.getByRole("radiogroup", {name: "Igra: upis za ekipu"}).getByRole("radio", {name: new RegExp(`^${name}: igra \\d+$`)});
+  // Mi took 7 with a three: 7 and +3 large, 10 under Ukupno; Vi the rest of 11, 4
+  await keypad.getByRole("button", {name: "7", exact: true}).click();
+  await page.getByRole("group", {name: "Mi", exact: true}).getByRole("button", {name: /^Zvanje 3(,|$)/}).click();
+  await expect(box("Mi")).toHaveText(/^Mi\s*7\s*\+3\s*Ukupno\s*10$/);
+  await expect(box("Vi")).toHaveText(/^Vi\s*4\s*\+0\s*Ukupno\s*4$/);
+  // Ručno: no zvanja, so no pill, and each side typed on its own
+  await keypad.getByRole("button", {name: "Ručno"}).click();
+  await expect(page.getByRole("button", {name: /^Zvanje 3/})).toHaveCount(0);
+  await expect(box("Mi")).toHaveText(/^Mi\s*\d+\s*Ukupno\s*\d+$/);
+  await page.getByRole("button", {name: "Nazad", exact: true}).click();
+  await healthy(page);
+});
+
+test("Upis igre stane na ekran bez listanja: iPhone 16 s početnog zaslona i u Safariju, iPhone SE i preglednik s trakama", async ({as, healthy}) => {
+  const page = await as("guest");
+  await openEntry(page);
+  const parts = [
+    ...(await page.getByRole("radiogroup", {name: "Igra: upis za ekipu"}).getByRole("radio").all()),
+    ...(await page.getByRole("group", {name: "Mi", exact: true}).getByRole("button").all()),
+    ...(await page.getByRole("group", {name: "Bodovi igre"}).getByRole("button").all()),
+    page.getByRole("button", {name: "Nazad", exact: true}),
+    page.getByRole("button", {name: "Spremi", exact: true}),
+  ];
+  // 2 sides, 3 · 4 · Obriši zvanja, 12 keys, Nazad and Spremi
+  expect(parts).toHaveLength(19);
+  for (const [width, height] of [[393, 759], [393, 659], [390, 664], [375, 667], [360, 660], [375, 553], [390, 745], [393, 730], [412, 722], [390, 751]]) {
+    await page.setViewportSize({width, height});
+    for (const part of parts) await expect(part, `${width} × ${height}`).toBeInViewport({ratio: 1});
+    expect(await scrolls(page), `${width} × ${height}`).toBe(false);
+  }
+  await page.setViewportSize({width: 390, height: 844});
+  await healthy(page);
+});
+
+test("Upis igre ispod statusne trake: kartice se spuste iz iOS-ove maglice do 16 px, a ispod Spremi je sigurna zona ili 24 px", async ({as, healthy}) => {
+  const page = await as("guest");
+  await openEntry(page);
+  const cards = page.getByRole("radiogroup", {name: "Igra: upis za ekipu"});
+  const spremi = page.getByRole("button", {name: "Spremi", exact: true});
+  const cdp = await page.context().newCDPSession(page);
+  const phone = async (width: number, height: number, top: number, bottom: number) => {
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", {insets: {top, bottom, left: 0, right: 0}});
+    await page.setViewportSize({width, height});
+    for (const part of [cards, page.getByRole("group", {name: "Bodovi igre"}).getByRole("button").last(), spremi]) await expect(part, `${width} × ${height}, ${top}/${bottom}`).toBeInViewport({ratio: 1});
+    await expect.poll(() => scrolls(page), `${width} × ${height}, ${top}/${bottom}`).toBe(false);
+    const s = (await spremi.boundingBox())!;
+    expect(s.y + s.height, `${width} × ${height}: Spremi above the bottom safe area`).toBeLessThanOrEqual(height - Math.max(24, bottom) + 0.5);
+    return (await cards.boundingBox())!.y;
+  };
+  // an iPhone 16 from the home screen: 59 + 18 px, then the whole 16 px; the same with a 34 px bottom inset (#129)
+  expect(await phone(393, 852, 59, 0)).toBeCloseTo(93, 0);
+  expect(await phone(393, 852, 59, 34)).toBeCloseTo(93, 0);
+  // a 13 mini from the home screen (50 / 34): at most the 16 px
+  const mini = await phone(375, 812, 50, 34);
+  expect(mini).toBeGreaterThanOrEqual(68);
+  expect(mini).toBeLessThanOrEqual(84.5);
+  // an iPhone SE from the home screen: a 20 px status bar, 16 px lower; no status bar: where they were
+  expect(await phone(375, 667, 20, 0)).toBeCloseTo(54, 0);
+  expect(await phone(393, 659, 0, 0)).toBeCloseTo(18, 0);
+  await healthy(page);
+});
+
+test("Upis igre koristi cijeli ekran: kartice strana, razmaci i tipke rastu s mjestom, a razmak iznad Nazad · Spremi jednak je razmacima između dijelova", async ({as, healthy}) => {
+  const page = await as("guest");
+  await openEntry(page);
+  const box = async (l: ReturnType<typeof page.getByRole>) => (await l.boundingBox())!;
+  const layout = async () => {
+    const cards = await box(page.getByRole("radiogroup", {name: "Igra: upis za ekipu"}));
+    const zvanja = await box(page.getByRole("group", {name: "Mi", exact: true}));
+    const keys = page.getByRole("group", {name: "Bodovi igre"});
+    const keypad = await box(keys);
+    const top = async (name: string) => (await box(page.getByRole("heading", {name, exact: true}))).y;
+    const gaps = [
+      (await top("Zvanja")) - (cards.y + cards.height),
+      (await top("Igra")) - (zvanja.y + zvanja.height),
+      (await box(page.getByRole("button", {name: "Nazad", exact: true}))).y - (keypad.y + keypad.height),
+    ];
+    return {gaps, cards: cards.height, key: (await box(keys.getByRole("button", {name: "1", exact: true}))).height};
+  };
+  const cdp = await page.context().newCDPSession(page);
+  // [screen, width, height, safe area top / bottom, the least gap, sides' box and key there]
+  const screens = [
+    ["iPhone 16 s početnog zaslona", 393, 852, 59, 0, 16, 106, 52],
+    ["iPhone 16 Pro Max s početnog zaslona", 440, 956, 62, 34, 16, 106, 52],
+    ["iPhone 16 u Safariju", 393, 659, 0, 0, 10, 88, 40],
+    ["iPhone u Safariju sa smanjenim trakama", 390, 745, 0, 0, 10, 88, 40],
+    ["iPhone SE u Safariju", 375, 553, 0, 0, 8, 76, 35],
+  ] as const;
+  for (const [name, width, height, top, bottom, gap, cards, key] of screens) {
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", {insets: {top, bottom, left: 0, right: 0}});
+    await page.setViewportSize({width, height});
+    await expect.poll(() => scrolls(page), `${name}: nothing scrolls`).toBe(false);
+    const l = await layout();
+    expect(Math.max(...l.gaps) - Math.min(...l.gaps), `${name}: gaps ${l.gaps.map(Math.round)}`).toBeLessThanOrEqual(1);
+    expect(Math.min(...l.gaps), `${name}: gap`).toBeGreaterThan(gap + 1);
+    expect(l.cards, `${name}: sides' boxes`).toBeGreaterThan(cards + 2);
+    expect(l.key, `${name}: key`).toBeGreaterThan(key + 1);
+    await expect(page.getByRole("button", {name: "Spremi", exact: true}), name).toBeInViewport({ratio: 1});
+  }
+  await healthy(page);
+});
+
 test("gostov Mi · Vi prelazi na račun nakon prijave, a na poslužitelju se igra dalje: ispravak igre, Završi partiju, nova partija, Restart i ekran pobjede iz reda na Bloku", async ({as, db, world, healthy}) => {
   const [me] = blokPlayers(world, 0, 1);
   await db.blokSeries.deleteMany({where: {owner_id: me.id}});
@@ -161,7 +279,7 @@ test("gostov Mi · Vi prelazi na račun nakon prijave, a na poslužitelju se igr
     // a correction of the first hand: Mi took 11 and had a four, Vi keeps its four
     await page.getByRole("link", {name: "Nastavi"}).click();
     await handRow(page, 1).click();
-    await expect(page.getByText("Ispravak 1. igre")).toBeVisible();
+    await expect(page.getByRole("heading", {name: "Upis igre, ispravak 1. igre"})).toBeAttached();
     await enterHand(page, {side: "Mi", points: "11", zvanja: [4]});
     await expect(handRow(page, 1)).toHaveAccessibleName(/^Igra 1: 15 prema 4,/);
     // 11 with a three and a four: 33 reached 31, Završi partiju on the server

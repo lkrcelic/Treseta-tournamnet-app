@@ -33,7 +33,7 @@ export type BlokHand = {side: string; points: string; zvanja?: (3 | 4)[]} | {cus
 const sideBox = (page: Page, side: string) => page.getByRole("radio", {name: new RegExp(`^${side}: igra \\d+`)});
 
 export async function enterHand(page: Page, h: BlokHand) {
-  await expect(page.getByRole("heading", {name: /Upis igre/})).toBeVisible();
+  await expect(page.getByRole("heading", {name: /Upis igre/})).toBeAttached();
   const keys = page.getByRole("group", {name: "Bodovi igre"});
   const type = async (digits: string) => {
     for (const d of digits) await keys.getByRole("button", {name: d, exact: true}).click();
