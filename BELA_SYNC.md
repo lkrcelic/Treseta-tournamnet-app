@@ -9,7 +9,7 @@ own; everything else is kept identical to Bela.
 | | |
 |---|---|
 | Bela branch | `development`, read through the remote `bela` (the local Bela repo). Only commits come over, never Bela's uncommitted work |
-| Last synced Bela commit | `a50ad6ac` (9 Dec 2026) |
+| Last synced Bela commit | `c06f2cbe` (15 Dec 2026) |
 | Target branch | `master` |
 | Sync branch | `bela-sync` in the repo itself (no worktree): created from `master`, or rebased onto it, by every run |
 
@@ -92,7 +92,7 @@ Treseta blok: Bela blok's screens and data, scored by Treseta's rules (an Own ve
 gets what Bela's guest gets, so Gost i poziv comes over first (Phase 1), with Treseta's league still public. The
 phases are Gost i poziv, then `8a6a8ce2..411c5efb`, then `5bac4bb1..dbfc9eac` (Treseta blok), then
 `dbfc9eac..a50ad6ac`, then `a50ad6ac..c06f2cbe`. The nightly sync doesn't bring these commits over itself: it stops at
-the first Bela commit of the first phase that REDESIGN_SYNC_PLAN.md's Progress doesn't mark done, and reports it.
+the first Bela commit of the first phase that REDESIGN_SYNC_PLAN.md's Progress doesn't mark done, and reports it. All five phases are done since 20 Dec 2026, so the nightly sync goes on from `c06f2cbe` as before.
 
 **Playwright tests waiting for a Bela fix.** Some of the suite's tests (`e2e/`) are `test.fail()` with `// BUG: …`
 because a Bela fix hasn't reached Treseta's `master`. Once the fix is in the branch under test, the test passes and
@@ -415,6 +415,50 @@ The Playwright that came with it:
   `c7-admin-stranice.racunalo` takes the skipped transition's test. `e2e/helpers/c3.ts` gets Bela's `makeTournament`
   and an `open_signups` option; `e2e/helpers/scorepad.ts` Bela's `removeKolo`.
 
+### The redesign's Phase 5 (20 Dec 2026)
+
+Bela's `a50ad6ac..c06f2cbe` (9–15 Dec: Ekipe večeri, a Kolo made of the teams that are here, Novo kolo opening with
+Okupljanje, the tournament's Prijave as one table, the fee per team, the tournament format with playoff and repasaž)
+came over commit by commit ([REDESIGN_SYNC_PLAN.md](REDESIGN_SYNC_PLAN.md) Phase 5), each adapted one with its
+"Treseta:" paragraph. Skipped: Bela's `CHANGELOG.md`-only commits, its routine commits (`179096c7`, `301a5f6b`; `rutine/`
+is Not copied), `afaa9bcc` (Bela's 1001 as one constant: Treseta has `MATCH_THRESHOLD` already) and `4f61e3bb` (Bela's
+zvanja in 16 cards; Treseta checks its own zvanja by what the cards allow). The five migrations are Bela's SQL as it is,
+under Bela's names (their timestamps come after Treseta's newest): `20261211120000_night_list`,
+`20261211180000_tournament_prijave`, `20261211200000_draft_sitting_out_drop` (drops `CreateRoundDraft.sitting_out`,
+which nothing reads since Bela's DECISIONS 151), `20261214120000_entry_fee_per_team` (doubles every fee: a Treseta team
+pays for two players too) and `20261214130000_tournament_format` (every tournament SWISS). What stays Treseta's:
+
+| File | Treseta's edit |
+|---|---|
+| `_ui/round/CreateRound.tsx`, `_ui/admin/CreateRoundPhone.tsx` | Bela's new Novo kolo (the arrival table, Sve ekipe, the night's list, Okupljanje) with Treseta's conference dot on each row (`TeamLabel`), "Samo unutar konferencija" (in Kola i prozor on the phone) and its argument to `createMultipleRoundsAPI`, and no league bans: no Zabrana chip, red row, disabled Potvrdi dolazak or `banned` reason |
+| `_lib/ui/nightTeams.ts` | `Banned` takes a team's id, so a league team without `ban` fits (Treseta's league has none) |
+| `_lib/service/league/arrival.ts`, `api/rounds/generate-multiple/route.ts`, `_lib/service/league/nightList.ts`, `_ui/admin/LeaguePhone.tsx`, `_ui/admin/AdminTonight.tsx`, `_ui/league/split/SplitParts.tsx`, `league/[leagueId]/manage/page.tsx` | Without Bela's ban checks (`assertMayPlay`) and Zabrana tags in the league; `nightSelection` gives no ban; Treseta's `nightRounds` sets and no `placeRounds` (Broj kola is the night's at both places) |
+| `prisma/schema.prisma`, `_lib/service/league/nights.ts`, `_ui/admin/GatheringForm.tsx`, `league/[leagueId]/manage/DatesView.tsx` | Bela's Ekipe večeri fields without the second place's own Broj kola (`second_rounds_per_night`) |
+| `_lib/ui/adminEntry.ts` | Custom's empty field counts as 0 (Bela's #132) within Treseta's 0–99 |
+| `_lib/service/ongoingMatch/create.ts` | The request has no `score_threshold` (Bela's #140); the match takes its table's target (41, or a tournament's 51), as before |
+| `_ui/tournaments/TournamentForm.tsx`, `_ui/sp/Controls.tsx` | Bela's format cards above Treseta's Igra se do and Kraj partije (four columns); `TabItem` has Treseta's `dot` and Bela's `disabled` |
+| `_ui/tournaments/PlayerParts.tsx` | Treseta's rules chips beside Bela's format and repasaž rows |
+| `_lib/repechageChances.ts`, `public/static/kalkulator-turnira-bc05b74508.html` | The bye wins by `BYE_MATCH_POINTS` (Bela: 301); the calculator's game is 45 minutes at first |
+| `_ui/sp/Profile.tsx` | Treseta's import beside Bela's keyboard fix |
+
+The tests that came with it:
+
+- db and unit tests on Treseta's game and league: `matchThreshold` (a match to its table's 41), `arrivalAnyNight` (a
+  team with a sign-up ban is confirmed), `nightList` (no ban in the selection), `tournamentFormat`, `arrivalReopen`,
+  `sponsorEvents` (Treseta's request and 45 minutes), `tournamentStages` (the bye's 5), `tableOverview` (13 : 0 in
+  Custom); Treseta's `byeWinner` marks its teams here before Objavi, and its tournament db tests start matches without a
+  target.
+- Bela's new specs as they are: `c1-dolazak-novo-kolo.racunalo`, `c1-ekipe-veceri*`, `c1-novo-kolo-okupljanje*`,
+  `c3-prijave-tablica.racunalo`, `c3-format` (with Treseta's helpers), `blok-instalacija` (Treseta's heading),
+  `c9-dodaj-tipkovnica`; Bela's `c3-format.racunalo` counts Treseta's 45 minutes. Treseta's versions: `c1-oznake-ekipa`
+  (computer and phone: no league bans), `c1-semafor-dvostruki-dodir` (Nema zvanja, 7 : 4), `c1-rucno-prazno-polje`
+  (Custom 13 : 0).
+- Treseta's own specs follow the new screens: `c1-novo-kolo`, `c3-dolazak`, `c3-prijave` (one Prijave tab on the phone,
+  with Bela's new phone test), `c7-dan-turnira` (Potvrdi dolazak, Otišli, Vrati ekipu), `c7-svoj-turnir` (Obriši
+  prijavu, Kotizacija po ekipi), the K and L specs (the teams marked here before Novo kolo; the place in the card's
+  Lokacija group since Phase 4), `c1-semafor-zadnja-igra` (Custom correction). `e2e/helpers/c3.ts` takes the format's
+  fields; `e2e/seed/live.ts` starts matches without a target.
+
 ### Turniri
 
 Treseta has Bela's one-day tournaments since 10 Nov 2026, which reverses the decision of 26 Oct 2026. The whole of
@@ -608,3 +652,4 @@ The nightly sync adds a row when it brings something over or stops.
 | 18 Dec 2026 | `411c5efb..dbfc9eac` (4) | Phase 3 of the redesign, Trešeta blok, by hand: 3 came over adapted (rules and entry Own version, the tables with Treseta's hand and suits, the screens and specs on Treseta's hands), `5bac4bb1` empty (REDESIGN_PLAN only); before it Treseta's own C3/C7 specs took DECISIONS 103 (`a470aeda`). 1 migration, `20261130120000_treseta_blok`. Checked: npm test 871, db tests 156, eslint (src), tsc (src, e2e), next build, a fresh database with 48 migrations, no drift, the seed; Playwright blok and navigacija 39, dozvole and prijava 255, A 627; a guest's Mi · Vi clicked through on the phone. The e2e-reviewer's findings are in `897de0e2` (among them a phone copy with a "s ovim dosta" that can't stand, now dropped), but Bela's own `blok-izreka.spec.ts` setting the world's approved sayings back to waiting, which is Bela's to change. Treseta's suit pictures are still to come (SuitMark until then) |
 | 18 Dec 2026 | `dbfc9eac..5d792a26` (0 of 21) | Nightly run: stopped at `b17b0cfb`, the first commit of Phase 4 of the redesign (REDESIGN_SYNC_PLAN.md, not done yet; phases 4 and 5 come by hand). Nothing came over; Bela's deploys up to `5d792a26` (17 Dec) wait behind phases 4 and 5 |
 | 19 Dec 2026 | `dbfc9eac..a50ad6ac` (51) | Phase 4 of the redesign, by hand (the nightly run of 19 Dec stopped on its cherry-pick in progress): 39 came over (most adapted: Treseta's hands and suits, conference dots with FitText, no Tko je zvao), 12 skipped (`CHANGELOG.md` only, Bela's suits on Sjedni za stol., Belatronika's header, Tko je zvao, and the Upis igre layout rounds, which came as one Treseta port). Checks: npm test, ESLint, tsc, next build, db tests, a fresh database with every migration and no drift, the seed, Playwright of the phase's specs, a click-through |
+| 20 Dec 2026 | `a50ad6ac..c06f2cbe` (45) | Phase 5 of the redesign, by hand: 31 came over (most adapted: no league bans, Treseta's conference dots and Samo unutar konferencija in Bela's new Novo kolo, the night's Broj kola at both places, Treseta's targets and hands in the tests), 14 skipped (`CHANGELOG.md` only, Bela's routines, `afaa9bcc`, `4f61e3bb`); five migrations as Bela's SQL. Checks: npm test, ESLint, tsc, next build, db tests, a fresh database with every migration and no drift, the seed, Playwright (1205 green; red: Bela's known #100 and blok-instalacija, not yet looked at); no click-through yet |
