@@ -9,6 +9,7 @@ import {BYE_MATCH_POINTS} from "@/app/_lib/game/scoring";
 import {SeatedPair} from "@/app/_lib/matching/smokingTables";
 import {insertRoundBatch} from "@/app/_lib/service/round/insertPairRounds";
 import {approveNight, publishNight} from "@/app/_lib/service/round/publication";
+import {setArrivals} from "@/app/_lib/service/league/arrival";
 import {makeKoloDraft, publishKolo} from "@/app/_lib/service/tournament/kola";
 import {getTablePad} from "@/app/_lib/service/admin/hands";
 
@@ -70,6 +71,8 @@ test("a league night's bye: the real team wins both matches 5 : 0 and is their w
     ],
     leagueId
   );
+  // a Kolo goes out only with the teams that are here (Bela's DECISIONS 146): the admin's Potvrdi dolazak
+  await setArrivals(leagueId, teams.slice(0, 3), true);
   await approveNight(leagueId, iso);
   await publishNight(leagueId, iso);
 

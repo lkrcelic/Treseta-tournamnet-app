@@ -95,12 +95,13 @@ test("Novo kolo refuses the teams that aren't here, naming them, and takes the o
   await assert.rejects(assertHereTonight(withNight, teams), (e: Error) => e.message.includes(`${names[2]} nije tu`));
 });
 
-test("a banned team can't be confirmed", async () => {
+test("a team with a sign-up ban is confirmed like any other: Treseta's league has no bans (Bela: refused)", async () => {
   await banTeam(teams[2], {until: null, reason: "test"}, {id: admin, player_role: "ADMIN"});
   try {
-    await assert.rejects(setArrivals(withNight, [teams[2]], true), (e: Error) => e instanceof InvalidResultError && e.message.startsWith(`Ekipa ima zabranu: ${names[2]}`));
-    assert.equal(await arrivalOf(withNight, teams[2]), null);
+    await setArrivals(withNight, [teams[2]], true);
+    assert.notEqual(await arrivalOf(withNight, teams[2]), null);
   } finally {
+    await setArrivals(withNight, [teams[2]], false);
     await prisma.signupBan.deleteMany({where: {team_id: teams[2]}});
   }
 });
