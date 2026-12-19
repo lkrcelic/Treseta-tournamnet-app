@@ -172,7 +172,7 @@ custom hand at such a table). The admin's screens keep Ručni unos (Custom) for 
 | `_store/ongoingMatchStore.ts` | The hands field is `results` (Bela: `belaResults`) |
 | `_lib/service/admin/recalc.ts` | `RATINGS_FROM` = 1 Aug 2025, so the whole Treseta history is rated (Bela: 7 Oct 2025) |
 | `_lib/rating/glicko2.ts` | One comment: "for teams of two" (Bela: "for Bela teams of two") |
-| `public/static/kalkulator-turnira-bc05b74508.html` (root) | Kalkulator turnirskih formata: its two texts say a Kolo is one match "do 41" (Bela: "do 1001") |
+| `public/static/kalkulator-turnira-bc05b74508.html` (root) | Kalkulator turnirskih formata: its two texts say a Kolo is one match "do 41" (Bela: "do 1001"), a game is 45 minutes at first (Bela: 35) and the bye wins 5 : 0 (`BYE_MATCH_POINTS`; Bela: 301 : 0) |
 | `next.config.mjs` (root) | Redirects the old `/match/:id` to `/` |
 | `package.json`, `package-lock.json` (root) | The name `treseta-tournament-app`, and `build` runs `node scripts/previewAdmin.js` after the migrations. On a lock file conflict, take Bela's lock file and put the two names back |
 | `.gitignore` (root) | Also ignores `.env`, `/backups/` and `/e2e/report/` (`e2e/run.sh`'s report) |

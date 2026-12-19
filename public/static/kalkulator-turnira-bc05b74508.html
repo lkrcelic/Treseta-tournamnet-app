@@ -236,7 +236,7 @@ img{max-width:100%}
 
       <div class="field">
         <label for="gG">Vrijeme partije · min</label>
-        <input type="number" id="gG" value="35" min="10" max="90" step="5">
+        <input type="number" id="gG" value="45" min="10" max="90" step="5">
       </div>
 
       <div class="field">
@@ -1920,12 +1920,12 @@ img{max-width:100%}
       for(g=0;g<m;g++){mg=20+rnd()*600;if(rnd()<0.5){wa++;d+=mg;}else{wb++;d-=mg;}}
       pts[a]+=wa;pts[b]+=wb;dif[a]+=d;dif[b]-=d;
     }
-    // slobodna runda: najniza ekipa koja je jos nije imala, pobjeda 301:0 (kao u aplikaciji)
+    // slobodna runda: najniza ekipa koja je jos nije imala, pobjeda 5:0 (kao u aplikaciji, BYE_MATCH_POINTS)
     function giveBye(list){
       var x=list.length-1,q;
       for(q=list.length-1;q>=0;q--)if(!bye[list[q]]){x=q;break;}
       var id=list.splice(x,1)[0];
-      bye[id]=1;pts[id]+=m;dif[id]+=301*m;
+      bye[id]=1;pts[id]+=m;dif[id]+=5*m;
     }
     for(t=0;t<trials;t++){
       for(i=0;i<N;i++){pts[i]=0;dif[i]=0;pool[i]=0;bye[i]=0;dropK[i]=0;}
@@ -2090,7 +2090,7 @@ img{max-width:100%}
   }
 
   function compute(){
-    var N=readInt("gN",48,4,128),R=readInt("gR",9,2,20),G=readInt("gG",35,10,90),
+    var N=readInt("gN",48,4,128),R=readInt("gR",9,2,20),G=readInt("gG",45,10,90),
         price=readInt("gPrice",10,0,999),fee=readInt("gFee",20,0,999),cut=readInt("gCut",20,0,100)/100;
     var P=gs.P,m=gs.m,buy=gs.buy;
     var startMin=parseHM(el("gStart").value),endMin=parseHM(el("gEnd").value);
@@ -2318,7 +2318,7 @@ img{max-width:100%}
     syncSeg(p[0],p[1]);
   });
   el("gxRecR").addEventListener("click",function(){
-    var r=recommend(readInt("gN",48,4,128),gs.m,readInt("gG",35,10,90),gs.buy,gs.bo,parseHM(el("gStart").value),parseHM(el("gEnd").value));
+    var r=recommend(readInt("gN",48,4,128),gs.m,readInt("gG",45,10,90),gs.buy,gs.bo,parseHM(el("gStart").value),parseHM(el("gEnd").value));
     el("gR").value=r.R;gs.P=r.P;syncSeg("gsP","P");queue();
   });
   el("gxForm").addEventListener("submit",function(e){e.preventDefault();});
