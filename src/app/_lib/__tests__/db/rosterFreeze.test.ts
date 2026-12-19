@@ -3,7 +3,7 @@ import {after, before, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
 import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
-import {replayRatings} from "@/app/_lib/service/admin/recalc";
+import {RATINGS_FROM, replayRatings} from "@/app/_lib/service/admin/recalc";
 import {addPlayerToTeam, removePlayerFromTeam} from "@/app/_lib/service/team/addPlayer";
 
 // #125: adding a player to a team and taking one out (Ekipa · Dodaj / Ukloni, Izađi iz ekipe) moves nobody's rating.
@@ -88,7 +88,8 @@ before(async () => {
   });
   rounds.open = await table("2026-11-19", A, B, {open: true});
   rounds.bye = await table("2026-11-12", A, BYE_TEAM_ID);
-  rounds.early = await table("2025-09-30", A, B);
+  // the day before ratings began (Treseta: 1 Aug 2025, Bela: 7 Oct 2025)
+  rounds.early = await table(new Date(RATINGS_FROM.getTime() - 86_400_000).toISOString().slice(0, 10), A, B);
 });
 
 after(async () => {
