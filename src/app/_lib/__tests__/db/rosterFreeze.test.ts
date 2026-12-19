@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {after, before, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
 import {BYE_TEAM_ID} from "@/app/_lib/bye";
+import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 import {replayRatings} from "@/app/_lib/service/admin/recalc";
 import {addPlayerToTeam, removePlayerFromTeam} from "@/app/_lib/service/team/addPlayer";
 
@@ -27,7 +28,7 @@ async function player(name: string): Promise<number> {
 
 // a published league table; closed ones carry both matches and the result, as a played table does. The scores are
 // only final totals (no hands): the test compares ratings before and after a roster change, not their values
-async function table(date: string, team1: number, team2: number, {open = false, score = [1001, 600]} = {}): Promise<number> {
+async function table(date: string, team1: number, team2: number, {open = false, score = [MATCH_THRESHOLD, 20]} = {}): Promise<number> {
   const round = await prisma.round.create({
     data: {
       round_number: 1,
@@ -44,7 +45,7 @@ async function table(date: string, team1: number, team2: number, {open = false, 
   });
   if (!open) {
     for (let i = 0; i < 2; i++) {
-      await prisma.match.create({data: {round_id: round.id, player_pair1_score: score[0], player_pair2_score: score[1], score_threshold: 1001}});
+      await prisma.match.create({data: {round_id: round.id, player_pair1_score: score[0], player_pair2_score: score[1], score_threshold: MATCH_THRESHOLD}});
     }
   }
   return round.id;
@@ -78,7 +79,7 @@ before(async () => {
   // an older table played before Tko igra: no lineup, rated with today's rosters (all three of A)
   rounds.unpicked = await table("2026-11-05", A, B);
   // a table with its lineup picked: A1 and A2 against B
-  rounds.picked = await table("2026-11-12", B, A, {score: [600, 1001]});
+  rounds.picked = await table("2026-11-12", B, A, {score: [20, MATCH_THRESHOLD]});
   await prisma.roundPlayer.createMany({
     data: [
       ...roster[0].slice(0, 2).map((player_id) => ({round_id: rounds.picked, player_id, team_id: A})),
