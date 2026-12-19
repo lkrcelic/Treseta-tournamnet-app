@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {BYE_TEAM_ID, isByeTeam} from "@/app/_lib/bye";
+import {BYE_MATCH_POINTS} from "@/app/_lib/game/scoring";
 import {KoloPair} from "@/app/_lib/matching/tournamentPairing";
 import {TableResult} from "@/app/_lib/tournaments";
 import {eliminationSchedule, playoffDefaults, playoffSplit, spreadDrops} from "@/app/_lib/tournamentFormat";
@@ -396,7 +397,7 @@ function playSwiss(t: StageTournament, teams: number, {pays = true, leave = new 
   const names = new Map(entries.map((e) => [e.teamId, e.name]));
   const results: TableResult[] = [];
   const play = (k: number, pairs: KoloPair[]) =>
-    results.push(...pairs.map(([a, b]) => (isByeTeam(b) ? {...table(k, a, b, 301), team1Wins: 1} : table(k, a, b, a < b ? 100 + b : -(100 + a)))));
+    results.push(...pairs.map(([a, b]) => (isByeTeam(b) ? {...table(k, a, b, BYE_MATCH_POINTS), team1Wins: 1} : table(k, a, b, a < b ? 100 + b : -(100 + a)))));
   const kolo1: KoloPair[] = [];
   for (let id = 1; id + 1 <= teams; id += 2) kolo1.push([id, id + 1]);
   if (teams % 2 === 1) kolo1.push([teams, BYE_TEAM_ID]);
