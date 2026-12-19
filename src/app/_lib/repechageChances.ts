@@ -1,4 +1,5 @@
 import {eliminationSchedule, playoffSplit} from "@/app/_lib/tournamentFormat";
+import {BYE_MATCH_POINTS} from "@/app/_lib/game/scoring";
 
 // Šansa za playoff u Kako će teći (DECISIONS 161): for a team that drops out of Glavna after a Kolo and buys the
 // repasaž, the chance that it reaches the playoff. An estimate, the same model as the hidden calculator
@@ -7,7 +8,7 @@ import {eliminationSchedule, playoffSplit} from "@/app/_lib/tournamentFormat";
 // - Glavna drops by eliminationSchedule, the last by points and then difference (a point is a game won);
 // - a team that buys plays Repasaž from the next Kolo and carries its points and difference; the teams that drop out
 //   after the last Kolo come into Repasaž's standings without playing;
-// - an odd Glavna plays its last team against Repasaž's first; the bye (301:0 a game) goes to the lowest team without
+// - an odd Glavna plays its last team against Repasaž's first; the bye (BYE_MATCH_POINTS : 0 a game; Bela: 301 : 0) goes to the lowest team without
 //   one, in Glavna while Repasaž is empty;
 // - the playoff takes what is left in Glavna and the best of Repasaž (playoffSplit), fewer when fewer bought.
 
@@ -73,7 +74,7 @@ export function repechagePlayoffChances(
     const id = list.splice(at, 1)[0];
     bye[id] = 1;
     pts[id] += m;
-    dif[id] += 301 * m;
+    dif[id] += BYE_MATCH_POINTS * m;
   };
   const inPool = (p: number) => {
     const out: number[] = [];

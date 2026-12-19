@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {after, before, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
+import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 import {createTournament, getTournamentDetail, updateTournament} from "@/app/_lib/service/tournament/tournaments";
 import {adminAddTeam} from "@/app/_lib/service/tournament/entries";
 import {adminSetArrival} from "@/app/_lib/service/tournament/day";
@@ -38,6 +39,9 @@ function request(over: Partial<TournamentRequest> = {}): TournamentRequest {
     rounds: 5,
     matches_per_round: 1,
     declarations: true,
+    // Treseta's Igra se do and Kraj partije
+    score_threshold: MATCH_THRESHOLD,
+    match_end: "S_OVIM_DOSTA",
     max_teams: 2,
     entry_fee: 20,
     rules_url: null,
