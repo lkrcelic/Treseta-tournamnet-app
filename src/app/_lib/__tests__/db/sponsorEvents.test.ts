@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {after, before, test} from "node:test";
 import {prisma} from "@/app/_lib/prisma";
+import {GAME_MINUTES_DEFAULT} from "@/app/_lib/gameTime";
 import {SPONSOR_EVENTS_MAX} from "@/app/_lib/rateLimiting/accountLimiting";
 import {recordSponsorEvent} from "@/app/_lib/service/sponsors/sponsors";
 
@@ -15,7 +16,7 @@ let sponsorId = 0;
 const players: number[] = [];
 
 before(async () => {
-  leagueId = (await prisma.league.create({data: {league_name: `${tag} liga`, game_minutes: 35}})).league_id;
+  leagueId = (await prisma.league.create({data: {league_name: `${tag} liga`, game_minutes: GAME_MINUTES_DEFAULT}})).league_id;
   const sponsor = await prisma.sponsor.create({
     data: {name: `${tag} sponzor`, logo: Buffer.from([0]), logo_type: "image/png", logo_width: 1, logo_height: 1},
   });

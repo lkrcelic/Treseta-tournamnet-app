@@ -2,7 +2,7 @@
 // match (createOngoingMatch), each hand (createResult, which normalizes and validates it), Završi meč
 // (finishOngoingMatch, which closes the table, updates the standings and replays the ratings).
 // Live tables play normal hands only (11 points, zvanja); "s ovim dosta" and Kaput are left to the tests.
-import {MATCH_THRESHOLD, type MatchEnd} from "@/app/_lib/game/scoring";
+import {type MatchEnd} from "@/app/_lib/game/scoring";
 import {createResult} from "@/app/_lib/service/ongoingResult/create";
 import {createOngoingMatch} from "@/app/_lib/service/ongoingMatch/create";
 import {finishOngoingMatch} from "@/app/_lib/service/match/finishOngoingMatch";
@@ -41,7 +41,7 @@ export async function playLiveTable(
       {team_id: table.team2, player_ids: players2},
     ],
   });
-  let matchId: number | null = (await createOngoingMatch({round_id: table.roundId, score_threshold: MATCH_THRESHOLD})).id;
+  let matchId: number | null = (await createOngoingMatch({round_id: table.roundId})).id;
 
   const playHands = async (limit: number, stopBeforeWinner: boolean) => {
     const hands: Hand[] = [];
