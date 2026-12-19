@@ -174,6 +174,9 @@ export const test = base.extend<{liga: Liga; places: void}>({
     };
 
     const publish: Liga["publish"] = async (slot, keys, kola) => {
+      // a Kolo is made of the teams that are here (Bela's DECISIONS 146): the admin's Potvrdi dolazak at that place first
+      const here = await admin.post(`/api/leagues/${leagueId}/arrivals`, {data: {team_ids: keys.map((k) => teams[k].id), here: true, ...(slot ? {slot} : {})}});
+      expect(here.ok(), `Potvrdi dolazak: ${await here.text()}`).toBeTruthy();
       const created = await admin.post("/api/rounds/generate-multiple", {
         data: {league_id: leagueId, present_teams: keys.map((k) => teams[k].id), numberOfRounds: kola, windowSize: 2 * kola, allowRepeats: true, location_slot: slot},
       });

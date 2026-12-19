@@ -17,7 +17,7 @@ test("Početna and Raspored show the team's own place on a two-place night, and 
   const e = await as(liga.teams.E.players[0]);
   await e.goto("/");
   let card = e.getByRole("region", {name: "Sljedeća večer"});
-  await expect(card).toContainText(`Lokacija00:00 · ${dubrava.name}`);
+  await expect(card.getByRole("group", {name: "Lokacija"})).toContainText(`00:00 · ${dubrava.name}`);
   await expect(card.getByRole("link", {name: "Otvori u kartama"})).toHaveAttribute("href", dubrava.url);
   await expect(card).not.toContainText(pitanik.name);
 
@@ -36,7 +36,7 @@ test("Početna and Raspored show the team's own place on a two-place night, and 
   const a = await as(liga.teams.A.players[0]);
   await a.goto("/");
   card = a.getByRole("region", {name: "Sljedeća večer"});
-  await expect(card).toContainText(`Lokacija00:00 · ${pitanik.name}`);
+  await expect(card.getByRole("group", {name: "Lokacija"})).toContainText(`00:00 · ${pitanik.name}`);
   await expect(card.getByRole("link", {name: "Otvori u kartama"})).toHaveAttribute("href", pitanik.url);
   await expect(card).not.toContainText(dubrava.name);
 
@@ -105,7 +105,7 @@ test("Tu smo on Početna: a placed team comes in at its place, one without a pla
   const e = await as(teams.E.players[0]);
   await e.goto("/");
   const card = e.getByRole("region", {name: "Večeras"});
-  await expect(card).toContainText(`Lokacija00:00 · ${dubrava.name}`);
+  await expect(card.getByRole("group", {name: "Lokacija"})).toContainText(`00:00 · ${dubrava.name}`);
   const arrival = card.getByRole("region", {name: "Potvrda dolaska"});
   await expect(arrival).toContainText("Niste potvrdili dolazak");
   await arrival.getByRole("button", {name: "Tu smo · Želimo uskočiti"}).click();

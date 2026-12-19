@@ -5,7 +5,9 @@
 import {LEAGUE_NAME, expect, publishKolo, standingsRow, test} from "../../helpers/k";
 
 test("a league without conferences shows no dots and no conference filter, and Novo kolo has no Samo unutar konferencija", async ({as, db, liga, healthy}) => {
-  // the admin's Novo kolo, before tonight's Kolo
+  // the admin's Novo kolo, before tonight's Kolo, with every team here (Bela's DECISIONS 146: who plays is who is here)
+  const here = await liga.admin.post(`/api/leagues/${liga.id}/arrivals`, {data: {team_ids: liga.teams.map((t) => t.id), here: true}});
+  expect(here.ok(), `Potvrdi dolazak: ${await here.text()}`).toBeTruthy();
   const admin = await as("admin");
   // the switch depends on the league's conferences: judged once they have come
   const conferences = admin.waitForResponse((r) => r.url().endsWith(`/api/leagues/${liga.id}/conferences`) && r.ok());

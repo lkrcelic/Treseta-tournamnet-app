@@ -48,10 +48,10 @@ test("the admin double-taps Nema zvanja on slow Wi-Fi, and Spremi takes them bac
 
   const keypad = page.getByRole("group", {name: "Bodovi igre"});
   await expect(keypad).toBeVisible();
-  const box = page.getByRole("radiogroup", {name: "Igra: upis za ekipu"}).getByRole("radio", {name: new RegExp(`^${table.team1.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: igra \\d+$`)});
+  const box = page.getByRole("radiogroup", {name: "Igra: upis za ekipu"}).getByRole("radio", {name: new RegExp(`^${table.team1.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: igra \\d+(,|$)`)});
   await box.click();
   await keypad.getByRole("button", {name: "7", exact: true}).click();
-  await expect(box).toHaveAccessibleName(`${table.team1.name}: igra 7`);
+  await expect(box).toHaveAccessibleName(new RegExp(`^${table.team1.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: igra 7(,|$)`));
   await page.getByRole("button", {name: "Spremi", exact: true}).click();
 
   // back on this table's board with the hand, not on Dnevni poredak or a blank page

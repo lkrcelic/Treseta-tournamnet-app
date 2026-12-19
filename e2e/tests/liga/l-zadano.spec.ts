@@ -12,7 +12,7 @@ import {escape} from "../../helpers/scorepad";
 async function expectHomePlace(page: Page, place: Place) {
   await page.goto("/");
   const card = page.getByRole("region", {name: "Sljedeća večer"});
-  await expect(card).toContainText(`Lokacija00:00 · ${place.name}`);
+  await expect(card.getByRole("group", {name: "Lokacija"})).toContainText(`00:00 · ${place.name}`);
   await expect(card.getByRole("link", {name: "Otvori u kartama"})).toHaveAttribute("href", place.url);
 }
 

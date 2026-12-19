@@ -52,13 +52,13 @@ test("Neaktivna stands beside a team's name in Ekipe lige and Novo kolo, and Zab
 
     const page = await as("admin");
 
-    // Ekipe lige: no league bans, so no Zabrana beside any name (Neaktivna is the row's Status here)
+    // Ekipe lige: no league bans, so no Zabrana chip ("Zabrana · …"; one team's name has the word) beside any name (Neaktivna is the row's Status here)
     await page.goto(`/league/${league.league_id}/manage?view=teams`);
     const list = page.getByRole("region", {name: `Ekipe lige ${league.league_name}`});
     const row = (name: string) => list.getByRole("listitem").filter({hasText: new RegExp(`^${escape(name)}`)});
     for (const name of Object.values(names)) {
       await expect(row(name)).toBeVisible();
-      await expect(row(name)).not.toContainText("Zabrana");
+      await expect(row(name)).not.toContainText("Zabrana ·");
     }
 
     // Novo kolo's table: Neaktivna beside the name, then Dolazak and its button (Bela's DECISIONS 146). A team with a
@@ -71,7 +71,7 @@ test("Neaktivna stands beside a team's name in Ekipe lige and Novo kolo, and Zab
     await expect(team(names.both)).toContainText(/Neaktivna\s*Bez igrača\s*Nije potvrdila\s*Potvrdi dolazak$/);
     await expect(team(names.banned)).toContainText(/Tu · \d{1,2}:\d{2}\s*Otišli$/);
     await expect(team(names.plain)).toContainText(/Nije potvrdila\s*Potvrdi dolazak$/);
-    for (const name of Object.values(names)) await expect(team(name)).not.toContainText("Zabrana");
+    for (const name of Object.values(names)) await expect(team(name)).not.toContainText("Zabrana ·");
     await expect(team(names.plain)).not.toContainText("Neaktivna");
     await expect(page.getByRole("region", {name: "Večeras", exact: true})).toContainText(/^2\s*Tu\s*2\s*Nije potvrdilo\s*4\s*Ekipe u ligi\s*2\s*Neaktivne ekipe/);
     await expect(page.getByRole("button", {name: /^Kreiraj kolo · 2 ekipe/})).toBeVisible();

@@ -158,9 +158,12 @@ export async function tonightTables(db: Db, liga: Liga): Promise<KTable[]> {
   return rounds.map((r) => ({roundId: r.id, roundNumber: r.round_number!, tableNumber: r.table_number!, status: r.status, team1: r.team1_id, team2: r.team2_id}));
 }
 
-// Tonight's Kolo for every team, made as the admin makes it (Novo kolo's pairing without "Samo unutar konferencija",
+// Tonight's Kolo for every team, made as the admin makes it (Potvrdi dolazak, Novo kolo's pairing without "Samo unutar konferencija",
 // Odobri sva, Objavi); returns its tables
 export async function publishKolo(liga: Liga, db: Db): Promise<KTable[]> {
+  // a Kolo is made of the teams that are here (Bela's DECISIONS 146): the admin's Potvrdi dolazak first
+  const here = await liga.admin.post(`/api/leagues/${liga.id}/arrivals`, {data: {team_ids: liga.teams.map((t) => t.id), here: true}});
+  expect(here.ok(), `Potvrdi dolazak: ${await here.text()}`).toBeTruthy();
   const created = await liga.admin.post("/api/rounds/generate-multiple", {
     data: {league_id: liga.id, present_teams: liga.teams.map((t) => t.id), numberOfRounds: 1, windowSize: 8, allowRepeats: true},
   });

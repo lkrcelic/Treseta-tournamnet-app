@@ -6,7 +6,7 @@
 // Since 7.12. the list shows the newest hand at the top (the user: the hand played last comes first).
 import type {Page} from "@playwright/test";
 import {expect, pickTeams, test} from "../../helpers/c1";
-import {addHands, correctHand, enterHand, expectNewestFirst, expectTotal, handRow, handRows, publishTable, startMatch} from "../../helpers/scorepad";
+import {addHands, enterHand, expectNewestFirst, expectTotal, handRow, handRows, publishTable, startMatch} from "../../helpers/scorepad";
 
 // Hand n lies wholly inside the visible part of the scrolling list "Upisane igre"
 async function expectInView(page: Page, n: number) {
@@ -57,8 +57,14 @@ test("admin na semaforu vidi najnoviju igru na vrhu popisa kad otvori stol i kad
   await expectInView(page, 10);
   await expectNewestFirst(page, 10);
 
-  // a correction of Igra 2 step by step (3 : 0, not 1 : 0) comes back with Igra 2 in view, not the newest
-  await correctHand(page, 2, {points: {[table.team1.name]: 3, [table.team2.name]: 0}});
+  // a correction of Igra 2 (3 : 0, not 1 : 0) comes back with Igra 2 in view, not the newest. Igra 2 is a custom hand,
+  // which the admin's phone corrects in Custom (the hand's sheet), each team's points on its own
+  await handRow(page, 2).click();
+  await page.getByRole("button", {name: /^Custom/}).click();
+  await page.getByLabel(`Bodovi ${table.team1.name}`).fill("3");
+  await page.getByLabel(`Bodovi ${table.team2.name}`).fill("0");
+  await page.getByRole("button", {name: "Spremi ispravak"}).click();
+  await expect(handRows(page)).toHaveCount(10);
   await expect(handRow(page, 2)).toHaveAccessibleName(/^Igra 2: 3 prema 0, /);
   await expectInView(page, 2);
   await healthy(page);
