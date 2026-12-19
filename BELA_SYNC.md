@@ -9,7 +9,7 @@ own; everything else is kept identical to Bela.
 | | |
 |---|---|
 | Bela branch | `development`, read through the remote `bela` (the local Bela repo). Only commits come over, never Bela's uncommitted work |
-| Last synced Bela commit | `dbfc9eac` (30 Nov 2026) |
+| Last synced Bela commit | `a50ad6ac` (9 Dec 2026) |
 | Target branch | `master` |
 | Sync branch | `bela-sync` in the repo itself (no worktree): created from `master`, or rebased onto it, by every run |
 
@@ -377,6 +377,44 @@ and points, or Ručno with the "s ovim dosta" answer), targets and suits, plus T
 "s ovim dosta" in Mi · Vi (`blok-mi-vi.spec.ts` › Mi · Vi do 31: izjednačeno na cilju …); `e2e/FLOWS.md` has the
 section.
 
+### The redesign's Phase 4 (19 Dec 2026)
+
+Bela's `dbfc9eac..a50ad6ac` (1–9 Dec: Blok polish, the scorepads' order, Izađi iz ekipe, Pušački stolovi on Skica kola,
+whole numbers, live tables, blue cards, long names in three steps, medals, Izreka dana) came over commit by commit
+([REDESIGN_SYNC_PLAN.md](REDESIGN_SYNC_PLAN.md) Phase 4), each adapted one with its "Treseta:" paragraph. Bela's
+`CHANGELOG.md` and `DECISIONS.md` are Not copied, so the commits that only touched them came up empty. Skipped: Bela's
+suits over "Sjedni za stol." (`0b898431`, `b916745b`; the row for `_ui/auth/GuestSheet.tsx` stands), Belatronika's
+header on a 360 px phone (`e62cd011`; Treseta's brand has its own two lines), Bela's Tko je zvao (`4a5f06df`), and the
+Upis igre layout rounds (`4d4f24ea`, `e899a6d6`, `0ee7dd29`, and the layout parts of `8ce6f881` and `d3e591e3`), which
+came over as one Treseta port (`0318cd5c`) after the chain, their shared parts (FitText, `ActionPair`) with their
+commits. What stays Treseta's:
+
+| File | Treseta's edit |
+|---|---|
+| `_ui/sp/TeamDot.tsx` | `TeamLabel`'s `fit`: the name in Bela's three steps (`FitText`, Bela's DECISIONS 135) beside the conference dot |
+| `_ui/sp/Standings.tsx`, `league/[leagueId]/daily-standings/ui/RoundTables.tsx`, `_ui/home/LivePanels.tsx` | Bela's `FitText` names through `TeamLabel fit`, with Bela's sizes, so the conference dots stay; RoundTables' live figures (`tableFigures`) as Bela's |
+| `_ui/home/BlueCard.tsx`, `_ui/home/StartCard.tsx` | The conference dot before the `FitText` name; Sljedeći stol without the score (Bela's DECISIONS 136) keeps its dots; no Zabrana box; the tournament card's format line is gone as in Bela, Treseta's rules chips with it |
+| `_ui/blok/HandEntry.tsx` | Own version on Bela's final layout (canvas A6.1, DECISIONS 130–134 and 140): the sides' boxes with the game points large, the zvanja pill and Ukupno; no Tko je zvao, Pad or Štiglja; Zvanja (3, 4) only in a serija with zvanja and not on Ručno; the keypad with Ručno |
+| `ongoing-match/ui/WizardParts.tsx` | `SHORT` and `SHORTER` as Bela's; `ZvanjaButtons`' `blok` (Bela's heights for Blok, the computer's panels keep theirs); the compact keypad grows as Bela's |
+| `_ui/blok/Settings.tsx` | Treseta's zvanja without the card pictures (Bela's `849b82ca`) |
+| `_ui/blok/BlokParts.tsx`, `_interfaces/blok.ts`, `blok/izreka/page.tsx` | Izreka dana as Bela's option B (80 characters, smaller by length, `@anonimni igrač`) with Treseta's suits; the big suit in the corner is `SuitMark`'s tile turned and sized as Bela's picture of the matching suit (`BIG_SUIT`) until Treseta has suit pictures |
+| `_ui/home/PhoneHome.tsx` | Still "Trešeta blok" in Bela's smaller label |
+| `src/app/_lib/__tests__/wholeNumbers.test.ts`, `db/rosterFreeze.test.ts`, `db/blok.test.ts`, `blokRequests.test.ts`, `db/tournamentZvanja.test.ts` | Small edit: a long serija to 41, `MATCH_THRESHOLD`, the day before Treseta's `RATINGS_FROM` (1 Aug 2025), Treseta's suits; the request has no `smoking_tables` |
+
+The Playwright that came with it:
+
+- Bela's as they are: `e2e/tests/liga/imena-ekipa.spec.ts`, `e2e/tests/navigacija/nav-natjecanja-imena.spec.ts`,
+  `e2e/helpers/cardName.ts`, and the new tests in `nav-pocetna*.spec.ts`; `nav-pocetna-turnir`'s Kraj turnira plays
+  Treseta's 44 : 0 with our team the only one of the four in no league (Treseta's world has three such teams).
+- `e2e/tests/blok/*` on Treseta's hands: the title test in `blok-mi-vi`, the win screen's long name beside 42
+  (`blok-rezultat`), Izreka dana with a Treseta saying of 80 (`blok-izreka`), and Treseta's own Upis igre layout tests
+  (`blok-mi-vi`: the side's box, no scroll on Bela's screens, under the status bar, the whole screen; `blok-ekipe`:
+  long names in the sides' boxes, no Tko je zvao).
+- Treseta's own specs: `c7-svoj-turnir.racunalo` takes Bela's Skica kola · Pušački stolovi test (English name);
+  `c7-dan-turnira` and `c7-svoj-turnir` never had Bela's phone tests of the smoking tables and keep theirs;
+  `c7-admin-stranice.racunalo` takes the skipped transition's test. `e2e/helpers/c3.ts` gets Bela's `makeTournament`
+  and an `open_signups` option; `e2e/helpers/scorepad.ts` Bela's `removeKolo`.
+
 ### Turniri
 
 Treseta has Bela's one-day tournaments since 10 Nov 2026, which reverses the decision of 26 Oct 2026. The whole of
@@ -569,3 +607,4 @@ The nightly sync adds a row when it brings something over or stops.
 | 17 Dec 2026 | `d3aec1ff..411c5efb` (25) | Phase 2 of the redesign, by hand: 24 came over (most adapted: conference dots on the new Početna, no league bans, the night's Broj kola at both places, Treseta's hands in the tests), `0ef69ef0` empty (DECISIONS only); Treseta's own specs keep their English test names. 1 migration, `20261129120000_location_coords` (Bela's SQL); MapLibre added (`maplibre-gl`). Checked: npm test 823, db tests 140, a fresh database with 47 migrations, no drift, the seed; Playwright A 523, liga 60, dozvole/burza/prijava/profil 269, navigacija 34; turniri 112 of 131, the 19 red from the sync of 11 Dec (DECISIONS 103 in Treseta's own C3/C7, REDESIGN_SYNC_PLAN.md · Before Phase 3) |
 | 18 Dec 2026 | `411c5efb..dbfc9eac` (4) | Phase 3 of the redesign, Trešeta blok, by hand: 3 came over adapted (rules and entry Own version, the tables with Treseta's hand and suits, the screens and specs on Treseta's hands), `5bac4bb1` empty (REDESIGN_PLAN only); before it Treseta's own C3/C7 specs took DECISIONS 103 (`a470aeda`). 1 migration, `20261130120000_treseta_blok`. Checked: npm test 871, db tests 156, eslint (src), tsc (src, e2e), next build, a fresh database with 48 migrations, no drift, the seed; Playwright blok and navigacija 39, dozvole and prijava 255, A 627; a guest's Mi · Vi clicked through on the phone. The e2e-reviewer's findings are in `897de0e2` (among them a phone copy with a "s ovim dosta" that can't stand, now dropped), but Bela's own `blok-izreka.spec.ts` setting the world's approved sayings back to waiting, which is Bela's to change. Treseta's suit pictures are still to come (SuitMark until then) |
 | 18 Dec 2026 | `dbfc9eac..5d792a26` (0 of 21) | Nightly run: stopped at `b17b0cfb`, the first commit of Phase 4 of the redesign (REDESIGN_SYNC_PLAN.md, not done yet; phases 4 and 5 come by hand). Nothing came over; Bela's deploys up to `5d792a26` (17 Dec) wait behind phases 4 and 5 |
+| 19 Dec 2026 | `dbfc9eac..a50ad6ac` (51) | Phase 4 of the redesign, by hand (the nightly run of 19 Dec stopped on its cherry-pick in progress): 39 came over (most adapted: Treseta's hands and suits, conference dots with FitText, no Tko je zvao), 12 skipped (`CHANGELOG.md` only, Bela's suits on Sjedni za stol., Belatronika's header, Tko je zvao, and the Upis igre layout rounds, which came as one Treseta port). Checks: npm test, ESLint, tsc, next build, db tests, a fresh database with every migration and no drift, the seed, Playwright of the phase's specs, a click-through |

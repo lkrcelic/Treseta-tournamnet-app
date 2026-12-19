@@ -106,5 +106,5 @@ red test is Bela's own known #100 (`c7-kolo-ekran` 960 px: Playwright can't resi
 | 1 | done 17 Dec 2026 (Gost i poziv, the league public) |
 | 2 | done 17 Dec 2026 (packages 1–4, `411c5efb`). Playwright green but for the turniri section: 18 C3/C7 tests stop at Složi kolo on Bela's DECISIONS 103 (only arrived teams go into a Kolo), which came with the sync of 11 Dec and Treseta's own C3/C7 specs don't follow yet |
 | 3 | done 18 Dec 2026 (Trešeta blok, `dbfc9eac`; BELA_SYNC.md · Trešeta blok). Open: Treseta's four suit pictures |
-| 4 | – |
+| 4 | done 19 Dec 2026 (`a50ad6ac`; BELA_SYNC.md · The redesign's Phase 4). Open: Treseta's four suit pictures (Izreka dana's big suit and Sjedni za stol. wait for them) |
 | 5 | – |
