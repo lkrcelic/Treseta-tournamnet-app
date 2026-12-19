@@ -176,25 +176,29 @@ test("nakon početka bez potvrde: Niste potvrdili dolazak i Tu smo · Želimo us
 
 // Kraj turnira (canvas Plave kartice K04, DECISIONS 136): the team played its table of the last Kolo while the others
 // still play, so its card says so: the team's numbers (Pobjede, Neriješeno, Porazi, Razlika), the player's rating change
-// over the day, and Poredak turnira. One Kolo of two tables; the team of Stol 1 wins it 44 : 0 (Treseta: four hands of 11,
-// Bela: 7 × 152 : 10).
+// over the day, and Poredak turnira. One Kolo of two tables; our team wins its table 44 : 0 (Treseta: four hands of 11,
+// Bela: 7 × 152 : 10). Treseta's generated world has fewer free teams in no league, so only our team is one of them and
+// the other three are any free teams (Bela: four in no league, and the team of Stol 1).
 test("kad ekipa odigra stol zadnjeg kola: Kraj turnira s brojkama ekipe, promjenom rejtinga i Poretkom turnira", async ({as, db, admin, tournaments, healthy}) => {
-  const teams = await teamsInNoLeague(db, 4);
+  const [me] = await teamsInNoLeague(db, 1);
+  const others = (await pickTeams(db, 10)).filter((x) => x.id !== me.id).slice(0, 3);
+  expect(others, "3 other free teams").toHaveLength(3);
+  const teams = [me, ...others];
   const t = await makeReady(tournaments.make, admin, teams, {name: "Kup do kraja na Početnoj", rounds: 1});
   const kolo = await publishNextKolo(admin, t.id);
   const tables = await db.round.findMany({where: {tournamentRounds: {some: {tournament_id: t.id}}, round_number: kolo}, orderBy: {table_number: "asc"}});
-  const ours = tables[0];
-  const me = teams.find((x) => x.id === ours.team1_id)!;
+  const ours = tables.find((r) => r.team1_id === me.id || r.team2_id === me.id)!;
+  const home = ours.team1_id === me.id;
   const player = me.players.find((p) => p.username === me.phone)!;
   // the phone's player is in the table's lineup (a team of three plays two, and the day's rating is theirs only)
   const {teams: lineup} = (await (await admin.get(`/api/rounds/${ours.id}/lineup`)).json()) as {teams: {id: number; selected: number[]}[]};
   const picked = lineup.map((x) => ({team_id: x.id, player_ids: x.id === me.id ? [player.id, ...x.selected.filter((id) => id !== player.id)].slice(0, 2) : x.selected}));
   const saved = await admin.put(`/api/rounds/${ours.id}/lineup`, {data: {teams: picked}});
   expect(saved.ok(), `Tko igra: ${await saved.text()}`).toBeTruthy();
-  await playTable(admin, ours.id, [handsTo(44, 0)]);
+  await playTable(admin, ours.id, [home ? handsTo(44, 0) : handsTo(0, 44)]);
   // the team's difference is its match's points; the rating row of the day is written when the table closes
   const match = await db.match.findFirstOrThrow({where: {round_id: ours.id}});
-  const diff = match.player_pair1_score - match.player_pair2_score;
+  const diff = (match.player_pair1_score - match.player_pair2_score) * (home ? 1 : -1);
   const rated = await db.playerRatingHistory.findUnique({where: {player_id_night: {player_id: player.id, night: new Date(`${day()}T00:00:00.000Z`)}}});
   expect(rated, "the closed table rated the day").not.toBeNull();
 
