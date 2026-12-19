@@ -124,6 +124,10 @@ test("Nova serija on the win screen keeps the settings: Mi · Vi's own, or the s
   assert.equal(newSeriesHref({...teams, viewerSide: 1}), "/blok/ekipe?korak=postavke&ekipa1=5&ekipa2=9&do=701&zvanja=0");
   assert.equal(newSeriesHref({...teams, viewerSide: 2}), "/blok/ekipe?korak=postavke&ekipa1=9&ekipa2=5&do=701&zvanja=0");
   assert.equal(newSeriesHref({kind: "MI_VI", target: 501, declarations: true, viewerSide: 1, sides: [{teamId: null}, {teamId: null}]}), "/blok/mi-vi/nova?do=501&zvanja=1");
+  // Tko miješa: a serija dealt ulijevo keeps its direction; udesno is the default and isn't written
+  assert.equal(newSeriesHref({...teams, viewerSide: 1, dealDir: -1}), "/blok/ekipe?korak=postavke&ekipa1=5&ekipa2=9&do=701&zvanja=0&smjer=-1");
+  assert.equal(newSeriesHref({kind: "MI_VI", target: 501, declarations: true, dealDir: -1, viewerSide: 1, sides: [{teamId: null}, {teamId: null}]}), "/blok/mi-vi/nova?do=501&zvanja=1&smjer=-1");
+  assert.equal(newSeriesHref({kind: "MI_VI", target: 501, declarations: true, dealDir: 1, viewerSide: 1, sides: [{teamId: null}, {teamId: null}]}), "/blok/mi-vi/nova?do=501&zvanja=1");
 });
 
 // Tko igra ovu partiju?: players 1–4 in the viewer's team (1 is the viewer), 5–8 in the other
