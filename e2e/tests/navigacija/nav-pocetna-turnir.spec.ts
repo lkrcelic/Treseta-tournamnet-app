@@ -8,7 +8,7 @@
 import {expect, type Page} from "@playwright/test";
 import type {Db} from "../../helpers/db";
 import {formatChange} from "@/app/_lib/ui/ratings";
-import {addTeams, day, escape, handsTo, makeReady, markArrived, pickTeams, playTable, publishNextKolo, runClock, test, type Entry} from "../../helpers/c3";
+import {addTeams, day, escape, freeTeams, handsTo, makeReady, markArrived, pickTeams, playTable, publishNextKolo, runClock, test, type Entry} from "../../helpers/c3";
 import {nameOnCard} from "../../helpers/cardName";
 
 // free teams with a phone whose players are in no league: their Početna has only this tournament's card to show
@@ -181,7 +181,8 @@ test("nakon početka bez potvrde: Niste potvrdili dolazak i Tu smo · Želimo us
 // the other three are any free teams (Bela: four in no league, and the team of Stol 1).
 test("kad ekipa odigra stol zadnjeg kola: Kraj turnira s brojkama ekipe, promjenom rejtinga i Poretkom turnira", async ({as, db, admin, tournaments, healthy}) => {
   const [me] = await teamsInNoLeague(db, 1);
-  const others = (await pickTeams(db, 10)).filter((x) => x.id !== me.id).slice(0, 3);
+  // freeTeams with me excluded: its players count as busy, so the four teams share no player
+  const others = await freeTeams(db, 3, {exclude: [me.id], size: 2});
   expect(others, "3 other free teams").toHaveLength(3);
   const teams = [me, ...others];
   const t = await makeReady(tournaments.make, admin, teams, {name: "Kup do kraja na Početnoj", rounds: 1});

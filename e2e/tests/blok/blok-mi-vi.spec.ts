@@ -161,7 +161,13 @@ test("Upis igre: kartica strane pokazuje bodove igre i zvanja, a dolje ukupno", 
   // Ručno: no zvanja, so no pill, and each side typed on its own
   await keypad.getByRole("button", {name: "Ručno"}).click();
   await expect(page.getByRole("button", {name: /^Zvanje 3/})).toHaveCount(0);
-  await expect(box("Mi")).toHaveText(/^Mi\s*\d+\s*Ukupno\s*\d+$/);
+  await keypad.getByRole("button", {name: "Obriši bodove"}).click();
+  await keypad.getByRole("button", {name: "5", exact: true}).click();
+  await box("Vi").click();
+  await keypad.getByRole("button", {name: "2", exact: true}).click();
+  // each side its own points, and the total is the points (no zvanja on a custom hand)
+  await expect(box("Mi")).toHaveText(/^Mi\s*5\s*Ukupno\s*5$/);
+  await expect(box("Vi")).toHaveText(/^Vi\s*2\s*Ukupno\s*2$/);
   await page.getByRole("button", {name: "Nazad", exact: true}).click();
   await healthy(page);
 });

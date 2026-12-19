@@ -99,6 +99,65 @@ test("the organizer closes sign-ups, makes Kolo 1 with Složi Kolo 1 and publish
   await healthy(page);
 });
 
+test("on Skica kola the organizer switches Pušački stolovi on and keeps only Stol 2: the team with the most smokers sits there, the pairs stay, and Skica and Kolo 1 mark it", async ({as, own, organizer, db, healthy}) => {
+  // Bela's DECISIONS 127: the smoking tables are picked on Skica kola, as on the league's Novo kolo (before, in the form)
+  const t = await own({teams: 4});
+  const [smokers] = t.teams;
+  // every active player of `smokers` smokes and nobody else in the tournament does; put back afterwards
+  const players = await db.player.findMany({where: {teamPlayers: {some: {team_id: {in: t.teams.map((x) => x.id)}}}}, select: {id: true, smoker: true}});
+  const smokerIds = (await db.teamPlayer.findMany({where: {team_id: smokers.id, player: {active: true}}, select: {player_id: true}})).map((p) => p.player_id);
+  const pairsOf = (tables: Awaited<ReturnType<typeof koloTables>>) => tables.map((x) => [x.team1.id, x.team2.id].sort((a, b) => a - b).join("-")).sort();
+  try {
+    await db.player.updateMany({where: {id: {in: players.map((p) => p.id)}}, data: {smoker: false}});
+    await db.player.updateMany({where: {id: {in: smokerIds}}, data: {smoker: true}});
+    // Označi dolazak for every team, then Prijave zatvorene
+    await markArrived(organizer, t.id, t.teams);
+    const closed = await organizer.patch(`/api/admin/tournaments/${t.id}/registrations`, {data: {open: false}});
+    expect(closed.ok(), `Prijave zatvorene: ${await closed.text()}`).toBeTruthy();
+
+    const page = await as("organizer");
+    await page.goto(`/turniri/${t.id}/upravljanje?view=kola`);
+    await page.getByRole("button", {name: "Složi Kolo 1"}).click();
+
+    // Skica kola: Pušački stolovi off (the tournament has none yet), no smoking mark
+    const skica = page.getByRole("list", {name: "Skica Kola 1, stolovi"});
+    await expect(skica.getByRole("listitem")).toHaveCount(2);
+    const smoking = page.getByRole("switch", {name: "Pušački stolovi"});
+    await expect(smoking).toHaveAttribute("aria-checked", "false");
+    await expect(skica.getByRole("img", {name: "Pušački stol"})).toHaveCount(0);
+    const drawn = pairsOf(await koloTables(db, t.id, 1));
+
+    // on: Stol 1 and 2 are picked, as in the league, so both tables are smoking ones
+    await smoking.click();
+    const chips = page.getByRole("group", {name: "Pušački stolovi"});
+    await expect(chips.getByRole("button", {name: "Stol 1"})).toHaveAttribute("aria-pressed", "true");
+    await expect(chips.getByRole("button", {name: "Stol 2"})).toHaveAttribute("aria-pressed", "true");
+    await expect(skica.getByRole("img", {name: "Pušački stol"})).toHaveCount(2);
+
+    // Stol 1 off: the smokers' match sits at Stol 2, the only one with the smoking mark; the draw stays
+    await chips.getByRole("button", {name: "Stol 1"}).click();
+    await expect(skica.getByRole("img", {name: "Pušački stol"})).toHaveCount(1);
+    const smokersRow = skica.getByRole("listitem").filter({has: page.getByText(smokers.name, {exact: true})});
+    await expect(smokersRow.getByRole("img", {name: "Pušački stol"})).toBeVisible();
+    const n = smokerIds.length;
+    await expect(page.getByRole("region", {name: "Pušački stolovi"})).toContainText(`Stol 2 · ${n} ${n === 1 ? "pušač" : "pušača"} u 1 ekipi`);
+    await expect.poll(async () => (await db.tournament.findUniqueOrThrow({where: {tournament_id: t.id}})).smoking_tables).toEqual([2]);
+    const [stol1, stol2] = await koloTables(db, t.id, 1);
+    expect([stol2.table, [stol2.team1.id, stol2.team2.id].includes(smokers.id), pairsOf([stol1, stol2])]).toEqual([2, true, drawn]);
+
+    // published, Kolo 1 says the same
+    await page.getByRole("button", {name: "Objavi kolo"}).click();
+    await expect(page.getByRole("heading", {name: "Kolo 1", level: 1})).toBeVisible();
+    await expect(page.getByRole("link", {name: new RegExp(`^Stol 2, pušački: ${escape(stol2.team1.name)} 0, ${escape(stol2.team2.name)} 0, nije počelo\\. Otvori stol$`)})).toBeVisible();
+    await expect(page.getByRole("link", {name: new RegExp(`^Stol 1: ${escape(stol1.team1.name)} 0, ${escape(stol1.team2.name)} 0, nije počelo\\. Otvori stol$`)})).toBeVisible();
+    await healthy(page);
+  } finally {
+    for (const smoker of [true, false]) {
+      await db.player.updateMany({where: {id: {in: players.filter((p) => p.smoker === smoker).map((p) => p.id)}}, data: {smoker}});
+    }
+  }
+});
+
 test("once their tournament has started the organizer takes a team out with Isključi ekipu and brings it back with Vrati", async ({as, own, db, healthy}) => {
   const t = await own({teams: 4, kolo1: true});
   const [team] = t.teams;

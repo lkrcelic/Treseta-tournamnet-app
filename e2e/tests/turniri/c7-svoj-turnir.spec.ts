@@ -118,6 +118,31 @@ test("the organizer changes their tournament in Podaci (Lokacija, Kotizacija, Ig
   }
 });
 
+test("Podaci has no Pušački stolovi any more, and Spremi promjene leaves the tables the tournament keeps from Skica kola", async ({as, db, world, healthy}) => {
+  // Bela's DECISIONS 127: the smoking tables are picked on Skica kola, as on the league's Novo kolo, not in the form
+  const id = world.tournaments.organizer.id;
+  const before = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
+  try {
+    // the tables a Skica kola left
+    await db.tournament.update({where: {tournament_id: id}, data: {smoking_tables: [1, 3]}});
+    const page = await as("organizer");
+    await page.goto(`/turniri/${id}/upravljanje?view=podaci`);
+    const fee = page.getByRole("spinbutton", {name: "Kotizacija po igraču · €"});
+    await expect(fee).toBeVisible();
+    await expect(page.getByRole("textbox", {name: "Pušački stolovi"})).toHaveCount(0);
+    await expect(page.getByText("Pušački stolovi")).toHaveCount(0);
+
+    await fee.fill(String(before.entry_fee + 1));
+    await page.getByRole("button", {name: "Spremi promjene"}).click();
+    await expect(page.getByRole("button", {name: "Spremljeno"})).toBeVisible();
+    const after = await db.tournament.findUniqueOrThrow({where: {tournament_id: id}});
+    expect([after.entry_fee, after.smoking_tables]).toEqual([before.entry_fee + 1, [1, 3]]);
+    await healthy(page);
+  } finally {
+    await db.tournament.update({where: {tournament_id: id}, data: {smoking_tables: before.smoking_tables, entry_fee: before.entry_fee}});
+  }
+});
+
 test("the organizer adds a new place with Nova lokacija in Podaci, and their tournament is played there", async ({as, db, world, healthy}) => {
   // location.create is the organizer's (permissions.ts: the tournament form picks a place from Lokacije and can add one;
   // changing and deleting a place stay the admin's, c7-admin-stranice). Treseta's own: Lokacije (BELA_SYNC.md · Lokacije)
