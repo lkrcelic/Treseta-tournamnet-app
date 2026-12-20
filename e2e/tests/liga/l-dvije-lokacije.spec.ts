@@ -207,7 +207,9 @@ test("each place makes, approves and publishes its own Kola on the night's Kolo 
   const gathering = page.getByRole("tabpanel", {name: "Tablica okupljanja"}).getByRole("listitem");
   await expect(gathering).toHaveCount(7);
   const tabs = page.getByRole("tablist", {name: "Prikaz"}).getByRole("tab");
-  await expect(tabs).toHaveText(["Tablica okupljanja", "Kolo 7", "Kolo 8"]);
+  // Ukupni poredak first on every night (Bela 54b6b17b, with the sync of 20 Dec), the night's table the open one
+  await expect(tabs).toHaveText(["Ukupni poredak", "Tablica okupljanja", "Kolo 7", "Kolo 8"]);
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
   // the night's one result so far is Klub Dubrava's bye (both matches 5 : 0): first of the whole night
   const rankOf = (k: Key, rank: number) => gathering.filter({hasText: teams[k].name}).getByLabel(`${rank}. mjesto`, {exact: true});
   await expect(rankOf(sitter, 1)).toHaveCount(1);
@@ -233,7 +235,7 @@ test("each place makes, approves and publishes its own Kola on the night's Kolo 
   await expect(gathering).toHaveCount(3);
   await expect(page.getByText("3 ekipe", {exact: true})).toBeVisible();
   for (const k of AT_SECOND) await expect(gathering.filter({hasText: teams[k].name})).toHaveCount(1);
-  await expect(tabs).toHaveText(["Tablica okupljanja", "Kolo 7"]);
+  await expect(tabs).toHaveText(["Ukupni poredak", "Tablica okupljanja", "Kolo 7"]);
 
   await expect(rankOf(sitter, 1)).toHaveCount(1);
 
@@ -242,6 +244,6 @@ test("each place makes, approves and publishes its own Kola on the night's Kolo 
   await expect(gathering).toHaveCount(4);
   for (const k of AT_FIRST) await expect(gathering.filter({hasText: teams[k].name})).toHaveCount(1);
   await expect(gathering.first().getByLabel("1. mjesto", {exact: true})).toHaveCount(1);
-  await expect(tabs).toHaveText(["Tablica okupljanja", "Kolo 7", "Kolo 8"]);
+  await expect(tabs).toHaveText(["Ukupni poredak", "Tablica okupljanja", "Kolo 7", "Kolo 8"]);
   await healthy(page);
 });

@@ -4,8 +4,14 @@ import {expect, test} from "../../helpers/fixtures";
 
 test("Blok u pregledniku nudi instalaciju aplikacije kao Početna, a Nastavi u pregledniku je skloni za tjedan", async ({as, healthy}) => {
   const page = await as("guest");
+  // Treseta's fixture keeps the sheet away by opening every page as the installed app (navigator.standalone); this page
+  // is the phone's browser
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", {get: () => false, configurable: true}));
   await page.goto("/");
-  // the fixture snoozes the sheet on every page; forget that here and open Blok from the tab bar (no reload)
+  // nothing snoozed yet, so Početna offers it first: close it there, forget that dismissal, and open Blok from the tab
+  // bar (no reload)
+  await page.getByRole("dialog").getByRole("button", {name: "Nastavi u pregledniku"}).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.evaluate(() => window.localStorage.removeItem("bela.installDismissed"));
   const tabs = page.getByRole("navigation", {name: "Glavna"});
   await tabs.getByRole("link", {name: /^Blok/}).click();

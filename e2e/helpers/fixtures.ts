@@ -92,8 +92,9 @@ export const test = base.extend<Fixtures>({
           : route.abort()
       );
       // Treseta's install sheet slides over Početna on every phone visit in the browser (src/app/_ui/install/
-      // InstallSheet.tsx): the tests are the app opened from the home screen, as most players use it
-      await context.addInitScript(() => Object.defineProperty(navigator, "standalone", {get: () => true}));
+      // InstallSheet.tsx): the tests are the app opened from the home screen, as most players use it. Configurable, so a
+      // spec of the sheet itself (blok-instalacija) can open the page in the browser with its own init script
+      await context.addInitScript(() => Object.defineProperty(navigator, "standalone", {get: () => true, configurable: true}));
       if (who !== "guest") {
         await login(context.request, world, who, address);
         await storeUser(context, address);
