@@ -17,6 +17,7 @@ import {finishOngoingMatch} from "@/app/_lib/service/match/finishOngoingMatch";
 import {TournamentRequest, TournamentResults} from "@/app/_interfaces/tournament";
 import {MATCH_THRESHOLD} from "@/app/_lib/game/scoring";
 import {GAME_MINUTES_DEFAULT} from "@/app/_lib/gameTime";
+import {NO_SHOW_SCORE} from "@/app/_lib/tournamentDay";
 
 // Švicarac + playoff played through the services against a real Postgres (DECISIONS 168; the rules in
 // FORMAT_TURNIRA_PLAN.md §4, §5, §10 and FORMAT_TURNIRA_FAZA2_PLAN.md §11). Every game is played with its hands, so a
@@ -127,15 +128,16 @@ async function fixedKolo1(c: Ctx) {
 const MARGINS = [0, 2, 6, 24, 29, 40, 43, 55, 68, 75, 76, 85].map((x) => x + 2);
 const margin = (c: Ctx, loser: number) => MARGINS[c.teams.indexOf(loser)];
 
-// One game at a table, played in custom hands to Treseta's 41 and finished as Završi meč does: a margin under 41 is the
-// loser's 40 and then the winner's 40 + the margin, a larger one a single hand of margin : 0; upset: the weaker team
-// wins it
+// One game at a table, played in custom hands to the table's target (41, or a tournament's 51) and finished as Završi meč
+// does: a margin under the target is the loser's target − 1 and then the winner's target − 1 + the margin, a larger one
+// a single hand of margin : 0; upset: the weaker team wins it
 async function playGame(c: Ctx, roundId: number, {upset = false}: {upset?: boolean} = {}) {
   const round = await prisma.round.findUniqueOrThrow({where: {id: roundId}});
   const stronger = c.teams.indexOf(round.team1_id) < c.teams.indexOf(round.team2_id) ? 1 : 2;
   const winner = upset ? 3 - stronger : stronger;
   const m = margin(c, winner === 1 ? round.team2_id : round.team1_id);
-  const hands = (m < 41 ? [[0, 40], [40 + m, 0]] : [[m, 0]]).map(([w, l]) => (winner === 1 ? [w, l] : [l, w]));
+  const t = round.score_threshold;
+  const hands = (m < t ? [[0, t - 1], [t - 1 + m, 0]] : [[m, 0]]).map(([w, l]) => (winner === 1 ? [w, l] : [l, w]));
   const match = (await prisma.ongoingMatch.findFirst({where: {round_id: roundId}, orderBy: {id: "desc"}})) ?? (await createOngoingMatch({round_id: roundId}));
   for (const [a, b] of hands) {
     await prisma.ongoingResult.create({data: {match_id: match.id, team1_game_points: a, team2_game_points: b, custom: true}});
@@ -605,7 +607,38 @@ describe("B: 3 teams, 2 Kolos, playoff 4 without a repasaž, Automatska kola", (
     await setTableOutcome(c.id, final.id, "TEAM1", organizer);
     const done = await prisma.round.findUniqueOrThrow({where: {id: final.id}});
     assert.deepEqual([done.team1_wins, done.team2_wins, done.open], [3, 0, false]);
+    // Treseta: as many matches as win it (3 of 5, not 5), each NO_SHOW_SCORE (5 : 0) to team1 by winner_side
+    const games = await gamesOf(final.id);
+    assert.deepEqual(games.map((m) => [m.player_pair1_score, m.player_pair2_score, m.winner_side, m.score_threshold]), Array(3).fill([...NO_SHOW_SCORE, 1, MATCH_THRESHOLD]));
     assert.equal((await loadSnapshot(c.id, null))!.phase, "finished");
+  });
+});
+
+// Treseta: Igra se do and Kraj partije are Treseta's own (BELA_SYNC.md · Turniri): the tables Švicarac + playoff makes
+// after Kolo 1 (createStageTables: Glavna's Kolos and the playoff's rounds) and their byes take the tournament's
+describe("E: 5 teams to 51 \"na prolaz\", 2 Kolos, playoff 4: every table after Kolo 1 plays as the tournament says", () => {
+  let c: Ctx;
+
+  before(async () => {
+    c = await tournamentOf("E", 5, {rounds: 2, repechage: false, repechage_fee: 0, playoff_best_of: [1, 1], third_place_best_of: 1, score_threshold: 51, match_end: "NA_PROLAZ"});
+    await fixedKolo1(c);
+  });
+
+  test("Kolo 2's tables and its bye, then the playoff's, are to 51 \"na prolaz\", the bye's matches too", async () => {
+    await playKolo(c, 1);
+    if ((await tablesOf(c, 2)).length === 0) await makeKoloDraft(c.id);
+    await publishKolo(c.id, 2);
+    const k2 = await tablesOf(c, 2);
+    assert.ok(k2.length > 0 && k2.some((r) => isByeTeam(r.team1_id) || isByeTeam(r.team2_id)));
+    for (const r of k2) assert.deepEqual([r.score_threshold, r.match_end], [51, "NA_PROLAZ"], `Kolo 2 table ${r.id}`);
+    const bye = k2.find((r) => isByeTeam(r.team1_id) || isByeTeam(r.team2_id))!;
+    assert.ok((await gamesOf(bye.id)).every((m) => m.score_threshold === 51));
+
+    await playKolo(c, 2);
+    if ((await tablesOf(c, 3)).length === 0) await makeKoloDraft(c.id);
+    const k3 = await tablesOf(c, 3);
+    assert.ok(k3.length > 0 && k3.every((r) => r.majority));
+    for (const r of k3) assert.deepEqual([r.score_threshold, r.match_end], [51, "NA_PROLAZ"], `playoff table ${r.id}`);
   });
 });
 
