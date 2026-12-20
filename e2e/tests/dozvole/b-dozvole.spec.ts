@@ -327,6 +327,7 @@ const ROWS: Row[] = [
   {method: "GET", route: "/api/blok/games/[id]", params: () => ({id: NONE}), guard: "user", allowed: refused(404, "Partija ne postoji.")},
   {method: "POST", route: "/api/blok/games/[id]/hands", params: () => ({id: NONE}), body: INVALID, guard: "user", allowed: status(400)},
   {method: "POST", route: "/api/blok/games/[id]/finish", params: () => ({id: NONE}), guard: "user", allowed: refused(404, "Partija ne postoji.")},
+  {method: "PUT", route: "/api/blok/games/[id]/dealer", params: () => ({id: NONE}), body: INVALID, guard: "user", allowed: status(400)},
   {method: "PUT", route: "/api/blok/hands/[id]", params: () => ({id: NONE}), body: INVALID, guard: "user", allowed: status(400)},
   {method: "GET", route: "/api/blok/mi-vi", guard: "user", allowed: status(200)},
   {method: "POST", route: "/api/blok/mi-vi", body: INVALID, guard: "user", allowed: status(400)},
