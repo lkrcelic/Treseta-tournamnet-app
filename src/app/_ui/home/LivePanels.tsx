@@ -12,7 +12,7 @@ import {kolaLabel, mineFirst, openPill, placeKola, placeMark, swipeTo, tableCue}
 import {glavnaLine, homeOpenPill, homePills, koloTitle, repasazLine, REPASAZ_PILL, type StageLineMark} from "@/app/_lib/ui/tournamentStageUi";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
-import {Card, EmptyState, ErrorNote, FitText, InitialsAvatar, LoadingRows, PillTabs, tabPanelProps, TeamLabel} from "@/app/_ui/sp";
+import {Card, EmptyState, ErrorNote, InitialsAvatar, LoadingRows, PillTabs, tabPanelProps, TeamLabel} from "@/app/_ui/sp";
 import ArrowDownwardRoundedIcon from "@mui/icons-material/ArrowDownwardRounded";
 import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
 import EmojiEventsRoundedIcon from "@mui/icons-material/EmojiEventsRounded";
