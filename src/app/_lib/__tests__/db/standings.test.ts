@@ -123,16 +123,16 @@ test("Ukupni poredak after a night (Dnevni poredak's first tab): that night's nu
     assert.deepEqual({wins: r.wins, draws: r.draws, losses: r.losses}, wdl, `team ${team_id}`);
   }
 
-  // after night 1 (night 2's tables not counted): A 2 and 802, E 2 and 602 (the bye), D and C a draw each, F with
+  // after night 1 (night 2's tables not counted): A 2 and 32, E 2 and 10 (the bye), D and C a draw each, F with
   // zeros above B's loss; no +/− on the league's first night
   const then = await getLeagueStandingsWithMovement(leagueId, night1);
   assert.deepEqual(then.standings.map((r) => [r.team_id, r.score, r.point_difference, r.wins, r.draws, r.losses]), [
-    [A, 2, 802, 1, 0, 0],
-    [E, 2, 602, 1, 0, 0],
-    [D, 1, 100, 0, 1, 0],
-    [C, 1, -100, 0, 1, 0],
+    [A, 2, 32, 1, 0, 0],
+    [E, 2, 10, 1, 0, 0],
+    [D, 1, 5, 0, 1, 0],
+    [C, 1, -5, 0, 1, 0],
     [F, 0, 0, 0, 0, 0],
-    [B, 0, -802, 0, 0, 1],
+    [B, 0, -32, 0, 0, 1],
   ]);
   assert.deepEqual([then.showMovement, then.movementSince], [false, null]);
   assert.deepEqual(Object.fromEntries(then.standings.map((r) => [r.team_id, {rounds_played: r.rounds_played, score: r.score, point_difference: r.point_difference}]).filter(([, t]) => (t as {rounds_played: number}).rounds_played > 0)), Object.fromEntries(await standingsUntil(leagueId, night1)));

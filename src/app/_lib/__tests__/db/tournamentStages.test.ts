@@ -122,28 +122,25 @@ async function fixedKolo1(c: Ctx) {
 // The stronger team (earlier in c.teams) wins, by a margin that grows with the square of the loser's place, so the
 // differences of teams on the same points come apart (standingsOf checks it). Kolo 1 is fixed and the later Kolos are
 // paired by the standings, so the run is the same every time.
-const margin = (c: Ctx, loser: number) => {
-  const l = c.teams.indexOf(loser);
-  // Treseta: a game's difference fits one custom hand of at most CUSTOM_HAND_MAX (Bela: 610 + 13l² + 3l over 1001)
-  return 1 + l + Math.floor((l * l) / 3);
-};
+// Treseta: the margins are a Golomb ruler (12 marks, length 85) moved up by 2, so no two differences and no two sums of
+// two margins are the same, and each fits one custom hand, at most 99 (Bela: 610 + 13l² + 3l over 1001)
+const MARGINS = [0, 2, 6, 24, 29, 40, 43, 55, 68, 75, 76, 85].map((x) => x + 2);
+const margin = (c: Ctx, loser: number) => MARGINS[c.teams.indexOf(loser)];
 
-// One game at a table, played in two custom hands to Treseta's 41 and finished as Završi meč does: the loser 40 in the
-// first, the winner 40 + the margin in the second; upset: the weaker team wins it
+// One game at a table, played in custom hands to Treseta's 41 and finished as Završi meč does: a margin under 41 is the
+// loser's 40 and then the winner's 40 + the margin, a larger one a single hand of margin : 0; upset: the weaker team
+// wins it
 async function playGame(c: Ctx, roundId: number, {upset = false}: {upset?: boolean} = {}) {
   const round = await prisma.round.findUniqueOrThrow({where: {id: roundId}});
   const stronger = c.teams.indexOf(round.team1_id) < c.teams.indexOf(round.team2_id) ? 1 : 2;
   const winner = upset ? 3 - stronger : stronger;
   const m = margin(c, winner === 1 ? round.team2_id : round.team1_id);
-  const hands = [
-    [0, 40],
-    [40 + m, 0],
-  ].map(([w, l]) => (winner === 1 ? [w, l] : [l, w]));
+  const hands = (m < 41 ? [[0, 40], [40 + m, 0]] : [[m, 0]]).map(([w, l]) => (winner === 1 ? [w, l] : [l, w]));
   const match = (await prisma.ongoingMatch.findFirst({where: {round_id: roundId}, orderBy: {id: "desc"}})) ?? (await createOngoingMatch({round_id: roundId}));
   for (const [a, b] of hands) {
     await prisma.ongoingResult.create({data: {match_id: match.id, team1_game_points: a, team2_game_points: b, custom: true}});
   }
-  await prisma.ongoingMatch.update({where: {id: match.id}, data: {player_pair1_score: hands[0][0] + hands[1][0], player_pair2_score: hands[0][1] + hands[1][1]}});
+  await prisma.ongoingMatch.update({where: {id: match.id}, data: {player_pair1_score: hands.reduce((x, h) => x + h[0], 0), player_pair2_score: hands.reduce((x, h) => x + h[1], 0)}});
   const outcome = await finishOngoingMatch(match.id);
   if (outcome.roundFinished) await afterTableClosed(outcome.roundId);
   return outcome;
