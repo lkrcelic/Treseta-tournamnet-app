@@ -15,6 +15,8 @@ import {playLiveTable} from "../live";
 import {edgeOf, strengths} from "../play";
 import type {People} from "./people";
 import {enter, tournamentRequest, type TeamPool} from "./tournaments";
+// Treseta: at Klub Dubrava, so Pitanik keeps the world's one live tournament (nav-zajednica's Karta · Uživo)
+import {placeId} from "./places";
 
 export const STAGED_NAME = "Kup s repasažem";
 export const PLAYOFF_NAME = "Kup u playoffu";
@@ -35,6 +37,7 @@ export async function seedStagedTournament(ctx: Ctx, people: People, pool: TeamP
   const id = await createTournament(
     tournamentRequest({
       name: STAGED_NAME,
+      location_id: placeId("dubrava"),
       date: night,
       gathering_time: gatheredAt,
       start_time: startedAt,
@@ -107,6 +110,7 @@ export async function seedPlayoffTournament(ctx: Ctx, people: People, pool: Team
   const id = await createTournament(
     tournamentRequest({
       name: PLAYOFF_NAME,
+      location_id: placeId("dubrava"),
       date: night,
       gathering_time: gatheredAt,
       start_time: startedAt,
