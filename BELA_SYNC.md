@@ -9,7 +9,7 @@ own; everything else is kept identical to Bela.
 | | |
 |---|---|
 | Bela branch | `development`, read through the remote `bela` (the local Bela repo). Only commits come over, never Bela's uncommitted work |
-| Last synced Bela commit | `c06f2cbe` (15 Dec 2026) |
+| Last synced Bela commit | `edecf302` (17 Dec 2026) |
 | Target branch | `master` |
 | Sync branch | `bela-sync` in the repo itself (no worktree): created from `master`, or rebased onto it, by every run |
 
@@ -276,6 +276,11 @@ The database part (the `Conference` table and `LeagueTeam.conference_id`) is und
   and `c5-upozorenje.spec.ts` (Treseta's `c5-bez-pobjednika` and `c5-ispravak`). Bela's newer tests of shared flows that Treseta's own C3,
   C4 and C7 don't have yet (Pušački stolovi on a tournament, Kolo 1 before Početak, Javi organizatoru, the open
   tournament page's polling, a player's correction after Vrijeme partije) are to be ported.
+- Bela's Švicarac + playoff specs that play Bela's hands through Bela's `e2e/helpers/turnir.ts` (`accb3a9f`, DECISIONS
+  172–175): `e2e/helpers/turnir.ts`, `e2e/tests/turniri/c3-turnir-do-finala.spec.ts`, `c3-ispravak-crte.spec.ts`,
+  `c3-odlazak-iz-glavne.spec.ts`, `c3-playoff-nedolazak.spec.ts` and the phone's `c3-turnir-sljedece-nedjelje.spec.ts`,
+  with their FLOWS.md rows (the sync of 20 Dec 2026). To be ported onto Treseta's c3 helpers and hands (`handsTo`,
+  `playTable`), like the newer tests above.
 - Bela's E2E files have Treseta's versions since 15 Nov 2026 (branch `e2e-suite`, [E2E_SUITE_PLAN.md](E2E_SUITE_PLAN.md)):
   see Repository files. A Bela change to them is carried in by their kind there.
 - Bela's database files: `prisma/migrations/**` (see Database), `prisma/seedHelpers.ts`, `prisma/usefulQueries/**`.
@@ -458,6 +463,30 @@ The tests that came with it:
   prijavu, Kotizacija po ekipi), the K and L specs (the teams marked here before Novo kolo; the place in the card's
   Lokacija group since Phase 4), `c1-semafor-zadnja-igra` (Custom correction). `e2e/helpers/c3.ts` takes the format's
   fields; `e2e/seed/live.ts` starts matches without a target.
+
+### Bela's work of 16–17 Dec 2026 (the sync of 20 Dec 2026)
+
+Bela's `a1fde50e..edecf302` (Ukupni poredak on Dnevni poredak, Moja natjecanja, Knjiga žalbi, Završeno natjecanje and
+Moje partije, Pitanja on Zajednica, Švicarac + playoff played to the end, a Kolo before the tournament's day only a
+sketch) came with the nightly sync, each adapted commit with its "Treseta:" paragraph. The two migrations are Bela's SQL
+as it is, under Bela's names (after Treseta's newest): `20261217120000_knjiga_zalbi` and `20261217180000_tournament_stages`.
+What stays Treseta's:
+
+| File | Treseta's edit |
+|---|---|
+| `_ui/league/LeagueStandingsBody.tsx` | `emptyText` ("Ova konferencija još nema ekipa."); the league's standings page passes the conference's table name and waits for the conferences, and Dnevni poredak's Ukupni poredak tab draws the conference dots (Conferences) |
+| `_lib/__tests__/db/tournamentStages.test.ts` | Small edit: the games are Treseta's custom hands to 41 (a margin that fits one hand, `1 + l + ⌊l²/3⌋`; Bela: 610 + 13l² + 3l over 1001), the corrections on `Result` with `custom`, and the request's 45 minutes, 41 and "s ovim dosta" |
+| `_lib/__tests__/db/teamDelete.test.ts` | The played match is `MATCH_THRESHOLD : 30` (Bela: 1001 : 700) |
+| `e2e/tests/zalbe/knjiga-zalbi.spec.ts` | The example complaint reads 41 : 32 (Bela: 1001 : 820) |
+| `e2e/seed/scenarios/tournamentStages.ts` | Small edit: Kup s repasažem and Kup u playoffu are at Treseta's place through `tournamentRequest` (no `atPitanik`), with Treseta's 41 and 45 minutes |
+| `e2e/helpers/repasaz.ts` | Own version: Bela's helpers with the admin's `APIRequestContext` and their own `koloTables` (a Kolo's rows with the teams' names), since Treseta's c3 `koloTables` and `Admin` differ |
+| `e2e/tests/turniri/c3-playoff.spec.ts`, `c3-repasaz.racunalo.spec.ts`, `c3-ekran-playoff.racunalo.spec.ts` | Small edit: `koloTables` from `helpers/repasaz.ts` |
+
+Merged into the files of the tables above: the playoff's and Glavna/Repasaž's tables take the tournament's Igra se do and
+Kraj partije, and a no-show at a playoff table writes as many `NO_SHOW_SCORE` matches as win it (Turniri); a playoff
+table's wins are counted from `winner_side` (`recountFinishedMatch`, `e2e/seed/verify.ts`); Treseta's own `c3-kolo2`
+and `c7-svoj-turnir` took Bela's Završeno natjecanje and Nagrade tests; `removeTournament` and `freeTeams`
+(`e2e/helpers/c3.ts`) took Bela's Švicarac + playoff delete and `among`.
 
 ### Turniri
 
@@ -653,3 +682,4 @@ The nightly sync adds a row when it brings something over or stops.
 | 18 Dec 2026 | `dbfc9eac..5d792a26` (0 of 21) | Nightly run: stopped at `b17b0cfb`, the first commit of Phase 4 of the redesign (REDESIGN_SYNC_PLAN.md, not done yet; phases 4 and 5 come by hand). Nothing came over; Bela's deploys up to `5d792a26` (17 Dec) wait behind phases 4 and 5 |
 | 19 Dec 2026 | `dbfc9eac..a50ad6ac` (51) | Phase 4 of the redesign, by hand (the nightly run of 19 Dec stopped on its cherry-pick in progress): 39 came over (most adapted: Treseta's hands and suits, conference dots with FitText, no Tko je zvao), 12 skipped (`CHANGELOG.md` only, Bela's suits on Sjedni za stol., Belatronika's header, Tko je zvao, and the Upis igre layout rounds, which came as one Treseta port). Checks: npm test, ESLint, tsc, next build, db tests, a fresh database with every migration and no drift, the seed, Playwright of the phase's specs, a click-through |
 | 20 Dec 2026 | `a50ad6ac..c06f2cbe` (45) | Phase 5 of the redesign, by hand: 31 came over (most adapted: no league bans, Treseta's conference dots and Samo unutar konferencija in Bela's new Novo kolo, the night's Broj kola at both places, Treseta's targets and hands in the tests), 14 skipped (`CHANGELOG.md` only, Bela's routines, `afaa9bcc`, `4f61e3bb`); five migrations as Bela's SQL. Checks: npm test, ESLint, tsc, next build, db tests, a fresh database with every migration and no drift, the seed, Playwright (1205 green; red: Bela's known #100 and blok-instalacija, not yet looked at); no click-through yet |
+| 20 Dec 2026 | `c06f2cbe..edecf302` (38; 26 with changes) | Nightly run: 12 of Bela's master merges came up empty (their development side was here); 23 came over (most adapted: conference dots on the season table, Treseta's hands, places and 41 in the Švicarac + playoff tables, tests and generator), `55ddcebc` and `71e63496` empty (`CHANGELOG.md` only), `accb3a9f` skipped (Playwright on Bela's `helpers/turnir.ts`, to be ported, as are `c3-turnir-do-finala` and `c3-playoff-nedolazak`). 2 migrations as Bela's SQL (`20261217120000_knjiga_zalbi`, `20261217180000_tournament_stages`), tested on a fresh local database only; db tests not run |
