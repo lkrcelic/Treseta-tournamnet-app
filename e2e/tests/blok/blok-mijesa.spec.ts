@@ -19,7 +19,7 @@ test("gost bira smjer miješanja, stol na bodovniku pokazuje miješača i sljede
   const smjer = page.getByRole("radiogroup", {name: "Smjer miješanja"});
   await smjer.getByRole("radio", {name: "Ulijevo"}).click();
   await expect(smjer.getByRole("radio", {name: "Ulijevo"})).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByText("Prvi miješa nasumično, zatim Ja → Lijevi → Partner → Desni")).toBeVisible();
+  await expect(page.getByText("Prvi miješa nasumično", {exact: true})).toBeVisible();
   await page.getByRole("button", {name: "Kreni"}).click();
   await expect(page).toHaveURL(/\/blok\/mi-vi$/);
   await healthy(page);
@@ -37,21 +37,22 @@ test("gost bira smjer miješanja, stol na bodovniku pokazuje miješača i sljede
   const second = next(first, -1);
   await expect(map).toHaveAccessibleName(mapName(second, -1));
 
-  // Tko miješa?: the round table with the dealer picked; the slider turns the round both ways; Partner saved, ulijevo
+  // Tko miješa?: the round table with the dealer picked; Smjer miješanja (the same two fields as before the serija) turns the arrow on the table both ways; Partner saved, ulijevo
   await map.click();
   await expect(page).toHaveURL(/\/blok\/mi-vi\/mijesa$/);
   const table = page.getByRole("radiogroup", {name: "Mjesto za stolom"});
   await expect(table.getByRole("radio", {name: second})).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByTestId("deal-order")).toHaveText("Ja → Lijevi → Partner → Desni");
+  await expect(page.getByTestId("deal-arrow")).toHaveAttribute("data-dir", "-1");
   await healthy(page);
   await table.getByRole("radio", {name: "Partner"}).click();
-  const slider = page.getByRole("switch", {name: "Miješanje ulijevo"});
-  await expect(slider).toHaveAttribute("aria-checked", "true");
-  await slider.click();
-  await expect(slider).toHaveAttribute("aria-checked", "false");
-  await expect(page.getByTestId("deal-order")).toHaveText("Ja → Desni → Partner → Lijevi");
-  await slider.click();
-  await expect(page.getByTestId("deal-order")).toHaveText("Ja → Lijevi → Partner → Desni");
+  const smjerHere = page.getByRole("radiogroup", {name: "Smjer miješanja"});
+  await expect(smjerHere.getByRole("radio", {name: "Ulijevo"})).toHaveAttribute("aria-checked", "true");
+  await smjerHere.getByRole("radio", {name: "Udesno"}).click();
+  await expect(smjerHere.getByRole("radio", {name: "Udesno"})).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("deal-arrow")).toHaveAttribute("data-dir", "1");
+  await smjerHere.getByRole("radio", {name: "Ulijevo"}).click();
+  await expect(smjerHere.getByRole("radio", {name: "Ulijevo"})).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("deal-arrow")).toHaveAttribute("data-dir", "-1");
   await page.getByRole("button", {name: "Spremi"}).click();
   await expect(page).toHaveURL(/\/blok\/mi-vi$/);
   await expect(map).toHaveAccessibleName(mapName("Partner", -1));
@@ -88,7 +89,7 @@ test("ekipe: smjer iz postavki, mobitel druge ekipe vidi stol okrenut, njegova p
     await page.getByRole("radiogroup", {name: "Igra se do"}).getByRole("radio", {name: "31"}).click();
     await page.getByRole("radiogroup", {name: "Smjer miješanja"}).getByRole("radio", {name: "Ulijevo"}).click();
     await expect(page).toHaveURL(/smjer=-1/);
-    await expect(page.getByText("Prvi miješa nasumično, zatim Ja → Lijevi → Partner → Desni")).toBeVisible();
+    await expect(page.getByText("Prvi miješa nasumično", {exact: true})).toBeVisible();
     await page.getByRole("button", {name: "Dalje"}).click();
     await expect(page.getByRole("heading", {name: "Tko igra ovu partiju?"})).toBeVisible();
     await page.getByRole("button", {name: "Započni igru"}).click();

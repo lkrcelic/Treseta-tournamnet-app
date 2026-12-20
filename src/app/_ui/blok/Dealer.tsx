@@ -6,13 +6,13 @@
 // Seats here are the viewer's own (0 Ja, 1 Lijevi protivnik, 2 Partner, 3 Desni protivnik); the pages turn them.
 
 import type {BlokGameView} from "@/app/_interfaces/blok";
-import {type DealDir, dealOrder, nextDealer, type Seat, SEAT_NAMES, SEATS, tableSeat, viewerSeat} from "@/app/_lib/blok/dealer";
+import {type DealDir, nextDealer, type Seat, SEAT_NAMES, SEATS, tableSeat, viewerSeat} from "@/app/_lib/blok/dealer";
 import {useTransitionRouter} from "@/app/_lib/viewTransitions";
 import {color, font, shadow, teamColor} from "@/app/_styles/tokens";
 import {ActionBar, buttonBase, ErrorNote, PrimaryButton} from "@/app/_ui/sp";
 import {Box} from "@mui/material";
 import React, {useState} from "react";
-import {BlokSubPage, DirLabel, SectionTitle} from "./Settings";
+import {BlokSubPage, DealDirTrack, SectionTitle} from "./Settings";
 
 // each seat's angle around the table (SVG degrees, y down): Ja at the bottom, Lijevi left, Partner top, Desni right
 const ANGLE: Record<Seat, number> = {0: 90, 1: 180, 2: 270, 3: 0};
@@ -91,7 +91,7 @@ const CHIP: Record<Seat, {x: number; y: number; small?: string; big: string}> = 
 const TOKEN: Record<Seat, [number, number]> = {0: [0, 44], 1: [-44, 0], 2: [0, -44], 3: [44, 0]};
 
 // Tko miješa sljedeću igru?: the round table with the four seats (a tap picks the dealer, the cards slide to them), the
-// round under it, and the direction at the bottom (Udesno · Ulijevo)
+// direction at the bottom (Udesno · Ulijevo)
 export function DealerPicker({pick, dir, onPick, onDir}: {pick: Seat | null; dir: DealDir; onPick: (s: Seat) => void; onDir: (d: DealDir) => void}) {
   const tok = pick == null ? [0, 0] : TOKEN[pick];
   const [ax1, ay1] = point(80, 12, 60);
@@ -185,10 +185,8 @@ export function DealerPicker({pick, dir, onPick, onDir}: {pick: Seat | null; dir
       </Box>
       <Box component="p" sx={{m: 0, px: "4px", fontSize: 14, fontWeight: 500, lineHeight: 1.45, color: color.muted, textAlign: "center"}}>
         Špil karata ide onome tko miješa.
-        <br />
-        Miješa se redom: <span data-testid="deal-order">{dealOrder(dir)}</span>.
       </Box>
-      <DirSwitch dir={dir} onDir={onDir} />
+      <DirField dir={dir} onDir={onDir} />
     </>
   );
 }
@@ -222,7 +220,7 @@ export function DealerScreen({view, base, onSave}: {view: BlokGameView; base: st
   };
 
   return (
-    <BlokSubPage title="Tko miješa?" fallback={base} fill gap={14}>
+    <BlokSubPage title="Tko miješa?" fallback={base} gap={14}>
       <SectionTitle sx={{pt: "4px"}}>Mjesto za stolom</SectionTitle>
       <DealerPicker
         pick={pick}
@@ -243,33 +241,12 @@ export function DealerScreen({view, base, onSave}: {view: BlokGameView; base: st
   );
 }
 
-// the small slider at the foot of the table screen: Udesno · Ulijevo, the knob slides to the one chosen
-function DirSwitch({dir, onDir}: {dir: DealDir; onDir: (d: DealDir) => void}) {
+// Smjer miješanja at the foot of the table screen: the same Udesno · Ulijevo as before a serija starts (the user, 20.12.)
+function DirField({dir, onDir}: {dir: DealDir; onDir: (d: DealDir) => void}) {
   return (
-    <Box sx={{mt: "auto", pt: "8px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px"}}>
-      <Box component="span" sx={{pl: "4px", fontSize: 13, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}>
-        Smjer miješanja
-      </Box>
-      <Box
-        component="button"
-        type="button"
-        role="switch"
-        aria-checked={dir === -1}
-        aria-label="Miješanje ulijevo"
-        onClick={() => onDir(dir === 1 ? -1 : 1)}
-        sx={{...buttonBase, position: "relative", flex: "none", width: 184, height: 40, borderRadius: "20px", background: color.cream, display: "grid", gridTemplateColumns: "1fr 1fr", alignItems: "center", fontSize: 13, fontWeight: 700}}
-      >
-        <Box
-          component="span"
-          aria-hidden
-          sx={{position: "absolute", top: "3px", left: dir === 1 ? "3px" : "50%", width: "calc(50% - 3px)", height: 34, borderRadius: "17px", background: color.navy, boxShadow: shadow.pill, transition: "left .25s ease"}}
-        />
-        {([1, -1] as const).map((d) => (
-          <Box key={d} component="span" sx={{position: "relative", display: "flex", justifyContent: "center", color: d === dir ? color.white : color.navy, transition: "color .25s ease"}}>
-            <DirLabel dir={d} />
-          </Box>
-        ))}
-      </Box>
+    <Box sx={{mt: "auto", pt: "8px", display: "flex", flexDirection: "column", gap: "14px"}}>
+      <SectionTitle>Smjer miješanja</SectionTitle>
+      <DealDirTrack value={dir} onChange={onDir} />
     </Box>
   );
 }
