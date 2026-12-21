@@ -1017,6 +1017,8 @@ model BlokSeries {
   target       Int
   // true: Sa zvanjima; false: bez zvanja
   declarations Boolean
+  // Kraj partije (Treseta's, as a tournament's): "s ovim dosta" or "na prolaz"; _lib/blok/rules.ts
+  match_end    MatchEnd @default(S_OVIM_DOSTA)
   // Tko miješa: 1 udesno (Ja → Desni → Partner → Lijevi), -1 ulijevo (CHECK); _lib/blok/dealer.ts
   deal_dir     Int      @default(1)
   // the address of its public Ukupno page

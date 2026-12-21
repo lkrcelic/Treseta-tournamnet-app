@@ -1,14 +1,18 @@
 // Trešeta blok's rules of play (Bela's REDESIGN_PLAN.md package 5, Treseta's REDESIGN_SYNC_PLAN.md Phase 3): a hand
 // ("igra") is a league hand (_lib/game/scoring.ts: 11 points, or a custom hand typed freely, and zvanja 3 and 4), a
 // partija runs to its serija's target as a league match does (matchState: teams level at or above the target play on
-// to a target 10 higher, and "s ovim dosta" wins with the hand that reaches it), and a serija counts the partije each
-// side won. Framework free: the server saves what these say, the screens and a guest's phone draw from the same
+// to a target 10 higher, and "s ovim dosta" wins with the hand that reaches it), or, in a serija "na prolaz" (its Kraj
+// partije, as a tournament's), the side with more points wins once one is at the target and a level score plays one
+// more hand; a serija counts the partije each side won. Framework free: the server saves what these say, the screens and a guest's phone draw from the same
 // functions. Treseta's own version of Bela's rules.ts (Bela's game: the trump caller, pad, štiglja, 1001).
 
 import {
+  DEFAULT_MATCH_END,
   handError,
   handTotals,
   hasZvanja,
+  MATCH_ENDS,
+  type MatchEnd,
   matchState,
   NO_ZVANJA,
   zvanjaColumns,
@@ -24,6 +28,10 @@ export type BlokTarget = (typeof BLOK_TARGETS)[number];
 export const DEFAULT_TARGET: BlokTarget = 41;
 
 export const isBlokTarget = (n: unknown): n is BlokTarget => BLOK_TARGETS.includes(n as BlokTarget);
+
+// Kraj partije (Treseta's, as a tournament's): "s ovim dosta" (the default) or "na prolaz"
+export {DEFAULT_MATCH_END, type MatchEnd};
+export const isMatchEnd = (x: unknown): x is MatchEnd => MATCH_ENDS.includes(x as MatchEnd);
 
 export type Pair<T> = [T, T];
 
@@ -42,9 +50,12 @@ export type BlokHand = BlokHandInput & {totals: Pair<number>};
 
 export const DOSTA_CUSTOM_ERROR = "„S ovim dosta” se zove samo na ručnoj igri.";
 export const NO_ZVANJA_ERROR = "Ova serija se igra bez zvanja.";
+// na prolaz has no custom hand: Kaput (11 : 0) takes Ručno's key, as at a tournament table
+export const NO_CUSTOM_NA_PROLAZ = "Na prolaz nema ručnog unosa: upiši igru normalno (Kaput je 11 : 0).";
 
-// Why the hand can't be saved, or null. declarations false: a serija without zvanja
-export function blokHandError(hand: BlokHandInput, declarations: boolean): string | null {
+// Why the hand can't be saved, or null. declarations false: a serija without zvanja; end: its Kraj partije
+export function blokHandError(hand: BlokHandInput, declarations: boolean, end: MatchEnd = DEFAULT_MATCH_END): string | null {
+  if (end === "NA_PROLAZ" && hand.custom) return NO_CUSTOM_NA_PROLAZ;
   const points = handError(hand.gamePoints[0], hand.gamePoints[1], hand.custom);
   if (points) return points;
   if (!declarations && !hand.custom && (hasZvanja(hand.zvanja[0]) || hasZvanja(hand.zvanja[1]))) return NO_ZVANJA_ERROR;
@@ -75,21 +86,23 @@ export function gameScore(hands: {totals: Pair<number>}[]): Pair<number> {
   return hands.reduce<Pair<number>>((s, h) => [s[0] + h.totals[0], s[1] + h.totals[1]], [0, 0]);
 }
 
-// A partija as the league's match rules play its hands: the score, the target it is at now (raised by 10 each time the
-// sides were level at or above it), its winner (1 or 2, null while it is still played) and why a "s ovim dosta" can't
-// stand (null when it can)
-export type GameState = {score: Pair<number>; target: number; winner: Side | null; calledBy: Side | null; callError: string | null};
+// A partija as the league's match rules play its hands by the serija's Kraj partije: the score, the target it is at now
+// ("s ovim dosta": raised by 10 each time the sides were level at or above it), its winner (1 or 2, null while it is
+// still played), why a "s ovim dosta" can't stand (null when it can) and, na prolaz, whether the sides are level at or
+// above the target (one more hand)
+export type GameState = {score: Pair<number>; target: number; winner: Side | null; calledBy: Side | null; callError: string | null; levelAtTarget: boolean};
 
-export function gameState(hands: BlokHandInput[], target: number): GameState {
-  const m = matchState(hands.map(playedHand), target);
-  return {score: [m.score1, m.score2], target: m.target, winner: m.winner, calledBy: m.calledBy, callError: m.callError};
+export function gameState(hands: BlokHandInput[], target: number, end: MatchEnd = DEFAULT_MATCH_END): GameState {
+  const m = matchState(hands.map(playedHand), target, end);
+  return {score: [m.score1, m.score2], target: m.target, winner: m.winner, calledBy: m.calledBy, callError: m.callError, levelAtTarget: m.levelAtTarget};
 }
 
-export const gameWinner = (hands: BlokHandInput[], target: number): Side | null => gameState(hands, target).winner;
+export const gameWinner = (hands: BlokHandInput[], target: number, end: MatchEnd = DEFAULT_MATCH_END): Side | null => gameState(hands, target, end).winner;
 
 // The sides that may call "s ovim dosta" on a custom hand added to these: those it takes to the partija's target
-// (matchState's own rule: the call stands only with the hand that reaches it)
-export function dostaSides(hands: BlokHandInput[], hand: BlokHandInput, target: number): Side[] {
+// (matchState's own rule: the call stands only with the hand that reaches it); none na prolaz
+export function dostaSides(hands: BlokHandInput[], hand: BlokHandInput, target: number, end: MatchEnd = DEFAULT_MATCH_END): Side[] {
+  if (end === "NA_PROLAZ") return [];
   const before = gameState(hands, target);
   if (before.winner != null || !hand.custom) return [];
   const [t1, t2] = scoreHand(hand).totals;

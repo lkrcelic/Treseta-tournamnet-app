@@ -35,6 +35,7 @@ export const SERIES_SELECT = {
   team2_id: true,
   target: true,
   declarations: true,
+  match_end: true,
   deal_dir: true,
   public_id: true,
   created_at: true,
@@ -172,6 +173,7 @@ export async function buildGameView(game: GameRow, series: SeriesRow, viewer: Vi
     kind: series.kind,
     target: series.target,
     declarations: series.declarations,
+    matchEnd: series.match_end,
     dealDir: isDealDir(series.deal_dir) ? series.deal_dir : DEFAULT_DEAL_DIR,
     publicId: series.public_id,
     sides,
@@ -224,7 +226,7 @@ export async function lockGame(tx: Tx, gameId: number) {
       finished_at: true,
       winner: true,
       dealer: true,
-      series: {select: {id: true, kind: true, owner_id: true, team1_id: true, team2_id: true, target: true, declarations: true, deal_dir: true}},
+      series: {select: {id: true, kind: true, owner_id: true, team1_id: true, team2_id: true, target: true, declarations: true, match_end: true, deal_dir: true}},
     },
   });
   if (!game) throw new NotFoundError(GAME_NOT_FOUND);

@@ -35,6 +35,9 @@ test("a row's date drops the year only within this year, in Zagreb's day", () =>
   // Treseta's targets and its serija without zvanja (Bela: "1001 · sa zvanjima", "701 · samo Bela")
   assert.equal(settingsLabel(41, true), "41 · sa zvanjima");
   assert.equal(settingsLabel(31, false), "31 · bez zvanja");
+  // Treseta's Kraj partije: "na prolaz" is said, "s ovim dosta" (the usual) isn't
+  assert.equal(settingsLabel(51, true, "NA_PROLAZ"), "51 · sa zvanjima · na prolaz");
+  assert.equal(settingsLabel(41, true, "S_OVIM_DOSTA"), "41 · sa zvanjima");
 });
 
 test("a side's initials skip the small words of a team's name", () => {
@@ -128,6 +131,9 @@ test("Nova serija on the win screen keeps the settings: Mi · Vi's own, or the s
   assert.equal(newSeriesHref({...teams, viewerSide: 1, dealDir: -1}), "/blok/ekipe?korak=postavke&ekipa1=5&ekipa2=9&do=701&zvanja=0&smjer=-1");
   assert.equal(newSeriesHref({kind: "MI_VI", target: 501, declarations: true, dealDir: -1, viewerSide: 1, sides: [{teamId: null}, {teamId: null}]}), "/blok/mi-vi/nova?do=501&zvanja=1&smjer=-1");
   assert.equal(newSeriesHref({kind: "MI_VI", target: 501, declarations: true, dealDir: 1, viewerSide: 1, sides: [{teamId: null}, {teamId: null}]}), "/blok/mi-vi/nova?do=501&zvanja=1");
+  // Treseta's Kraj partije: a serija na prolaz keeps it; "s ovim dosta" is the default and isn't written
+  assert.equal(newSeriesHref({...teams, viewerSide: 1, matchEnd: "NA_PROLAZ", dealDir: -1}), "/blok/ekipe?korak=postavke&ekipa1=5&ekipa2=9&do=701&zvanja=0&kraj=prolaz&smjer=-1");
+  assert.equal(newSeriesHref({kind: "MI_VI", target: 41, declarations: true, matchEnd: "S_OVIM_DOSTA", viewerSide: 1, sides: [{teamId: null}, {teamId: null}]}), "/blok/mi-vi/nova?do=41&zvanja=1");
 });
 
 // Tko igra ovu partiju?: players 1–4 in the viewer's team (1 is the viewer), 5–8 in the other

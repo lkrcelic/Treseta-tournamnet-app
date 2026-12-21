@@ -40,7 +40,7 @@ export function resultOf(view: BlokGameView, tab: ResultTab): ResultData {
   const names = forSide([s.sides[0].name, s.sides[1].name], mine);
   const tally = forSide(s.tally, mine);
   const points = forSide(s.points, mine);
-  const settings = settingsLabel(s.target, s.declarations);
+  const settings = settingsLabel(s.target, s.declarations, s.matchEnd);
   if (tab === "partija") {
     const score = forSide(view.score, mine);
     const winner = view.winner == null ? null : view.winner === mine ? 0 : 1;

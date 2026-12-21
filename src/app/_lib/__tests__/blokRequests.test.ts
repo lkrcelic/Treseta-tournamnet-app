@@ -16,12 +16,13 @@ test("an izreka has 1 to 80 characters, without the spaces around it", () => {
 
 test("a serija is played to 31, 41 or 51", () => {
   // (Tko miješa: the serija's direction of the deal comes with its settings, udesno when the request has none)
-  assert.deepEqual(parseSettings({target: 51, declarations: false}), {target: 51, declarations: false, dealDir: 1});
+  // (Treseta's Kraj partije too: "s ovim dosta" when the request has none)
+  assert.deepEqual(parseSettings({target: 51, declarations: false}), {target: 51, declarations: false, matchEnd: "S_OVIM_DOSTA", dealDir: 1});
   assert.throws(() => parseSettings({target: 1001, declarations: true}), /31, 41 ili 51/);
 });
 
 test("a serija is dealt udesno or ulijevo, and Tko miješa picks one of the four seats", () => {
-  assert.deepEqual(parseSettings({target: 41, declarations: true, dealDir: -1}), {target: 41, declarations: true, dealDir: -1});
+  assert.deepEqual(parseSettings({target: 41, declarations: true, dealDir: -1}), {target: 41, declarations: true, matchEnd: "S_OVIM_DOSTA", dealDir: -1});
   assert.throws(() => parseSettings({target: 41, declarations: true, dealDir: 2}));
   assert.deepEqual(parseDealing({dealer: 3, dealDir: 1}), {dealer: 3, dealDir: 1});
   assert.throws(() => parseDealing({dealer: 4, dealDir: 1}));
@@ -31,6 +32,16 @@ test("a serija is dealt udesno or ulijevo, and Tko miješa picks one of the four
   assert.equal(parseNewSeries(series).dealDir, 1);
   assert.equal(parseNewSeries({...series, dealDir: -1}).dealDir, -1);
   assert.throws(() => parseNewSeries({...series, dealDir: 0}));
+});
+
+// Treseta: a serija's Kraj partije, as a tournament's
+test("a serija ends \"s ovim dosta\" or \"na prolaz\": s ovim dosta when the request has none, and nothing else", () => {
+  assert.equal(parseSettings({target: 41, declarations: true, matchEnd: "NA_PROLAZ"}).matchEnd, "NA_PROLAZ");
+  assert.throws(() => parseSettings({target: 41, declarations: true, matchEnd: "NA_VISE"}));
+  const series = {team1Id: 1, team2Id: 2, target: 41, declarations: true, players: [[1, 2], [3, 4]]};
+  assert.equal(parseNewSeries(series).matchEnd, "S_OVIM_DOSTA");
+  assert.equal(parseNewSeries({...series, matchEnd: "NA_PROLAZ"}).matchEnd, "NA_PROLAZ");
+  assert.throws(() => parseNewSeries({...series, matchEnd: "prolaz"}));
 });
 
 test("a hand has both sides' points and zvanja, whether it is custom and who called \"s ovim dosta\"; expectedHands may be left out by the player's answer", () => {

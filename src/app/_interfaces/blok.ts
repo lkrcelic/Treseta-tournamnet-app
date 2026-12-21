@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {CUSTOM_HAND_MAX, type Side} from "@/app/_lib/game/scoring";
 import type {BlokHand, BlokHandInput as BlokHandInputType, BlokTarget, Pair, SideStats} from "@/app/_lib/blok/rules";
-import {BLOK_TARGETS} from "@/app/_lib/blok/rules";
+import {BLOK_TARGETS, DEFAULT_MATCH_END, type MatchEnd} from "@/app/_lib/blok/rules";
 import {type DealDir, DEFAULT_DEAL_DIR, type Seat} from "@/app/_lib/blok/dealer";
 import {SAYING_MAX, SAYING_TOO_LONG} from "@/app/_lib/blok/saying";
 
@@ -31,7 +31,10 @@ export const BlokHandEditRequest = z.object({hand: BlokHandRequest});
 const dealDir = z.union([z.literal(1), z.literal(-1)]);
 const seat = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
 
-export const BlokSettingsRequest = z.object({target, declarations: z.boolean(), dealDir: dealDir.optional()});
+// Kraj partije (Treseta's): left out by an older screen, "s ovim dosta"
+const matchEnd = z.enum(["S_OVIM_DOSTA", "NA_PROLAZ"]);
+
+export const BlokSettingsRequest = z.object({target, declarations: z.boolean(), matchEnd: matchEnd.optional(), dealDir: dealDir.optional()});
 
 // Tko miješa sljedeću igru?: the dealer of the next hand and the direction, changed during a partija
 export const BlokDealingRequest = z.object({dealer: seat, dealDir});
@@ -42,7 +45,7 @@ export const BlokLineupRequest = z.object({players: lineup});
 
 // a new team serija from "Ekipe iz aplikacije": the viewer's team, the opponents, the settings and who plays its first
 // partija
-export const BlokNewSeriesRequest = z.object({team1Id: id, team2Id: id, target, declarations: z.boolean(), dealDir: dealDir.optional(), players: lineup});
+export const BlokNewSeriesRequest = z.object({team1Id: id, team2Id: id, target, declarations: z.boolean(), matchEnd: matchEnd.optional(), dealDir: dealDir.optional(), players: lineup});
 
 // Kreiraj ekipu in Blok: the viewer and a partner with an account (answer 7)
 export const BlokNewTeamRequest = z.object({name: z.string().trim().min(1, "Upiši ime ekipe.").max(100), partnerId: id});
@@ -85,6 +88,8 @@ export type BlokSeriesView = {
   kind: BlokKindName;
   target: number;
   declarations: boolean;
+  // Kraj partije (Treseta's): "s ovim dosta" or "na prolaz"
+  matchEnd: MatchEnd;
   // Tko miješa: 1 udesno, -1 ulijevo
   dealDir: DealDir;
   publicId: string | null;
@@ -186,13 +191,29 @@ export function parseHandAdd(raw: unknown): {hand: BlokHandInputType; expectedHa
 }
 export const parseHandEdit = (raw: unknown): BlokHandInputType => handOf(BlokHandEditRequest.parse(raw).hand);
 export const parseLineup = (raw: unknown): Lineup => lineupOf(BlokLineupRequest.parse(raw).players);
-export function parseNewSeries(raw: unknown): {team1Id: number; team2Id: number; target: BlokTarget; declarations: boolean; dealDir: DealDir; players: Lineup} {
+export function parseNewSeries(raw: unknown): {
+  team1Id: number;
+  team2Id: number;
+  target: BlokTarget;
+  declarations: boolean;
+  matchEnd: MatchEnd;
+  dealDir: DealDir;
+  players: Lineup;
+} {
   const r = BlokNewSeriesRequest.parse(raw);
-  return {team1Id: r.team1Id, team2Id: r.team2Id, target: r.target as BlokTarget, declarations: r.declarations, dealDir: (r.dealDir ?? DEFAULT_DEAL_DIR) as DealDir, players: lineupOf(r.players)};
+  return {
+    team1Id: r.team1Id,
+    team2Id: r.team2Id,
+    target: r.target as BlokTarget,
+    declarations: r.declarations,
+    matchEnd: r.matchEnd ?? DEFAULT_MATCH_END,
+    dealDir: (r.dealDir ?? DEFAULT_DEAL_DIR) as DealDir,
+    players: lineupOf(r.players),
+  };
 }
-export function parseSettings(raw: unknown): {target: BlokTarget; declarations: boolean; dealDir: DealDir} {
+export function parseSettings(raw: unknown): {target: BlokTarget; declarations: boolean; matchEnd: MatchEnd; dealDir: DealDir} {
   const r = BlokSettingsRequest.parse(raw);
-  return {target: r.target as BlokTarget, declarations: r.declarations, dealDir: (r.dealDir ?? DEFAULT_DEAL_DIR) as DealDir};
+  return {target: r.target as BlokTarget, declarations: r.declarations, matchEnd: r.matchEnd ?? DEFAULT_MATCH_END, dealDir: (r.dealDir ?? DEFAULT_DEAL_DIR) as DealDir};
 }
 export function parseDealing(raw: unknown): {dealer: Seat; dealDir: DealDir} {
   const r = BlokDealingRequest.parse(raw);

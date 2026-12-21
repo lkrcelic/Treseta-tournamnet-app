@@ -20,7 +20,8 @@ import {DealerMap} from "./Dealer";
 // the serija's tally on each board, both boards white (canvas E4: no cream for the viewer's board). Once a side reached the
 // target, Kraj partije and Završi partiju in the winner's colour, as Završi meč at a league table. Treseta: the winner
 // comes from the hands (matchState): level at or above the target, the partija goes on to 10 more (Izjednačeno · do 41),
-// and "s ovim dosta" wins it with fewer points.
+// and "s ovim dosta" wins it with fewer points; a serija "na prolaz" goes to the side with more points, and level at or
+// above the target plays one more hand (Izjednačeno · još jedna igra).
 
 // The board opened the hand entry: saving goes back to it instead of pushing it again (the league's wizard does the
 // same, handFlow.ts), so the phone's Back doesn't lead into a finished entry
@@ -59,7 +60,7 @@ export function BlokScorepad({
   const score = forSide(view.score, s.viewerSide);
   const tally = forSide(s.tally, s.viewerSide);
   // the side that won by the rules, as the viewer sees it (0: their own), and the target as it stands now
-  const state = gameState(view.hands, s.target);
+  const state = gameState(view.hands, s.target, s.matchEnd);
   const won = state.winner;
   const winner = won == null ? null : ((s.viewerSide === won ? 0 : 1) as 0 | 1);
 
@@ -85,7 +86,7 @@ export function BlokScorepad({
         <PageBar
           title={
             <Box component="span" sx={{display: "block", textAlign: "center", fontFamily: font.body, fontSize: 13, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", color: color.muted}}>
-              {settingsLabel(s.target, s.declarations)}
+              {settingsLabel(s.target, s.declarations, s.matchEnd)}
             </Box>
           }
           heading={false}
@@ -122,6 +123,12 @@ export function BlokScorepad({
         {state.target > s.target && winner == null && (
           <Box role="status" sx={{alignSelf: "center", height: 32, px: "12px", borderRadius: "16px", background: color.cream, color: color.navy, fontSize: 14, fontWeight: 700, display: "flex", alignItems: "center"}}>
             Izjednačeno · igra se do {state.target}
+          </Box>
+        )}
+        {/* na prolaz: level at or above the target, one more hand (a tournament's "na prolaz" flag) */}
+        {state.levelAtTarget && winner == null && (
+          <Box role="status" sx={{alignSelf: "center", height: 32, px: "12px", borderRadius: "16px", background: color.cream, color: color.navy, fontSize: 14, fontWeight: 700, display: "flex", alignItems: "center"}}>
+            Izjednačeno · još jedna igra
           </Box>
         )}
       </Box>

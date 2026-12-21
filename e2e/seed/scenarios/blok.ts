@@ -3,7 +3,7 @@
 // seeded: each spec makes what it plays and takes it away. Seeded last, so no other id of the world moves.
 import {TEST_PASSWORD_HASH, type Ctx} from "../context";
 
-export const BLOK_PLAYERS = 24;
+export const BLOK_PLAYERS = 29;
 
 export async function seedBlok(ctx: Ctx): Promise<void> {
   for (let i = 1; i <= BLOK_PLAYERS; i++) {

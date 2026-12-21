@@ -27,7 +27,7 @@ import {
   restartGame,
   setDealing,
 } from "@/app/_lib/blok/device";
-import type {BlokHandInput, BlokTarget} from "@/app/_lib/blok/rules";
+import type {BlokHandInput, BlokTarget, MatchEnd} from "@/app/_lib/blok/rules";
 import type {DealDir, Seat} from "@/app/_lib/blok/dealer";
 import useAuthStore from "@/app/_store/authStore";
 import {checkSession} from "@/app/_bootstrap/sessionCheck";
@@ -116,7 +116,7 @@ export type MiVi = {
   error: string | null;
   guest: boolean;
   reload: () => Promise<void>;
-  start: (target: BlokTarget, declarations: boolean, dealDir: DealDir) => Promise<void>;
+  start: (target: BlokTarget, declarations: boolean, dealDir: DealDir, matchEnd: MatchEnd) => Promise<void>;
   // Tko miješa sljedeću igru? (dealer as side 1's phone sees the table; Mi · Vi is always side 1)
   setDealing: (dealer: Seat, dealDir: DealDir) => Promise<void>;
   // expectedHands: the hands the scorepad showed (a logged-in player's other phone may have added one)
@@ -180,10 +180,10 @@ export function useMiVi(which: "current" | "result" = "current"): MiVi {
     error,
     guest,
     reload,
-    start: (target, declarations, dealDir) =>
+    start: (target, declarations, dealDir, matchEnd) =>
       guest
-        ? (writeDevice(newMiVi(target, declarations, new Date(), dealDir)), reload())
-        : onServer(() => startMiViAPI(target, declarations, dealDir)),
+        ? (writeDevice(newMiVi(target, declarations, new Date(), dealDir, Math.random, matchEnd)), reload())
+        : onServer(() => startMiViAPI(target, declarations, dealDir, matchEnd)),
     setDealing: (dealer, dealDir) => (guest ? onDevice((d) => setDealing(d, dealer, dealDir)) : onServer(() => setBlokDealingAPI(gameId!, dealer, dealDir))),
     addHand: (hand, expected) => (guest ? onDevice((d) => addHand(d, hand)) : onServer(() => addBlokHandAPI(gameId!, hand, expected))),
     editHand: (handId, hand) => (guest ? onDevice((d) => editHand(d, handId, hand)) : onServer(() => editBlokHandAPI(handId, hand))),

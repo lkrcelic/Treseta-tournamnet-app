@@ -1,5 +1,5 @@
 import {prisma} from "@/app/_lib/prisma";
-import type {BlokTarget, Pair} from "@/app/_lib/blok/rules";
+import {type BlokTarget, DEFAULT_MATCH_END, type MatchEnd, type Pair} from "@/app/_lib/blok/rules";
 import {type DeviceMiVi, GAME_FINISHED, parseDeviceMiVi} from "@/app/_lib/blok/device";
 import {InvalidResultError} from "@/app/_lib/validation/validateResult";
 import {NotFoundError} from "@/app/_lib/service/admin/tables";
@@ -42,8 +42,14 @@ export async function getMiVi(viewer: Viewer, which: "current" | "result" = "cur
 }
 
 // Mi · Vi from Nova partija: a new serija from 0 : 0 with an empty partija, replacing the viewer's old Mi · Vi
-// (Tko miješa: the direction chosen there, and a random first dealer)
-export async function startMiVi(viewer: Viewer, target: BlokTarget, declarations: boolean, dealDir: DealDir = DEFAULT_DEAL_DIR): Promise<void> {
+// (Tko miješa: the direction chosen there, and a random first dealer; Treseta: its Kraj partije)
+export async function startMiVi(
+  viewer: Viewer,
+  target: BlokTarget,
+  declarations: boolean,
+  dealDir: DealDir = DEFAULT_DEAL_DIR,
+  matchEnd: MatchEnd = DEFAULT_MATCH_END
+): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.blokSeries.deleteMany({where: {kind: "MI_VI", owner_id: viewer.id}});
     await tx.blokSeries.create({
@@ -53,6 +59,7 @@ export async function startMiVi(viewer: Viewer, target: BlokTarget, declarations
         created_by: viewer.id,
         target,
         declarations,
+        match_end: matchEnd,
         deal_dir: dealDir,
         public_id: newPublicId(),
         games: {create: {public_id: newPublicId(), dealer: randomSeat(serverRandom)}},
@@ -106,6 +113,7 @@ export async function importMiVi(viewer: Viewer, raw: unknown): Promise<void> {
         created_by: viewer.id,
         target: device.target,
         declarations: device.declarations,
+        match_end: device.matchEnd,
         deal_dir: device.dealDir,
         public_id: newPublicId(),
         created_at: new Date(device.createdAt),
@@ -155,7 +163,7 @@ const lineupRows = (players: Pair<Pair<number>>) => [
 // and who plays it. Returns the partija.
 export async function startTeamSeries(
   viewer: Viewer,
-  req: {team1Id: number; team2Id: number; target: BlokTarget; declarations: boolean; dealDir?: DealDir; players: Pair<Pair<number>>}
+  req: {team1Id: number; team2Id: number; target: BlokTarget; declarations: boolean; matchEnd?: MatchEnd; dealDir?: DealDir; players: Pair<Pair<number>>}
 ): Promise<number> {
   if (req.team1Id === req.team2Id) throw new InvalidResultError(SAME_TEAM);
   return prisma.$transaction(async (tx) => {
@@ -171,6 +179,7 @@ export async function startTeamSeries(
         team2_id: req.team2Id,
         target: req.target,
         declarations: req.declarations,
+        match_end: req.matchEnd ?? DEFAULT_MATCH_END,
         deal_dir: req.dealDir ?? DEFAULT_DEAL_DIR,
         created_by: viewer.id,
         public_id: newPublicId(),

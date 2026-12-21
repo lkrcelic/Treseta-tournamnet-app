@@ -12,10 +12,12 @@ import {
   type HandEntry,
   newEntry,
   pickSide,
+  setKaput,
   toggleCustom,
   typeDigit,
   zvanjaCounts,
 } from "@/app/_lib/blok/entry";
+import {NO_CUSTOM_NA_PROLAZ} from "@/app/_lib/blok/rules";
 
 // Upis igre in Trešeta blok (one screen): the keypad types for the picked side and gives the other the rest of 11, as
 // the league's hand entry does; Ručno types each side on its own and has no zvanja; zvanja 3 and 4 by count, as far as
@@ -106,3 +108,16 @@ test("after Spremi \"s ovim dosta\" is asked about the sides a custom hand took 
   assert.deepEqual(askDosta(played, 0, hand([45, 3]), 41), [1]);
 });
 
+
+// Treseta: a serija "na prolaz" has Kaput in Ručno's place (the user 20.12., as a tournament table "na prolaz")
+test("Kaput gives the picked side 11 : 0 as a normal hand and keeps the zvanja typed; na prolaz refuses a custom hand and asks no \"s ovim dosta\"", () => {
+  let e = addZvanje(pickSide(newEntry(1), 2), 3, true);
+  e = setKaput(typed(e, "4"));
+  assert.deepEqual([e.gamePoints, e.custom, zvanjaCounts(e, 2)[3]], [[0, 11], false, 1]);
+  const saved = entryToSave(e, true, null, "NA_PROLAZ");
+  assert.ok("hand" in saved);
+  // Kaput after Ručno is a normal hand again
+  assert.equal(setKaput(toggleCustom(newEntry(1))).custom, false);
+  assert.deepEqual(entryToSave(typed(toggleCustom(newEntry(1)), "12"), true, null, "NA_PROLAZ"), {error: NO_CUSTOM_NA_PROLAZ});
+  assert.deepEqual(askDosta([], null, {gamePoints: [45, 0], zvanja: [{...NONE}, {...NONE}], custom: true, dosta: null}, 41, "NA_PROLAZ"), []);
+});

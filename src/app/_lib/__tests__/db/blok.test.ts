@@ -404,6 +404,35 @@ test("level at the target, a partija plays on to 10 more; a correction that take
   await assert.rejects(editBlokHand(P(1), first.id, custom([30, 30], null)), /već završena/);
 });
 
+// Treseta: a serija's Kraj partije (the user 20.12., as a tournament's "na prolaz": BELA_SYNC.md · Game rules)
+test("a serija \"na prolaz\" keeps its Kraj partije: level at the target plays one more hand, the side with more points wins, a custom hand is refused, also as a correction", async () => {
+  const gameId = await startTeamSeries(P(1), {team1Id: teams[0], team2Id: teams[1], target: 31, declarations: true, matchEnd: "NA_PROLAZ", players: lineup()});
+  const series = await prisma.blokSeries.findFirstOrThrow({where: {games: {some: {id: gameId}}}, select: {match_end: true}});
+  assert.equal(series.match_end, "NA_PROLAZ");
+  assert.equal((await gameView(gameId, P(1))).series.matchEnd, "NA_PROLAZ");
+  const split = (a: number): BlokHandInput => ({gamePoints: [a, 11 - a], zvanja: [{...NONE}, {...NONE}], custom: false, dosta: null});
+  for (const h of [split(11), split(0), split(11), split(0), split(6), split(5)]) await addBlokHand(P(1), gameId, h, null);
+  // 33 : 33 past 31: nobody has won, and the target stays 31
+  await assert.rejects(finishBlokGame(P(1), gameId), /još nije gotova/);
+  const custom: BlokHandInput = {gamePoints: [20, 9], zvanja: [{...NONE}, {...NONE}], custom: true, dosta: null};
+  await assert.rejects(addBlokHand(P(4), gameId, custom, null), /Na prolaz nema ručnog unosa/);
+  // a correction to a custom hand too, and nothing changes
+  const first = await prisma.blokHand.findFirstOrThrow({where: {game_id: gameId}, orderBy: {id: "asc"}});
+  await assert.rejects(editBlokHand(P(1), first.id, custom), /Na prolaz nema ručnog unosa/);
+  assert.equal((await prisma.blokHand.findUniqueOrThrow({where: {id: first.id}})).custom, false);
+  // 39 : 38 wins na prolaz ("s ovim dosta" would play on to 41)
+  await addBlokHand(P(4), gameId, split(6), null);
+  assert.deepEqual(await finishBlokGame(P(4), gameId), {winner: 1});
+
+  // Mi · Vi: chosen on Nova serija, "s ovim dosta" when left out, and a guest's brought along
+  await startMiVi(P(7), 41, true, 1, "NA_PROLAZ");
+  assert.equal((await getMiVi(P(7)))!.series.matchEnd, "NA_PROLAZ");
+  await startMiVi(P(7), 41, true);
+  assert.equal((await getMiVi(P(7)))!.series.matchEnd, "S_OVIM_DOSTA");
+  await importMiVi(P(7), JSON.parse(JSON.stringify(newMiVi(51, false, new Date(), -1, Math.random, "NA_PROLAZ"))));
+  assert.equal((await getMiVi(P(7)))!.series.matchEnd, "NA_PROLAZ");
+});
+
 test("the hand's table refuses what Treseta's rules don't: 11 points unless custom, \"s ovim dosta\" off a custom hand, zvanja on a custom hand", async () => {
   const gameId = await startTeamSeries(P(0), {team1Id: teams[0], team2Id: teams[1], target: 51, declarations: true, players: lineup()});
   const row = {game_id: gameId, game_points1: 7, game_points2: 4, total_points1: 7, total_points2: 4};

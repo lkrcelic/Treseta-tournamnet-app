@@ -505,6 +505,29 @@ here with `(cherry picked from commit …)`. The migration is Bela's SQL as it i
 | `_lib/__tests__/blokDealer.test.ts`, `db/blokDealer.test.ts`, `blokRequests.test.ts`, `wholeNumbers.test.ts` | Small edit: Treseta's hands (11 and a zvanje 4, 15 points; for the team serija to 31, 11 with zvanja 3 and 4, 18 points) and targets 31 and 41 (Bela: 162 and 100 to 501 and 1001); in `db/blokDealer`'s "the next Mi · Vi partija" three such hands end the partija at 41 (Bela: four to 1001) |
 | `e2e/tests/blok/blok-mijesa.spec.ts` | Small edit: to 31, a custom hand of 20 and then 11 with a zvanje 4 (Bela: two hands of 162 and 100 to 501); the team serija's hand is 11 with a zvanje 4 |
 
+### Kraj partije in Blok (21 Dec 2026)
+
+A serija of Trešeta blok picks its Kraj partije on Nova serija, as a tournament does: S ovim dosta (the default, as
+every serija before) or Na prolaz (Game rules: the side with more points once one is at the target, one more hand at a
+level score, Kaput in Ručno's place, no custom hand and no "s ovim dosta"). Nova serija's settings were made lower for it
+and got an (i) across from their titles (the user 20.12., canvas "Nova partija (Kraj partije)"). Bela has neither; the
+user will decide later whether Bela's Koja su zvanja becomes such an (i) too. Treseta only:
+
+| File | Treseta's |
+|---|---|
+| `prisma/schema.prisma`, migration `20261221090000_blok_match_end` | `BlokSeries.match_end` (`MatchEnd`, default `S_OVIM_DOSTA`) |
+| `_lib/blok/rules.ts`, `_lib/blok/entry.ts` | `gameState`, `gameWinner`, `dostaSides`, `blokHandError`, `entryToSave` and `askDosta` take the serija's `MatchEnd` (default "s ovim dosta"): `matchState`'s "na prolaz", `levelAtTarget`, `NO_CUSTOM_NA_PROLAZ`; `setKaput` (11 : 0 to the picked side, its zvanja kept) |
+| `_lib/blok/device.ts`, `_interfaces/blok.ts`, `_lib/blok/view.ts` | A guest's Mi · Vi keeps `matchEnd` (a copy from before reads back as "s ovim dosta"); the requests take an optional `matchEnd`; `BlokSeriesView.matchEnd`; `settingsLabel` adds "· na prolaz", `newSeriesHref` `&kraj=prolaz` |
+| `_lib/service/blok/core.ts`, `games.ts`, `series.ts`, `api/blok/mi-vi/route.ts`, `_fetchers/blok.ts`, `_ui/blok/data.ts` | `match_end` read with the serija, checked with every hand and Završi partiju, set by Kreni (Mi · Vi, a team serija) and by a guest's Mi · Vi brought to the account |
+| `_ui/blok/Settings.tsx`, `blok/mi-vi/nova/page.tsx`, `blok/ekipe/page.tsx` | `SettingTitle` (12 px, with an (i) on the right), `ZvanjaSetting` (Koja su zvanja as the (i); Bela: `ZvanjaPicker` with the link under it), `MatchEndSetting` and `MatchEndSheet` under Zvanja (`?kraj=prolaz`), the settings 44 px (Bela: 52) and `VersusCard` with 48 px circles (Bela: 64); `DealDirTrack` takes a `size` |
+| `_ui/blok/HandEntry.tsx`, `ongoing-match/ui/WizardParts.tsx`, `_ui/blok/Scorepad.tsx` | Kaput in Ručno's place in a serija na prolaz (`PointsKeypad`'s `onKaput`); the scorepad's "Izjednačeno · još jedna igra" and its label with "· na prolaz" |
+| `e2e/seed/scenarios/blok.ts` | 29 blok players (Bela: 24), five for `blok-kraj-partije` |
+| `_lib/__tests__/wholeNumbers.test.ts` | Small edit: its `BlokSeriesView` has `matchEnd: "S_OVIM_DOSTA"` (Bela's has none) |
+
+Tested by `blokRules`, `blokEntry`, `blokDevice`, `blokView`, `blokRequests` (Kraj partije's tests are Treseta's
+own; `wholeNumbers` only carries the field), `db/blok.test.ts` › a serija "na prolaz" keeps its Kraj partije …, and `e2e/tests/blok/blok-kraj-partije.spec.ts`
+(Treseta only).
+
 ### Turniri
 
 Treseta has Bela's one-day tournaments since 10 Nov 2026, which reverses the decision of 26 Oct 2026. The whole of

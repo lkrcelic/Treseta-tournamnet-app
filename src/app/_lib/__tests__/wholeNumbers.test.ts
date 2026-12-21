@@ -22,6 +22,7 @@ function finished(): BlokGameView {
       kind: "MI_VI",
       target: 41,
       declarations: true,
+      matchEnd: "S_OVIM_DOSTA",
       dealDir: 1,
       publicId: null,
       sides: [side("Mi"), side("Vi")],

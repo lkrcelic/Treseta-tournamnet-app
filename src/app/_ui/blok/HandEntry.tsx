@@ -15,6 +15,7 @@ import {
   type HandEntry,
   newEntry,
   pickSide,
+  setKaput,
   toggleCustom,
   typeDigit,
   zvanjaCounts,
@@ -34,7 +35,8 @@ import React, {useState} from "react";
 // screen, no steps. The sides' boxes on top pick whose points and zvanja are typed (a digit gives the other side the
 // rest of 11); each shows the side's game points large with its zvanja in the cream pill, and its total as Spremi will
 // save it in a strip under them (Ukupno). Then Zvanja (3 and 4 as the cards allow, Obriši zvanja) and Igra (the keypad
-// with Ručno: a custom hand, each side typed on its own and no zvanja), Nazad and Spremi at the bottom. A custom hand
+// with Ručno: a custom hand, each side typed on its own and no zvanja; in a serija "na prolaz" Kaput, 11 : 0, in its
+// place), Nazad and Spremi at the bottom. A custom hand
 // that takes a side to the target asks "s ovim dosta" as at a league table (DostaPrompt). The parts are the league's
 // hand entry's (WizardParts, MatchEnd); the rules are entry.ts. Treseta's own version of Bela's HandEntry (Bela: Tko je
 // zvao, zvanja 20 to 200, Štiglja, Pad). Like the league's hand steps it has no top row (DECISIONS 108), and no visible
@@ -228,10 +230,10 @@ export function BlokHandEntry({
     }
   };
   const spremi = () => {
-    const r = entryToSave(entry, s.declarations);
+    const r = entryToSave(entry, s.declarations, null, s.matchEnd);
     if ("error" in r) return setError(r.error);
     const expectedHands = editing ? null : expected;
-    const callers = askDosta(view.hands, editing ? view.hands.indexOf(editing) : null, r.hand, s.target);
+    const callers = askDosta(view.hands, editing ? view.hands.indexOf(editing) : null, r.hand, s.target, s.matchEnd);
     if (callers.length > 0) {
       const teams = callers.map((x) => ({side: x, name: names[indexOf(x)], color: teamColor[indexOf(x)]})).sort((a, b) => indexOf(a.side) - indexOf(b.side));
       return setDosta({hand: r.hand, expectedHands, teams});
@@ -284,8 +286,7 @@ export function BlokHandEntry({
           </Box>
           <PointsKeypad
             onDigit={(d) => setEntry((e) => typeDigit(e, d))}
-            onCustom={() => setEntry((e) => toggleCustom(e))}
-            custom={entry.custom}
+            {...(s.matchEnd === "NA_PROLAZ" ? {onKaput: () => setEntry((e) => setKaput(e))} : {onCustom: () => setEntry((e) => toggleCustom(e)), custom: entry.custom})}
             onClear={() => setEntry((e) => clearPoints(e))}
             compact
           />

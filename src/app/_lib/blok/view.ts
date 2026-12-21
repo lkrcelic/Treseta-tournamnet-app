@@ -6,9 +6,10 @@ import type {Side} from "@/app/_lib/game/scoring";
 import type {Pair} from "./rules";
 
 // "41 · sa zvanjima", "31 · bez zvanja" (BlokDvoboji, BlokNova; Treseta's targets and its serija without zvanja, Bela:
-// "1001 · sa zvanjima", "701 · samo Bela")
-export function settingsLabel(target: number, declarations: boolean): string {
-  return `${target} · ${declarations ? "sa zvanjima" : "bez zvanja"}`;
+// "1001 · sa zvanjima", "701 · samo Bela"), and "· na prolaz" after it when the serija plays so (Treseta's Kraj partije;
+// "s ovim dosta", the usual, says nothing, as a tournament's chips)
+export function settingsLabel(target: number, declarations: boolean, matchEnd?: string): string {
+  return `${target} · ${declarations ? "sa zvanjima" : "bez zvanja"}${matchEnd === "NA_PROLAZ" ? " · na prolaz" : ""}`;
 }
 
 const DATE_PARTS = new Intl.DateTimeFormat("en-GB", {timeZone: LEAGUE_TIME_ZONE, year: "numeric", month: "numeric", day: "numeric"});
@@ -128,9 +129,18 @@ export function seriesHref(r: {kind: string; id: number; open: {gameId: number} 
 
 // Nova serija on the win screen (answer 35): Mi · Vi's settings with this one's target and zvanja (it replaces this
 // one), or the same two teams with the viewer's first, straight to the settings
-export function newSeriesHref(s: {kind: string; target: number; declarations: boolean; dealDir?: number; viewerSide: number; sides: Pair<{teamId: number | null}>}): string {
-  // Tko miješa: a serija dealt ulijevo keeps its direction (udesno is the default, left out)
-  const settings = `do=${s.target}&zvanja=${s.declarations ? 1 : 0}${s.dealDir === -1 ? "&smjer=-1" : ""}`;
+export function newSeriesHref(s: {
+  kind: string;
+  target: number;
+  declarations: boolean;
+  matchEnd?: string;
+  dealDir?: number;
+  viewerSide: number;
+  sides: Pair<{teamId: number | null}>;
+}): string {
+  // Treseta's Kraj partije: a serija na prolaz keeps it (kraj=prolaz; "s ovim dosta" is the default, left out); Tko
+  // miješa: a serija dealt ulijevo keeps its direction (udesno is the default, left out)
+  const settings = `do=${s.target}&zvanja=${s.declarations ? 1 : 0}${s.matchEnd === "NA_PROLAZ" ? "&kraj=prolaz" : ""}${s.dealDir === -1 ? "&smjer=-1" : ""}`;
   if (s.kind === "MI_VI") return `/blok/mi-vi/nova?${settings}`;
   const [team1, team2] = [s.sides[0].teamId, s.sides[1].teamId];
   const [mine, other] = s.viewerSide === 1 ? [team1, team2] : [team2, team1];

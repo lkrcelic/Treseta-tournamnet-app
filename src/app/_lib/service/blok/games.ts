@@ -1,6 +1,6 @@
 import {prisma} from "@/app/_lib/prisma";
 import type {Side} from "@/app/_lib/game/scoring";
-import {blokHandError, type BlokHandInput, gameScore, gameState, gameWinner, scoreHand} from "@/app/_lib/blok/rules";
+import {blokHandError, type BlokHandInput, gameScore, gameState, gameWinner, type MatchEnd, scoreHand} from "@/app/_lib/blok/rules";
 import {GAME_FINISHED, GAME_NOT_OVER, GAME_OVER, NO_SUCH_HAND} from "@/app/_lib/blok/device";
 import {type DealDir, DEFAULT_DEAL_DIR, isDealDir, isSeat, nextDealer, type Seat} from "@/app/_lib/blok/dealer";
 import {HANDS_CHANGED, HandsChangedWarning, InvalidResultError} from "@/app/_lib/validation/validateResult";
@@ -12,8 +12,8 @@ import {assertMayPlay, GAME_NOT_FOUND, HAND_SELECT, handData, handView, lockGame
 // either team, answer 23) take turns, and a hand saved from the other phone meanwhile makes this one ask first, as at a
 // league table (expectedHands, HandsChangedWarning).
 
-function checkHand(hand: BlokHandInput, declarations: boolean) {
-  const error = blokHandError(hand, declarations);
+function checkHand(hand: BlokHandInput, declarations: boolean, end: MatchEnd) {
+  const error = blokHandError(hand, declarations, end);
   if (error) throw new InvalidResultError(error);
 }
 
@@ -24,9 +24,9 @@ async function gameHands(tx: Tx, gameId: number) {
   return hands.map(handView);
 }
 
-// a "s ovim dosta" that doesn't reach the target, or a second one, is refused, as at a league table
-function checkCall(hands: BlokHandInput[], target: number) {
-  const call = gameState(hands, target).callError;
+// a "s ovim dosta" that doesn't reach the target, or a second one, is refused, as at a league table (and any one na prolaz)
+function checkCall(hands: BlokHandInput[], target: number, end: MatchEnd) {
+  const call = gameState(hands, target, end).callError;
   if (call) throw new InvalidResultError(call);
 }
 
@@ -37,12 +37,12 @@ export async function addBlokHand(viewer: Viewer, gameId: number, hand: BlokHand
     const game = await lockGame(tx, gameId);
     await assertMayPlay(viewer, game.series, tx);
     if (game.finished_at) throw new InvalidResultError(GAME_FINISHED);
-    checkHand(hand, game.series.declarations);
+    checkHand(hand, game.series.declarations, game.series.match_end);
     const count = await tx.blokHand.count({where: {game_id: gameId}});
     if (expectedHands != null && expectedHands !== count) throw new HandsChangedWarning(HANDS_CHANGED, count);
     const hands = await gameHands(tx, gameId);
-    if (gameWinner(hands, game.series.target) != null) throw new InvalidResultError(GAME_OVER);
-    checkCall([...hands, hand], game.series.target);
+    if (gameWinner(hands, game.series.target, game.series.match_end) != null) throw new InvalidResultError(GAME_OVER);
+    checkCall([...hands, hand], game.series.target, game.series.match_end);
     const scored = scoreHand(hand);
     // Tko miješa: the hand was dealt by the partija's dealer, and the next one is dealt by the one after them
     const dealer = isSeat(game.dealer) ? game.dealer : null;
@@ -63,8 +63,8 @@ export async function editBlokHand(viewer: Viewer, handId: number, hand: BlokHan
     const game = await lockGame(tx, found.game_id);
     await assertMayPlay(viewer, game.series, tx);
     if (game.finished_at) throw new InvalidResultError(GAME_FINISHED);
-    checkHand(hand, game.series.declarations);
-    checkCall((await gameHands(tx, game.id)).map((h) => (h.id === handId ? hand : h)), game.series.target);
+    checkHand(hand, game.series.declarations, game.series.match_end);
+    checkCall((await gameHands(tx, game.id)).map((h) => (h.id === handId ? hand : h)), game.series.target, game.series.match_end);
     await tx.blokHand.update({where: {id: handId}, data: handData(scoreHand(hand))});
     await rescore(tx, game.id);
   });
@@ -83,7 +83,7 @@ export async function finishBlokGame(viewer: Viewer, gameId: number): Promise<{w
     const game = await lockGame(tx, gameId);
     await assertMayPlay(viewer, game.series, tx);
     if (game.finished_at && game.winner) return {winner: game.winner as Side};
-    const winner = gameWinner(await gameHands(tx, gameId), game.series.target);
+    const winner = gameWinner(await gameHands(tx, gameId), game.series.target, game.series.match_end);
     if (winner == null) throw new InvalidResultError(GAME_NOT_OVER);
     await tx.blokGame.update({where: {id: gameId}, data: {winner, finished_at: new Date()}});
     return {winner};

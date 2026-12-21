@@ -5,13 +5,32 @@
 
 import type {Side} from "@/app/_lib/game/scoring";
 import type {BlokGameView} from "@/app/_interfaces/blok";
-import {addStats, blokHandError, type BlokHand, type BlokHandInput, type BlokTarget, gameScore, gameState, gameWinner, handStats, isBlokTarget, NO_STATS, type Pair, scoreHand, type SideStats} from "./rules";
+import {
+  addStats,
+  blokHandError,
+  type BlokHand,
+  type BlokHandInput,
+  type BlokTarget,
+  DEFAULT_MATCH_END,
+  gameScore,
+  gameState,
+  gameWinner,
+  handStats,
+  isBlokTarget,
+  isMatchEnd,
+  type MatchEnd,
+  NO_STATS,
+  type Pair,
+  scoreHand,
+  type SideStats,
+} from "./rules";
 import {type DealDir, DEFAULT_DEAL_DIR, firstDealer, isDealDir, isSeat, nextDealer, randomSeat, type Seat} from "./dealer";
 
 // Tko miješa (_lib/blok/dealer.ts): dealer is who deals the partija's next hand, dealers[i] who dealt hand i (null for a
 // hand saved before Tko miješa); dealDir the serija's direction. A copy from before Tko miješa reads back without them.
+// matchEnd: the serija's Kraj partije (Treseta's); a copy from before it reads back as "s ovim dosta".
 export type DeviceGame = {hands: BlokHand[]; dealers: (Seat | null)[]; dealer: Seat | null; startedAt: string; playedAt: string; finishedAt: string | null; winner: Side | null};
-export type DeviceMiVi = {v: 1; target: BlokTarget; declarations: boolean; dealDir: DealDir; createdAt: string; games: DeviceGame[]};
+export type DeviceMiVi = {v: 1; target: BlokTarget; declarations: boolean; matchEnd: MatchEnd; dealDir: DealDir; createdAt: string; games: DeviceGame[]};
 
 export const GAME_OVER = "Partija je gotova: završi je ili ispravi igru.";
 export const GAME_NOT_OVER = "Partija još nije gotova.";
@@ -21,9 +40,16 @@ export const GAME_FINISHED = "Partija je već završena.";
 const newGame = (now: string, dealer: Seat | null): DeviceGame => ({hands: [], dealers: [], dealer, startedAt: now, playedAt: now, finishedAt: null, winner: null});
 
 // a new serija: the first partija's dealer is random
-export function newMiVi(target: BlokTarget, declarations: boolean, now: Date = new Date(), dealDir: DealDir = DEFAULT_DEAL_DIR, random: () => number = Math.random): DeviceMiVi {
+export function newMiVi(
+  target: BlokTarget,
+  declarations: boolean,
+  now: Date = new Date(),
+  dealDir: DealDir = DEFAULT_DEAL_DIR,
+  random: () => number = Math.random,
+  matchEnd: MatchEnd = DEFAULT_MATCH_END
+): DeviceMiVi {
   const at = now.toISOString();
-  return {v: 1, target, declarations, dealDir, createdAt: at, games: [newGame(at, randomSeat(random))]};
+  return {v: 1, target, declarations, matchEnd, dealDir, createdAt: at, games: [newGame(at, randomSeat(random))]};
 }
 
 // the partija being played: the last one, unless it is finished
@@ -42,13 +68,13 @@ function withOpen(s: DeviceMiVi, change: (g: DeviceGame) => DeviceGame): DeviceM
 }
 
 export function addHand(s: DeviceMiVi, hand: BlokHandInput, now: Date = new Date()): DeviceMiVi {
-  const error = blokHandError(hand, s.declarations);
+  const error = blokHandError(hand, s.declarations, s.matchEnd);
   if (error) throw new Error(error);
   return withOpen(s, (g) => {
-    if (gameWinner(g.hands, s.target) != null) throw new Error(GAME_OVER);
+    if (gameWinner(g.hands, s.target, s.matchEnd) != null) throw new Error(GAME_OVER);
     const hands = [...g.hands, scoreHand(hand)];
     // a "s ovim dosta" that doesn't reach the target (or a second one) is refused, as at a league table
-    const call = gameState(hands, s.target).callError;
+    const call = gameState(hands, s.target, s.matchEnd).callError;
     if (call) throw new Error(call);
     // the partija's dealer dealt it; the one after them deals the next
     return {
@@ -68,12 +94,12 @@ export function setDealing(s: DeviceMiVi, dealer: Seat, dealDir: DealDir): Devic
 
 // a correction of the open partija's hand number `index` (0-based)
 export function editHand(s: DeviceMiVi, index: number, hand: BlokHandInput, now: Date = new Date()): DeviceMiVi {
-  const error = blokHandError(hand, s.declarations);
+  const error = blokHandError(hand, s.declarations, s.matchEnd);
   if (error) throw new Error(error);
   return withOpen(s, (g) => {
     if (index < 0 || index >= g.hands.length) throw new Error(NO_SUCH_HAND);
     const hands = g.hands.map((h, i) => (i === index ? scoreHand(hand) : h));
-    const call = gameState(hands, s.target).callError;
+    const call = gameState(hands, s.target, s.matchEnd).callError;
     if (call) throw new Error(call);
     return {...g, hands, playedAt: now.toISOString()};
   });
@@ -82,7 +108,7 @@ export function editHand(s: DeviceMiVi, index: number, hand: BlokHandInput, now:
 // Završi partiju: the open partija is won by the side its score says
 export function finishGame(s: DeviceMiVi, now: Date = new Date()): DeviceMiVi {
   return withOpen(s, (g) => {
-    const winner = gameWinner(g.hands, s.target);
+    const winner = gameWinner(g.hands, s.target, s.matchEnd);
     if (winner == null) throw new Error(GAME_NOT_OVER);
     return {...g, winner, finishedAt: now.toISOString()};
   });
@@ -108,18 +134,19 @@ export function parseDeviceMiVi(raw: unknown, random: () => number = Math.random
   if (!raw || typeof raw !== "object") return null;
   const s = raw as Partial<DeviceMiVi>;
   if (s.v !== 1 || !isBlokTarget(s.target) || typeof s.declarations !== "boolean" || typeof s.createdAt !== "string" || !Array.isArray(s.games)) return null;
+  const matchEnd = isMatchEnd(s.matchEnd) ? s.matchEnd : DEFAULT_MATCH_END;
   const games: DeviceGame[] = [];
   for (const g of s.games) {
     if (!g || typeof g !== "object" || !Array.isArray(g.hands) || typeof g.startedAt !== "string") return null;
     const hands: BlokHand[] = [];
     for (const h of g.hands as BlokHand[]) {
-      if (!isHandInput(h) || blokHandError(h, s.declarations)) return null;
+      if (!isHandInput(h) || blokHandError(h, s.declarations, matchEnd)) return null;
       hands.push(scoreHand(h));
     }
     // Treseta: a "s ovim dosta" that doesn't stand, which addHand and editHand would have refused
-    if (gameState(hands, s.target).callError) return null;
+    if (gameState(hands, s.target, matchEnd).callError) return null;
     const finishedAt = typeof g.finishedAt === "string" ? g.finishedAt : null;
-    const winner = finishedAt ? gameWinner(hands, s.target) : null;
+    const winner = finishedAt ? gameWinner(hands, s.target, matchEnd) : null;
     if (finishedAt && winner == null) return null;
     // Tko miješa: a copy from before it has no dealers; the partija being played then gets a random one
     const dealers = hands.map((_, i) => (Array.isArray(g.dealers) && isSeat(g.dealers[i]) ? g.dealers[i] : null));
@@ -129,7 +156,7 @@ export function parseDeviceMiVi(raw: unknown, random: () => number = Math.random
   // only the last partija may be unfinished
   if (games.slice(0, -1).some((g) => g.finishedAt == null)) return null;
   const dealDir = isDealDir(s.dealDir) ? s.dealDir : DEFAULT_DEAL_DIR;
-  return {v: 1, target: s.target, declarations: s.declarations, dealDir, createdAt: s.createdAt, games: games.length ? games : [newGame(s.createdAt, randomSeat(random))]};
+  return {v: 1, target: s.target, declarations: s.declarations, matchEnd, dealDir, createdAt: s.createdAt, games: games.length ? games : [newGame(s.createdAt, randomSeat(random))]};
 }
 
 const isPair = (p: unknown, item: (x: unknown) => boolean): boolean => Array.isArray(p) && p.length === 2 && p.every(item);
@@ -193,6 +220,7 @@ function viewOf(s: DeviceMiVi, game: DeviceGame, id: number): BlokGameView {
       kind: "MI_VI",
       target: s.target,
       declarations: s.declarations,
+      matchEnd: s.matchEnd,
       dealDir: s.dealDir,
       publicId: null,
       sides: [

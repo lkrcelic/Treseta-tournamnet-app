@@ -15,7 +15,7 @@ import {
   parseDeviceMiVi,
   restartGame,
 } from "@/app/_lib/blok/device";
-import type {BlokHandInput} from "@/app/_lib/blok/rules";
+import {type BlokHandInput, NO_CUSTOM_NA_PROLAZ} from "@/app/_lib/blok/rules";
 
 // A guest's Mi · Vi on the phone (Bela's answer 8): hands follow the league's rules (Treseta's: 11 a hand, zvanja 3 and
 // 4, section 10), a partija ends at the target with Završi partiju, Restart starts the partija again from 0 : 0, and a
@@ -131,4 +131,28 @@ test("Blok's row opens a guest's last finished partija as its win screen, also a
   assert.deepEqual(v.series.points, [42, 0]);
   // right after Završi partiju it is the same as the scorepad's own win screen
   assert.deepEqual(deviceResultView(finished), deviceGameView(finished));
+});
+
+// Treseta: a guest's serija keeps its Kraj partije (the user 20.12.)
+test("a guest's serija na prolaz plays one more hand at a level score, is won with more points short of a raised target, and refuses a custom hand, also as a correction; an older copy reads back as \"s ovim dosta\"", () => {
+  const mi: BlokHandInput = {gamePoints: [11, 0], zvanja: [{...NONE}, {...NONE}], custom: false, dosta: null};
+  const vi: BlokHandInput = {gamePoints: [0, 11], zvanja: [{...NONE}, {...NONE}], custom: false, dosta: null};
+  let s = newMiVi(31, false, T0, 1, Math.random, "NA_PROLAZ");
+  assert.equal(deviceGameView(s).series.matchEnd, "NA_PROLAZ");
+  const split = (a: number): BlokHandInput => ({gamePoints: [a, 11 - a], zvanja: [{...NONE}, {...NONE}], custom: false, dosta: null});
+  for (const h of [mi, vi, mi, vi, split(6), split(5)]) s = addHand(s, h, T0);
+  // 33 : 33 past 31: not over yet
+  assert.throws(() => finishGame(s, T0), new RegExp(GAME_NOT_OVER));
+  const custom: BlokHandInput = {gamePoints: [20, 5], zvanja: [{...NONE}, {...NONE}], custom: true, dosta: null};
+  assert.throws(() => addHand(s, custom, T0), new RegExp(NO_CUSTOM_NA_PROLAZ.slice(0, 20)));
+  assert.throws(() => editHand(s, 0, custom, T0), new RegExp(NO_CUSTOM_NA_PROLAZ.slice(0, 20)));
+  // 39 : 38 wins na prolaz ("s ovim dosta" the target is 41 by now, and nobody has won)
+  s = finishGame(addHand(s, split(6), T0), T0);
+  assert.equal(s.games[0].winner, 1);
+  // kept on the phone and read back the same, the win too; a copy from before Kraj partije is "s ovim dosta"
+  const back = parseDeviceMiVi(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual([back?.matchEnd, back?.games[0].winner], ["NA_PROLAZ", 1]);
+  const older: Record<string, unknown> = {...newMiVi(41, true, T0)};
+  delete older.matchEnd;
+  assert.equal(parseDeviceMiVi(older)?.matchEnd, "S_OVIM_DOSTA");
 });

@@ -4,7 +4,7 @@ import {BRAND} from "@/app/_lib/brand";
 import useIsDesktop from "@/app/_hooks/useIsDesktop";
 import {createBlokTeamAPI, getBlokLineupAPI, getBlokTeamsAPI, startTeamSeriesAPI} from "@/app/_fetchers/blok";
 import type {BlokLineupView, BlokTeamView} from "@/app/_interfaces/blok";
-import {DEFAULT_TARGET, isBlokTarget, type BlokTarget} from "@/app/_lib/blok/rules";
+import {DEFAULT_TARGET, isBlokTarget, type BlokTarget, type MatchEnd} from "@/app/_lib/blok/rules";
 import {orderOpponents} from "@/app/_lib/blok/view";
 import {authHref} from "@/app/_lib/publicPaths";
 import {TransitionLink, useTransitionRouter} from "@/app/_lib/viewTransitions";
@@ -12,7 +12,7 @@ import {color, font, shadow} from "@/app/_styles/tokens";
 import {NotRatedNote} from "@/app/_ui/blok/BlokParts";
 import {useRead} from "@/app/_ui/blok/data";
 import {BlokLineup} from "@/app/_ui/blok/Lineup";
-import {BlokSubPage, DealDirPicker, SectionTitle, TargetPicker, VersusCard, ZvanjaPicker} from "@/app/_ui/blok/Settings";
+import {BlokSubPage, DealDirPicker, MatchEndSetting, SectionTitle, SettingTitle, TargetPicker, VersusCard, ZvanjaSetting} from "@/app/_ui/blok/Settings";
 import type {DealDir} from "@/app/_lib/blok/dealer";
 import {playersLine, TeamList} from "@/app/_ui/blok/Teams";
 import {NewTeamForm, shareInvite} from "@/app/_ui/teams/NewTeamForm";
@@ -26,7 +26,7 @@ import React, {useEffect, useState} from "react";
 // Ekipe iz aplikacije (canvas BlokEkipe0–3, BlokEkipePostavke, BlokPoziv; note c3): one page, step by step, each step in
 // the address so the phone's Back goes a step back. 1 the viewer's team (several: pick; one: it starts at the
 // opponent; none: Kreiraj ekipu or Mi · Vi), 2 the opponent (Pozovi protivnike shares the Registracija link, answer
-// 38), 3 the target and zvanja (41, Sa zvanjima), 4 Tko igra ovu partiju?, then Započni igru starts a new serija
+// 38), 3 the target and zvanja (41, Sa zvanjima; Treseta: and Kraj partije, S ovim dosta), 4 Tko igra ovu partiju?, then Započni igru starts a new serija
 // from 0 : 0 (answer 34). Nova serija on a team's win screen opens step 3 with the serija's settings (answer 35).
 // Needs a login.
 
@@ -43,20 +43,23 @@ export default function BlokTeamsPage() {
   const target: BlokTarget = isBlokTarget(asked) ? asked : DEFAULT_TARGET;
   const declarations = q.get("zvanja") !== "0";
   const dealDir: DealDir = q.get("smjer") === "-1" ? -1 : 1;
+  // Kraj partije (Treseta's): kraj=prolaz, or S ovim dosta
+  const matchEnd: MatchEnd = q.get("kraj") === "prolaz" ? "NA_PROLAZ" : "S_OVIM_DOSTA";
   const {data: teams, error, reload, setData} = useRead(getBlokTeamsAPI, []);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [invited, setInvited] = useState<string | null>(null);
 
-  const href = (p: Partial<{korak: Step; ekipa1: number | null; ekipa2: number | null; do: number; zvanja: boolean; smjer: DealDir}>) => {
-    const v = {korak: step, ekipa1: mineId, ekipa2: otherId, do: target, zvanja: declarations, smjer: dealDir, ...p};
+  const href = (p: Partial<{korak: Step; ekipa1: number | null; ekipa2: number | null; do: number; zvanja: boolean; kraj: MatchEnd; smjer: DealDir}>) => {
+    const v = {korak: step, ekipa1: mineId, ekipa2: otherId, do: target, zvanja: declarations, kraj: matchEnd, smjer: dealDir, ...p};
     const params = new URLSearchParams({korak: v.korak});
     if (v.ekipa1) params.set("ekipa1", String(v.ekipa1));
     if (v.ekipa2) params.set("ekipa2", String(v.ekipa2));
     if (v.korak === "postavke" || v.korak === "igraci") {
       params.set("do", String(v.do));
       params.set("zvanja", v.zvanja ? "1" : "0");
+      if (v.kraj === "NA_PROLAZ") params.set("kraj", "prolaz");
       if (v.smjer === -1) params.set("smjer", "-1");
     }
     return `/blok/ekipe?${params}`;
@@ -169,11 +172,11 @@ export default function BlokTeamsPage() {
   } else if (step === "postavke") {
     body = (
       <>
-        <SectionTitle>Igra se do</SectionTitle>
+        <SettingTitle>Igra se do</SettingTitle>
         <TargetPicker value={target} onChange={(t) => swap({do: t})} />
-        <SectionTitle>Zvanja</SectionTitle>
-        <ZvanjaPicker declarations={declarations} onChange={(d) => swap({zvanja: d})} />
-        <SectionTitle>Smjer miješanja</SectionTitle>
+        <ZvanjaSetting declarations={declarations} onChange={(d) => swap({zvanja: d})} />
+        <MatchEndSetting value={matchEnd} onChange={(e) => swap({kraj: e})} />
+        <SettingTitle>Smjer miješanja</SettingTitle>
         <DealDirPicker value={dealDir} onChange={(d) => swap({smjer: d})} />
       </>
     );
@@ -184,7 +187,7 @@ export default function BlokTeamsPage() {
     setBusy(true);
     setActionError(null);
     try {
-      const {gameId} = await startTeamSeriesAPI({team1Id: mineId, team2Id: otherId, target, declarations, dealDir, players});
+      const {gameId} = await startTeamSeriesAPI({team1Id: mineId, team2Id: otherId, target, declarations, matchEnd, dealDir, players});
       router.replace(`/blok/partija/${gameId}`);
     } catch (e) {
       setActionError(e instanceof Error ? e.message : "Serija nije započeta.");
@@ -197,7 +200,7 @@ export default function BlokTeamsPage() {
     <BlokSubPage title="Ekipe iz aplikacije" fallback="/blok/nova" gap={12} fill={picking && (teams?.mine.length ?? 0) > 0}>
       {step !== "igraci" && (
         <>
-          <SectionTitle>Tko igra</SectionTitle>
+          <SettingTitle>Tko igra</SettingTitle>
           <VersusCard slots={slots} active={step === "moja" ? 0 : step === "protivnik" ? 1 : null} onPick={picking || step === "postavke" ? (i) => go({korak: i === 0 ? "moja" : "protivnik"}) : undefined} />
         </>
       )}

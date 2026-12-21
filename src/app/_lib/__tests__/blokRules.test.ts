@@ -13,6 +13,7 @@ import {
   gameState,
   gameWinner,
   handStats,
+  NO_CUSTOM_NA_PROLAZ,
   scoreHand,
   seriesTally,
   tallyAfterEach,
@@ -87,6 +88,30 @@ test("\"s ovim dosta\" wins with the custom hand that reaches the target, even w
   const short = gameState([...before, hand({gamePoints: [8, 0], custom: true, dosta: 1})], 41);
   assert.equal(short.winner, null);
   assert.equal(short.callError, "Ekipa koja zove „s ovim dosta” mora s tom igrom doći do 41.");
+});
+
+// Treseta: a serija's Kraj partije "na prolaz" (the user 20.12., as a tournament's: BELA_SYNC.md · Game rules)
+test("na prolaz: once a side is at the target the side with more points wins, and level at or above it plays one more hand without raising the target", () => {
+  // 44 : 0 wins as it does "s ovim dosta"
+  assert.equal(gameWinner(hands([11, 0], [11, 0], [11, 0], [11, 0]), 41, "NA_PROLAZ"), 1);
+  // 44 : 44, level past 41: no winner and still 41, one more hand
+  const level = hands([11, 0], [11, 0], [0, 11], [0, 11], [11, 0], [11, 0], [0, 11], [0, 11]);
+  const at = gameState(level, 41, "NA_PROLAZ");
+  assert.deepEqual([at.score, at.target, at.winner, at.levelAtTarget], [[44, 44], 41, null, true]);
+  // that hand decides it: 50 : 49 is side 1's, though 51 isn't reached ("s ovim dosta" it plays on to 51)
+  const next = [...level, hand({gamePoints: [6, 5]})];
+  assert.deepEqual([gameState(next, 41, "NA_PROLAZ").winner, gameState(next, 41, "NA_PROLAZ").levelAtTarget], [1, false]);
+  assert.equal(gameWinner(next, 41), null);
+  // "s ovim dosta" has no such flag
+  assert.equal(gameState(level, 41).levelAtTarget, false);
+});
+
+test("na prolaz has no custom hand and no \"s ovim dosta\": Kaput (11 : 0) is a normal hand", () => {
+  assert.equal(blokHandError(hand({gamePoints: [12, 3], custom: true}), true, "NA_PROLAZ"), NO_CUSTOM_NA_PROLAZ);
+  assert.equal(blokHandError(hand({gamePoints: [11, 0]}), true, "NA_PROLAZ"), null);
+  const before = hands([11, 0], [11, 0], [8, 3], [0, 11], [0, 11], [0, 11]);
+  assert.deepEqual(dostaSides(before, hand({gamePoints: [11, 0], custom: true}), 41, "NA_PROLAZ"), []);
+  assert.deepEqual(dostaSides(before, hand({gamePoints: [11, 0], custom: true}), 41), [1]);
 });
 
 test("the sides that may call \"s ovim dosta\" on a custom hand are those it takes to the target", () => {

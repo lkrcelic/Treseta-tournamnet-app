@@ -381,7 +381,8 @@ export function ZvanjaButtons({
 // Step 3: the keypad for the picked team's points. onStiglja: the Štiglja key (left out on Ručni unos, which keeps
 // its place empty); keysOff: the digits are off (after Štiglja)
 // compact: for a screen that holds the whole hand (Trešeta blok's Upis igre): BLOK_KEY's keys, and the keypad takes the
-// height its screen gives it, its four rows alike (Bela's DECISIONS 140). onCustom (Treseta): the
+// height its screen gives it, its four rows alike (Bela's DECISIONS 140). onKaput (Treseta, a blok serija "na prolaz"):
+// the Kaput key in Ručno's place, 11 : 0 to the picked side, as at a tournament table "na prolaz". onCustom (Treseta): the
 // Ručno key in Štiglja's place, pressed while the hand is a custom one (custom).
 export function PointsKeypad({
   onDigit,
@@ -389,6 +390,7 @@ export function PointsKeypad({
   stiglja = false,
   onCustom,
   custom = false,
+  onKaput,
   onClear,
   keysOff = false,
   compact = false,
@@ -398,6 +400,7 @@ export function PointsKeypad({
   stiglja?: boolean;
   onCustom?: () => void;
   custom?: boolean;
+  onKaput?: () => void;
   onClear: () => void;
   keysOff?: boolean;
   compact?: boolean;
@@ -435,6 +438,16 @@ export function PointsKeypad({
             sx={{...key, background: color.cream, color: color.navy, fontFamily: font.body, fontSize: 17, ...(compact && BLOK_WORD), boxShadow: "none"}}
           >
             Štiglja
+          </Box>
+        ) : onKaput ? (
+          <Box
+            component="button"
+            type="button"
+            onClick={onKaput}
+            aria-label="Kaput: 11 : 0"
+            sx={{...key, background: color.cream, color: color.navy, fontFamily: font.body, fontSize: 17, ...(compact && BLOK_WORD), boxShadow: "none"}}
+          >
+            Kaput
           </Box>
         ) : onCustom ? (
           <Box
