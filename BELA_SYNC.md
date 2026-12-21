@@ -535,6 +535,15 @@ natjecanja once it has its date and time; its place isn't needed) came over by h
 word, so it could deploy that day (IV. Trešeta Liga has no place set, so none of its nights showed). It is here as
 `c013e5d5` with `(cherry picked from commit 170ee09a)`, the same as Bela's but for `DECISIONS.md`, which isn't copied;
 the next sync skips it. Nothing stays Treseta's.
+
+### The team's name on Početna's blue card, ahead of the sync (21 Dec 2026)
+
+Bela's `eb435ab7` (the team's name on Početna's blue card, league and tournament, opens the team's page; a tap on it
+no longer opens the tournament) came over by hand on 21 Dec 2026, on the user's word, so it could deploy that day
+with Bela. It is here as `766d0bec` with `(cherry picked from commit eb435ab7)`, the same as Bela's but for
+`CHANGELOG.md`, which isn't copied. It also brought `src/app/_ui/teams/TeamNameLink.tsx` as it is in Bela (from Bela's
+`3fe9563b`, not synced yet), since the card uses it; when the sync reaches `3fe9563b` the file is already the same.
+The next sync skips `eb435ab7`. Nothing stays Treseta's.
 ### Turniri
 
 Treseta has Bela's one-day tournaments since 10 Nov 2026, which reverses the decision of 26 Oct 2026. The whole of
@@ -732,3 +741,4 @@ The nightly sync adds a row when it brings something over or stops.
 | 20 Dec 2026 | `c06f2cbe..edecf302` (38; 26 with changes) | Nightly run: 12 of Bela's master merges came up empty (their development side was here); 23 came over (most adapted: conference dots on the season table, Treseta's hands, places and 41 in the Švicarac + playoff tables, tests and generator), `55ddcebc` and `71e63496` empty (`CHANGELOG.md` only), `accb3a9f` skipped (Playwright on Bela's `helpers/turnir.ts`, to be ported, as are `c3-turnir-do-finala` and `c3-playoff-nedolazak`). 2 migrations as Bela's SQL (`20261217120000_knjiga_zalbi`, `20261217180000_tournament_stages`), tested on a fresh local database only. The db tests, run by hand afterwards, needed Treseta's numbers in `standings` and margins that never tie in `tournamentStages`; then 276 pass with the known todo #116 (Treseta's own tests of the stage tables' 51 and "na prolaz" and of a playoff no-show added). Playwright then run on bela-sync: the whole suite 1282 passed, 2 failed: c7-kolo-ekran's known full-screen resize in the headless browser, and nav-zajednica's Karta, which the two Švicarac + playoff tournaments at Pitanik broke; moved to Dubrava, the navigacija, C3, K, L, žalbe and profil specs pass (132), seed:verify 17/17 |
 | 20 Dec 2026 | `28393295`, `c881c365`, `8bdc2ac5`, `70869594`, `e23edcdc` (5, ahead of the sync) | Tko miješa in Blok, by hand on the user's word (Tko miješa, ahead of the sync): Last synced stays `edecf302`. npm test 1192, tsc clean, test:db:local 283 pass with the known todo #116, Playwright tests/blok, b-dozvole and navigacija 307 passed, blok-mijesa --repeat-each=5 10/10 |
 | 21 Dec 2026 | `170ee09a` (1, ahead of the sync) | A league night without its place, by hand on the user's word (A league night without its place, ahead of the sync): Last synced stays `edecf302`. npm test 1197, tsc clean |
+| 21 Dec 2026 | `eb435ab7` (1, ahead of the sync) | The team's name on Početna's blue card, by hand on the user's word (The team's name on Početna's blue card, ahead of the sync): here as `766d0bec`. Last synced stays `edecf302` |
