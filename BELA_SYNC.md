@@ -528,6 +528,13 @@ Tested by `blokRules`, `blokEntry`, `blokDevice`, `blokView`, `blokRequests` (Kr
 own; `wholeNumbers` only carries the field), `db/blok.test.ts` › a serija "na prolaz" keeps its Kraj partije …, and `e2e/tests/blok/blok-kraj-partije.spec.ts`
 (Treseta only).
 
+### A league night without its place, ahead of the sync (21 Dec 2026)
+
+Bela's `170ee09a` (Bela's DECISIONS 223: a coming league night is in Natjecanja · Sljedeće and Početna's Sljedeća
+natjecanja once it has its date and time; its place isn't needed) came over by hand on 21 Dec 2026, on the user's
+word, so it could deploy that day (IV. Trešeta Liga has no place set, so none of its nights showed). It is here as
+`c013e5d5` with `(cherry picked from commit 170ee09a)`, the same as Bela's but for `DECISIONS.md`, which isn't copied;
+the next sync skips it. Nothing stays Treseta's.
 ### Turniri
 
 Treseta has Bela's one-day tournaments since 10 Nov 2026, which reverses the decision of 26 Oct 2026. The whole of
@@ -724,3 +731,4 @@ The nightly sync adds a row when it brings something over or stops.
 | 20 Dec 2026 | `a50ad6ac..c06f2cbe` (45) | Phase 5 of the redesign, by hand: 31 came over (most adapted: no league bans, Treseta's conference dots and Samo unutar konferencija in Bela's new Novo kolo, the night's Broj kola at both places, Treseta's targets and hands in the tests), 14 skipped (`CHANGELOG.md` only, Bela's routines, `afaa9bcc`, `4f61e3bb`); five migrations as Bela's SQL. Checks: npm test, ESLint, tsc, next build, db tests, a fresh database with every migration and no drift, the seed, Playwright (1205 green; red: Bela's known #100 and blok-instalacija, not yet looked at); no click-through yet |
 | 20 Dec 2026 | `c06f2cbe..edecf302` (38; 26 with changes) | Nightly run: 12 of Bela's master merges came up empty (their development side was here); 23 came over (most adapted: conference dots on the season table, Treseta's hands, places and 41 in the Švicarac + playoff tables, tests and generator), `55ddcebc` and `71e63496` empty (`CHANGELOG.md` only), `accb3a9f` skipped (Playwright on Bela's `helpers/turnir.ts`, to be ported, as are `c3-turnir-do-finala` and `c3-playoff-nedolazak`). 2 migrations as Bela's SQL (`20261217120000_knjiga_zalbi`, `20261217180000_tournament_stages`), tested on a fresh local database only. The db tests, run by hand afterwards, needed Treseta's numbers in `standings` and margins that never tie in `tournamentStages`; then 276 pass with the known todo #116 (Treseta's own tests of the stage tables' 51 and "na prolaz" and of a playoff no-show added). Playwright then run on bela-sync: the whole suite 1282 passed, 2 failed: c7-kolo-ekran's known full-screen resize in the headless browser, and nav-zajednica's Karta, which the two Švicarac + playoff tournaments at Pitanik broke; moved to Dubrava, the navigacija, C3, K, L, žalbe and profil specs pass (132), seed:verify 17/17 |
 | 20 Dec 2026 | `28393295`, `c881c365`, `8bdc2ac5`, `70869594`, `e23edcdc` (5, ahead of the sync) | Tko miješa in Blok, by hand on the user's word (Tko miješa, ahead of the sync): Last synced stays `edecf302`. npm test 1192, tsc clean, test:db:local 283 pass with the known todo #116, Playwright tests/blok, b-dozvole and navigacija 307 passed, blok-mijesa --repeat-each=5 10/10 |
+| 21 Dec 2026 | `170ee09a` (1, ahead of the sync) | A league night without its place, by hand on the user's word (A league night without its place, ahead of the sync): Last synced stays `edecf302`. npm test 1197, tsc clean |
