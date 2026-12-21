@@ -230,7 +230,7 @@ function Cards({items, today, night, onLeagueChanged, onTournamentChanged}: {ite
 // ---------- Sljedeća natjecanja ----------
 
 // Under the cards (answers 30, 33): tournaments with open sign-ups the player isn't in (Prijavi) and every coming night
-// with its time and place of the leagues the player isn't in, nearest first, three at most. A league's row opens its standings for now: there is no
+// with its time (its place too, if it has one; DECISIONS 223) of the leagues the player isn't in, nearest first, three at most. A league's row opens its standings for now: there is no
 // league sign-up yet (answer 21; TEMPORARY until the league sign-up flow is designed). Sva opens Natjecanja.
 function NextList({tournaments, mineLeagues, today, night}: {tournaments: TournamentCard[]; mineLeagues: number[]; today: string; night: string}) {
   const leagues = useLeagues();

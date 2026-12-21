@@ -148,13 +148,16 @@ test("Sljedeća natjecanja: open tournaments the player isn't in (one being play
   assert.equal(nextCompetitions({today: TODAY, tournaments: [], otherLeagues: [{league_id: 9, nights: [night("2026-12-04"), night("2026-12-11")]}, {league_id: 11, nights: [night("2026-12-05")]}]}).length, 3);
 });
 
-test("a league night without its time or its place isn't in Sljedeća natjecanja (answer 33)", () => {
+test("a league night without its time isn't in Sljedeća natjecanja; one without its place is (DECISIONS 223)", () => {
   const list = nextCompetitions({
     today: TODAY,
     tournaments: [],
     otherLeagues: [{league_id: 9, nights: [night("2026-11-29", null), night("2026-11-30", "19:30", false), night("2026-12-01")]}],
   });
-  assert.deepEqual(list, [{kind: "league", league_id: 9, night: "2026-12-01"}]);
+  assert.deepEqual(list, [
+    {kind: "league", league_id: 9, night: "2026-11-30"},
+    {kind: "league", league_id: 9, night: "2026-12-01"},
+  ]);
 });
 
 test("a league night played at the league's usual time and place counts as having both (its row's time and place, not its own overrides)", () => {

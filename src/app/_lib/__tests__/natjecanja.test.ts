@@ -34,10 +34,10 @@ test("a tournament is in Sljedeće before it starts, in Uživo while played, in 
   assert.equal(tabOfTournament({phase: "upcoming", date: "2026-11-27"}, TODAY), null);
 });
 
-test("a league night is in Sljedeće with its time and place, in Uživo tonight once a Kolo is out, in Završeno once played (answer 22)", () => {
+test("a league night is in Sljedeće with its time, with or without its place (DECISIONS 223), in Uživo tonight once a Kolo is out, in Završeno once played (answer 22)", () => {
   assert.equal(tabOfNight(night("2026-12-02"), TODAY), "sljedece");
   assert.equal(tabOfNight(night("2026-12-02", {time: null}), TODAY), null);
-  assert.equal(tabOfNight(night("2026-12-02", {place: null}), TODAY), null);
+  assert.equal(tabOfNight(night("2026-12-02", {place: null}), TODAY), "sljedece");
   // tonight before its first Kolo is still to come; with a Kolo out it is played
   assert.equal(tabOfNight(night(TODAY), TODAY), "sljedece");
   assert.equal(tabOfNight(night(TODAY, {rounds: 2}), TODAY), "uzivo");

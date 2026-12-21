@@ -216,12 +216,12 @@ export function nightPlace(row: {date: string; place: {name: string} | null}, mi
 
 // A league night: Uživo tonight once a Kolo is out, until it is played out (every place its Broj kola, the user 29.11.,
 // as a tournament leaves when its last Kolo is played) or 08:00 comes; Završeno once played out or past and played;
-// Sljedeće when it is still to come and has its time and its place (answer 22; tonight before its first Kolo too). A
-// past night without a Kolo, or a coming one without a time or a place, is in none.
+// Sljedeće when it is still to come and has its time, with or without its place (DECISIONS 223; tonight before its
+// first Kolo too). A past night without a Kolo, or a coming one without a time, is in none.
 export function tabOfNight(n: NatNight, night: string): NatTab | null {
   if (n.date === night && n.rounds > 0) return n.over ? "zavrseno" : "uzivo";
   if (n.date < night) return n.rounds > 0 ? "zavrseno" : null;
-  return n.time && n.place ? "sljedece" : null;
+  return n.time ? "sljedece" : null;
 }
 
 function tournamentSub(t: NatTournament, where: NatTab): string {

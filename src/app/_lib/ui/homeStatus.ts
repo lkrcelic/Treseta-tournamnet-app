@@ -122,8 +122,9 @@ export function nextCompetitions(input: {
     .map((t) => ({kind: "tournament", id: t.id, date: t.date}));
   const nights: NextCompetition[] = [];
   for (const l of otherLeagues) {
-    // tonight's night once its first Kolo is out is played (Natjecanja · Uživo), not coming
-    for (const n of l.nights) if (n.date >= night && n.time && n.place && !(n.date === night && n.played)) nights.push({kind: "league", league_id: l.league_id, night: n.date});
+    // tonight's night once its first Kolo is out is played (Natjecanja · Uživo), not coming; a night needs its time,
+    // not its place (DECISIONS 223)
+    for (const n of l.nights) if (n.date >= night && n.time && !(n.date === night && n.played)) nights.push({kind: "league", league_id: l.league_id, night: n.date});
   }
   const date = (c: NextCompetition) => (c.kind === "tournament" ? c.date : c.night);
   return [...open, ...nights].sort((a, b) => date(a).localeCompare(date(b))).slice(0, max);
