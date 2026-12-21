@@ -544,6 +544,14 @@ with Bela. It is here as `766d0bec` with `(cherry picked from commit eb435ab7)`,
 `CHANGELOG.md`, which isn't copied. It also brought `src/app/_ui/teams/TeamNameLink.tsx` as it is in Bela (from Bela's
 `3fe9563b`, not synced yet), since the card uses it; when the sync reaches `3fe9563b` the file is already the same.
 The next sync skips `eb435ab7`. Nothing stays Treseta's.
+
+### An empty Sljedeća natjecanja, ahead of the sync (21 Dec 2026)
+
+Bela's `3bc3fab0` (Bela's DECISIONS 225: with nothing to list, Početna's Sljedeća natjecanja keeps its title and Sva
+over a card with the trophy, "Nema nadolazećih natjecanja" · "Ni jednog na koje nisi prijavljen.") came over by hand
+on 21 Dec 2026, on the user's word. It is here as `6b6cdab0` with `(cherry picked from commit 3bc3fab0)`, the same as
+Bela's but for `DECISIONS.md`, which isn't copied, and `e2e/FLOWS.md`, whose new line is in Treseta's wording (a
+`tests/` path); the next sync skips it. Nothing stays Treseta's.
 ### Turniri
 
 Treseta has Bela's one-day tournaments since 10 Nov 2026, which reverses the decision of 26 Oct 2026. The whole of
@@ -742,3 +750,4 @@ The nightly sync adds a row when it brings something over or stops.
 | 20 Dec 2026 | `28393295`, `c881c365`, `8bdc2ac5`, `70869594`, `e23edcdc` (5, ahead of the sync) | Tko miješa in Blok, by hand on the user's word (Tko miješa, ahead of the sync): Last synced stays `edecf302`. npm test 1192, tsc clean, test:db:local 283 pass with the known todo #116, Playwright tests/blok, b-dozvole and navigacija 307 passed, blok-mijesa --repeat-each=5 10/10 |
 | 21 Dec 2026 | `170ee09a` (1, ahead of the sync) | A league night without its place, by hand on the user's word (A league night without its place, ahead of the sync): Last synced stays `edecf302`. npm test 1197, tsc clean |
 | 21 Dec 2026 | `eb435ab7` (1, ahead of the sync) | The team's name on Početna's blue card, by hand on the user's word (The team's name on Početna's blue card, ahead of the sync): here as `766d0bec`. Last synced stays `edecf302` |
+| 21 Dec 2026 | `3bc3fab0` (1, ahead of the sync) | An empty Sljedeća natjecanja, by hand on the user's word (An empty Sljedeća natjecanja, ahead of the sync): Last synced stays `edecf302`. npm test 1198, tsc clean, Playwright nav-pocetna 5/5 and the new test --repeat-each=5 on this checkout's build (`E2E_APP_DIR`) |
