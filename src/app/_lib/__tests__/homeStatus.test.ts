@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {homeState, nextCompetitions, nightForList, readsEvery30s, type HomeLeague, type HomeTournament} from "@/app/_lib/ui/homeStatus";
+import {homeState, nextCompetitions, nextListSettled, nightForList, readsEvery30s, type HomeLeague, type HomeTournament} from "@/app/_lib/ui/homeStatus";
 
 // Početna's three statuses on the phone (REDESIGN_PLAN.md package 2): nothing signed up, signed up, being played; and
 // the "Sljedeća natjecanja" list under the cards
@@ -207,4 +207,15 @@ test("Početna reads everything again every 30 s while a competition is played o
   // cards for other days, and no cards at all
   assert.equal(readsEvery30s({status: 2, cards: [{kind: "league", league: league(), night: "2026-12-02"}, {kind: "tournament", tournament: tournament()}]}, TODAY, TODAY), false);
   assert.equal(readsEvery30s({status: 1, cards: []}, TODAY, TODAY), false);
+});
+
+test("Sljedeća natjecanja says it has nothing only once the leagues and every listed league's nights are read; nights that didn't load count as none", () => {
+  // the league list not in yet
+  assert.equal(nextListSettled(false, [], {}), false);
+  // a league's nights still coming
+  assert.equal(nextListSettled(true, [4, 9], {4: []}), false);
+  // every league's nights in, one of them failed (read as [])
+  assert.equal(nextListSettled(true, [4, 9], {4: [{}], 9: []}), true);
+  // no other league at all
+  assert.equal(nextListSettled(true, [], {}), true);
 });

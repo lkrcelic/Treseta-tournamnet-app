@@ -1,7 +1,7 @@
 "use client";
 
 import {getLeagueNightsAPI} from "@/app/_fetchers/league/nights";
-import useLeagues from "@/app/_hooks/useLeagues";
+import {useLeagueList} from "@/app/_hooks/useLeagues";
 import useMySchedule from "@/app/_hooks/useMySchedule";
 import useOpenTable from "@/app/_hooks/useOpenTable";
 import useEvery from "@/app/_hooks/useEvery";
@@ -11,8 +11,9 @@ import type {LeagueNightRow} from "@/app/_interfaces/league";
 import type {TournamentCard} from "@/app/_interfaces/tournament";
 import {leagueDateString, leagueNightString} from "@/app/_lib/dates";
 import {dateTile, nightLabel} from "@/app/_lib/nights";
-import {homeState, nextCompetitions, nightForList, readsEvery30s, type HomeItem, type NextCompetition} from "@/app/_lib/ui/homeStatus";
+import {homeState, nextCompetitions, nextListSettled, nightForList, readsEvery30s, type HomeItem, type NextCompetition} from "@/app/_lib/ui/homeStatus";
 import {TransitionLink} from "@/app/_lib/viewTransitions";
+import {QuietCard} from "@/app/_ui/home/TonightCards";
 import useAuthStore from "@/app/_store/authStore";
 import {color, font, shadow, tint} from "@/app/_styles/tokens";
 import {LeagueBlueCard, TournamentBlueCard} from "@/app/_ui/home/BlueCard";
@@ -231,13 +232,15 @@ function Cards({items, today, night, onLeagueChanged, onTournamentChanged}: {ite
 
 // Under the cards (answers 30, 33): tournaments with open sign-ups the player isn't in (Prijavi) and every coming night
 // with its time (its place too, if it has one; DECISIONS 223) of the leagues the player isn't in, nearest first, three at most. A league's row opens its standings for now: there is no
-// league sign-up yet (answer 21; TEMPORARY until the league sign-up flow is designed). Sva opens Natjecanja.
+// league sign-up yet (answer 21; TEMPORARY until the league sign-up flow is designed). Sva opens Natjecanja. With
+// nothing to list the section stays, its title and Sva over a QuietCard "Nema nadolazećih natjecanja" (the user, 21.12.),
+// that card once the leagues and their nights have been read, so it doesn't show before the rows come in.
 function NextList({tournaments, mineLeagues, today, night}: {tournaments: TournamentCard[]; mineLeagues: number[]; today: string; night: string}) {
-  const leagues = useLeagues();
+  const {leagues: leagueList, error: leaguesError} = useLeagueList();
   // a league whose last night is past has nothing to list
   const others = useMemo(
-    () => leagues.filter((l) => !mineLeagues.includes(l.id) && !(l.lastNight && l.lastNight < night)).map((l) => ({league_id: l.id, league_name: l.name})),
-    [leagues, mineLeagues, night],
+    () => (leagueList ?? []).filter((l) => !mineLeagues.includes(l.id) && !(l.lastNight && l.lastNight < night)).map((l) => ({league_id: l.id, league_name: l.name})),
+    [leagueList, mineLeagues, night],
   );
   const nights = useOtherNights(others.map((l) => l.league_id));
   const list = nextCompetitions({
@@ -246,7 +249,8 @@ function NextList({tournaments, mineLeagues, today, night}: {tournaments: Tourna
     tournaments,
     otherLeagues: others.map((l) => ({league_id: l.league_id, nights: (nights[l.league_id] ?? []).map(nightForList)})),
   });
-  if (list.length === 0) return null;
+  const settled = nextListSettled(leagueList != null || leaguesError, others.map((l) => l.league_id), nights);
+  if (list.length === 0 && !settled) return null;
   return (
     <Box component="section" aria-labelledby="home-next" sx={{flex: "none", display: "flex", flexDirection: "column", gap: "10px", mt: "4px"}}>
       <Box sx={{display: "flex", justifyContent: "space-between", alignItems: "baseline", px: "4px"}}>
@@ -255,12 +259,16 @@ function NextList({tournaments, mineLeagues, today, night}: {tournaments: Tourna
           Sva
         </Box>
       </Box>
-      <Card component="ul" sx={{listStyle: "none", m: 0, p: 0, overflow: "hidden"}}>
-        {list.map((c) => {
-          const row = rowOf(c, tournaments, others, nights);
-          return row && <NextRow key={c.kind === "tournament" ? `t${c.id}` : `l${c.league_id}-${c.night}`} {...row} />;
-        })}
-      </Card>
+      {list.length === 0 ? (
+        <QuietCard icon={<EmojiEventsRoundedIcon />} title="Nema nadolazećih natjecanja" text="Ni jednog na koje nisi prijavljen." />
+      ) : (
+        <Card component="ul" sx={{listStyle: "none", m: 0, p: 0, overflow: "hidden"}}>
+          {list.map((c) => {
+            const row = rowOf(c, tournaments, others, nights);
+            return row && <NextRow key={c.kind === "tournament" ? `t${c.id}` : `l${c.league_id}-${c.night}`} {...row} />;
+          })}
+        </Card>
+      )}
     </Box>
   );
 }
@@ -329,7 +337,8 @@ function useOtherNights(ids: number[]): Record<number, LeagueNightRow[]> {
     for (const id of key ? key.split(",").map(Number) : []) {
       getLeagueNightsAPI(id)
         .then((rows) => !cancelled && setNights((n) => ({...n, [id]: rows})))
-        .catch(() => undefined);
+        // a league whose nights didn't load lists none (and the list counts it as read)
+        .catch(() => !cancelled && setNights((n) => ({...n, [id]: []})));
     }
     return () => {
       cancelled = true;

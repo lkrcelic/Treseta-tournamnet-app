@@ -130,6 +130,13 @@ export function nextCompetitions(input: {
   return [...open, ...nights].sort((a, b) => date(a).localeCompare(date(b))).slice(0, max);
 }
 
+// Whether Sljedeća natjecanja has read all it lists, so an empty list says "Nema nadolazećih natjecanja"
+// (the user, 21.12.) and not before the rows come in: the league list is in (or didn't load), and the nights of every
+// league it lists are in; a league whose nights didn't load counts as read with none (nightsOf has [] for it)
+export function nextListSettled(leaguesLoaded: boolean, leagueIds: number[], nightsOf: Record<number, unknown[] | undefined>): boolean {
+  return leaguesLoaded && leagueIds.every((id) => nightsOf[id] !== undefined);
+}
+
 // Whether Početna reads everything again every 30 s (the tournaments, the leagues' evenings, the player's tables; #85):
 // while a competition is played (status 3), or on the day of one of the player's cards (a league's night tonight,
 // until 08:00, or a tournament today), so a Kolo published meanwhile turns it to status 3 and brings its table up; on

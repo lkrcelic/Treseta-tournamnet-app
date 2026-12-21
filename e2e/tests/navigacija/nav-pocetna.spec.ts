@@ -74,6 +74,22 @@ test("gostova Početna je stanje 1: Trešeta blok, Natjecanja i sljedeća natjec
   await expect(page).toHaveURL(/\/blok$/);
 });
 
+test("kad nema nijednog sljedećeg natjecanja, Sljedeća natjecanja ostaje s naslovom, Sva i karticom Nema nadolazećih natjecanja", async ({as, healthy}) => {
+  const page = await as("guest");
+  // no tournament and no league: nothing to list (the seed always has some, so the two lists are answered empty)
+  await page.route((url) => url.pathname === "/api/tournaments" || url.pathname === "/api/leagues", (route) => route.fulfill({json: []}));
+  await page.goto("/");
+  const next = page.getByRole("region", {name: "Sljedeća natjecanja"});
+  await expect(next).toBeVisible();
+  const empty = next.getByRole("region", {name: "Nema nadolazećih natjecanja"});
+  await expect(empty).toBeVisible();
+  await expect(empty).toContainText("Ni jednog na koje nisi prijavljen.");
+  await expect(next.getByRole("listitem")).toHaveCount(0);
+  await healthy(page);
+  await next.getByRole("link", {name: "Sva"}).click();
+  await expect(page).toHaveURL(/\/natjecanja$/);
+});
+
 // the calendar day and the minute of the day in Zagreb
 function zagrebNow(): {date: string; minute: number} {
   const parts = new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Zagreb", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(new Date());
