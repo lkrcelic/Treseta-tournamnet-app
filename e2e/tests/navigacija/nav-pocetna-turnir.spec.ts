@@ -25,7 +25,7 @@ const cardOf = (page: Page, title: string, name: string) =>
 
 const placeWithMap = (db: Db) => db.location.findFirstOrThrow({where: {url: {startsWith: "https://"}}, orderBy: {location_id: "asc"}});
 
-test("turnir koji dolazi: datum, ekipa s Prijavljeni, mjesto s Okupljanjem i Otvori u kartama, Pozovi ekipu bez Potvrde dolaska, a kartica otvara turnir", async ({as, db, admin, tournaments, healthy}) => {
+test("turnir koji dolazi: datum, ekipa s Prijavljeni, mjesto s Okupljanjem i Otvori u kartama, Pozovi ekipu bez Potvrde dolaska, a kartica otvara turnir, osim imena ekipe koje otvara ekipu", async ({as, db, admin, tournaments, healthy}) => {
   const [team] = await teamsInNoLeague(db, 1);
   const place = await placeWithMap(db);
   const t = await tournaments.make({name: "Kup na Početnoj", date: day(5), location_id: place.location_id});
@@ -65,6 +65,12 @@ test("turnir koji dolazi: datum, ekipa s Prijavljeni, mjesto s Okupljanjem i Otv
   // a tap anywhere else on the card opens the tournament too
   await card.getByText("Prijavljeni", {exact: true}).click();
   await expect(page).toHaveURL(new RegExp(`/turniri/${t.id}$`));
+
+  // but the team's name opens the team's page, not the tournament
+  await page.goto("/");
+  await card.getByRole("link", {name: team.name, exact: true}).click();
+  await expect(page).toHaveURL(new RegExp(`/teams/${team.id}$`));
+  await expect(page.getByRole("heading", {name: team.name, level: 1})).toBeVisible();
 });
 
 test("turnir na listi čekanja: kartica kaže Lista čekanja i pokazuje lokaciju kao i inače", async ({as, db, admin, tournaments, healthy}) => {

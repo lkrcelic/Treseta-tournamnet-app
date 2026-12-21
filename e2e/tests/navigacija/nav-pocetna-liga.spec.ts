@@ -241,7 +241,7 @@ test("liga na Početnoj nakon zadnjeg kola: Kraj večeri s brojkama ekipe, promj
 // Before the day the league's card is Sljedeća večer, the only league card with a date (canvas Plave kartice, DECISIONS
 // 136), and the date opens that league's Raspored (answer 29). C1's league has only tonight's night, so the test moves
 // it to next week (its teams move with it) and back.
-test("liga na Početnoj prije svoje večeri: kartica Sljedeća večer s datumom koji otvara Raspored lige", async ({as, db, night, healthy}) => {
+test("liga na Početnoj prije svoje večeri: kartica Sljedeća večer s datumom koji otvara Raspored lige i imenom ekipe koje otvara ekipu", async ({as, db, night, healthy}) => {
   const {home, phone} = await pickTeams(db, night.league.id);
   const tonight = new Date(`${night.night}T00:00:00.000Z`);
   const nextWeek = new Date(tonight.getTime() + 7 * 86_400_000);
@@ -252,6 +252,8 @@ test("liga na Početnoj prije svoje večeri: kartica Sljedeća večer s datumom 
     await page.goto("/");
     const card = page.getByRole("region", {name: "Tvoja natjecanja"}).getByRole("region", {name: "Sljedeća večer"}).filter({hasText: night.league.name});
     await expect(card).toContainText(home.name);
+    // the team's name opens the team's page
+    await expect(card.getByRole("link", {name: home.name, exact: true})).toHaveAttribute("href", `/teams/${home.id}`);
     const date = card.getByRole("link", {name: /^Raspored, /});
     await expect(date).toContainText(nightLabel(nextWeek.toISOString().slice(0, 10)));
     await healthy(page);
