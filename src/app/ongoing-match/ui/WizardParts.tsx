@@ -213,11 +213,27 @@ export function TeamValueBoxes({
 export const SHORT = "@media (max-height: 750px)";
 export const SHORTER = "@media (max-height: 600px)";
 
+// Trešeta blok's Upis igre (Treseta's canvas "Upis igre: zvanja u redu tipki", the user 20.12.): the keypad's keys and
+// the zvanja row's (3 · 4 · Obriši zvanja) are alike: at least 52 px high (40, 35 on short screens), as high as the room
+// makes them (the rows share it alike), 16 px corners, a 30 px digit (26, 24), and 10 px between them (8, 6).
+const BLOK_KEY = {minHeight: 52, lineHeight: 1, fontSize: 30, [SHORT]: {minHeight: 40, fontSize: 26}, [SHORTER]: {minHeight: 35, fontSize: 24}} as const;
+const BLOK_GAP = {gap: "10px", [SHORT]: {gap: "8px"}, [SHORTER]: {gap: "6px"}} as const;
+// the word keys among them (Ručno, Obriši zvanja): the same key with a 17 px word (15, 14)
+const BLOK_WORD = {
+  ...BLOK_KEY,
+  fontFamily: font.body,
+  fontSize: 17,
+  fontWeight: 600,
+  [SHORT]: {...BLOK_KEY[SHORT], fontSize: 15},
+  [SHORTER]: {...BLOK_KEY[SHORTER], fontSize: 14},
+} as const;
+
 // The zvanja step: 3 and 4 side by side for the team picked above, each click one zvanje, with how many of each (in
 // the team's colour), and Obriši zvanja across the width under them. canAdd: whether one more of a value is still possible (the button is off otherwise, so a
 // hand the cards can't make isn't clicked together). compact: the row above the keypad in the desktop panels (the
-// players' and the admin's), lower and without the line under each value. blok: compact keys as Trešeta blok's Upis igre
-// draws them (Bela's), lower still on short screens (SHORT, SHORTER), on the page's paper.
+// players' and the admin's), lower and without the line under each value. blok: Trešeta blok's Upis igre, on the
+// page's paper: 3 · 4 · Obriši zvanja in one row of keys like the keypad's (BLOK_KEY), Obriši zvanja outlined like its X,
+// the row as high as a row of the keypad (it grows with the room as one).
 export function ZvanjaButtons({
   label,
   counts,
@@ -238,25 +254,27 @@ export function ZvanjaButtons({
   blok?: boolean;
 }) {
   const height = blok
-    ? {height: 50, [SHORT]: {height: 40}, [SHORTER]: {height: 32}}
+    ? {height: "auto", ...BLOK_KEY}
     : compact
       ? {height: 48, [SHORT_WINDOW]: {height: 40}}
       : {height: 84};
   const clearHeight = blok
-    ? {height: 40, [SHORT]: {height: 34}, [SHORTER]: {height: 28, fontSize: 13}}
+    ? {height: "auto", ...BLOK_WORD}
     : compact
       ? {height: 40, [SHORT_WINDOW]: {height: 34}}
       : {height: 56};
-  const radius = compact ? "14px" : "20px";
+  const radius = blok ? "16px" : compact ? "14px" : "20px";
   const badge = compact ? 24 : 28;
   return (
     <Box
       role="group"
       aria-label={label}
       sx={
-        compact
-          ? {display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "8px", ...(blok ? {[SHORT]: {gap: "6px"}, [SHORTER]: {gap: "4px"}} : {[SHORT_WINDOW]: {gap: "6px"}})}
-          : {flex: 1, display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "12px", alignContent: "center", py: "16px"}
+        blok
+          ? {flex: "1 0 auto", display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gridAutoRows: "1fr", ...BLOK_GAP}
+          : compact
+            ? {display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "8px", [SHORT_WINDOW]: {gap: "6px"}}
+            : {flex: 1, display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "12px", alignContent: "center", py: "16px"}
       }
     >
       {ZVANJA_VALUES.map((v) => {
@@ -278,8 +296,8 @@ export function ZvanjaButtons({
               background: color.cream,
               color: color.navy,
               fontFamily: font.display,
-              fontSize: compact ? 22 : 30,
-              fontWeight: 800,
+              fontSize: blok ? BLOK_KEY.fontSize : compact ? 22 : 30,
+              fontWeight: blok ? 700 : 800,
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
@@ -343,11 +361,11 @@ export function ZvanjaButtons({
         sx={{
           ...buttonBase,
           ...clearHeight,
-          gridColumn: "1 / -1",
+          gridColumn: blok ? "auto" : "1 / -1",
           borderRadius: radius,
-          border: `2px solid ${compact ? tint.navy[25] : color.borderStrong}`,
+          border: `2px solid ${compact && !blok ? tint.navy[25] : color.borderStrong}`,
           color: color.navy,
-          fontSize: compact ? 14 : 15,
+          fontSize: blok ? BLOK_WORD.fontSize : compact ? 14 : 15,
           fontWeight: 600,
           lineHeight: 1.15,
           px: "8px",
@@ -362,9 +380,8 @@ export function ZvanjaButtons({
 
 // Step 3: the keypad for the picked team's points. onStiglja: the Štiglja key (left out on Ručni unos, which keeps
 // its place empty); keysOff: the digits are off (after Štiglja)
-// compact: smaller keys, for a screen that holds the whole hand (Trešeta blok's Upis igre); there the keys are at least
-// 52 px high (40, 35 on short screens) and the keypad takes the height its screen gives it, its four rows alike (Bela's
-// DECISIONS 140). onCustom (Treseta): the
+// compact: for a screen that holds the whole hand (Trešeta blok's Upis igre): BLOK_KEY's keys, and the keypad takes the
+// height its screen gives it, its four rows alike (Bela's DECISIONS 140). onCustom (Treseta): the
 // Ručno key in Štiglja's place, pressed while the hand is a custom one (custom).
 export function PointsKeypad({
   onDigit,
@@ -392,9 +409,9 @@ export function PointsKeypad({
     background: color.white,
     color: color.ink,
     fontFamily: font.display,
-    fontSize: compact ? 25 : 30,
+    fontSize: 30,
     // the line no higher than the digit, so a key's least height is minHeight, not its text's line
-    ...(compact && {minHeight: 52, lineHeight: 1, [SHORT]: {minHeight: 40}, [SHORTER]: {minHeight: 35}}),
+    ...(compact && BLOK_KEY),
     fontWeight: 700,
     boxShadow: shadow.card,
     transition: "transform 100ms ease, opacity 200ms ease",
@@ -403,7 +420,7 @@ export function PointsKeypad({
   } as const;
   return (
     <Box sx={{flex: compact ? "1 0 auto" : 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", pb: compact ? 0 : "16px"}}>
-      <Box role="group" aria-label="Bodovi igre" sx={{display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px", ...(compact && {flex: "1 0 auto", gridAutoRows: "1fr", [SHORT]: {gap: "8px"}, [SHORTER]: {gap: "6px"}})}}>
+      <Box role="group" aria-label="Bodovi igre" sx={{display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px", ...(compact && {flex: "1 0 auto", gridAutoRows: "1fr", ...BLOK_GAP})}}>
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
           <Box key={d} component="button" type="button" onClick={() => onDigit(d)} disabled={keysOff} sx={key}>
             {d}
@@ -415,7 +432,7 @@ export function PointsKeypad({
             type="button"
             onClick={onStiglja}
             aria-pressed={stiglja}
-            sx={{...key, background: color.cream, color: color.navy, fontFamily: font.body, fontSize: 17, boxShadow: "none"}}
+            sx={{...key, background: color.cream, color: color.navy, fontFamily: font.body, fontSize: 17, ...(compact && BLOK_WORD), boxShadow: "none"}}
           >
             Štiglja
           </Box>
@@ -425,7 +442,7 @@ export function PointsKeypad({
             type="button"
             onClick={onCustom}
             aria-pressed={custom}
-            sx={{...key, background: custom ? color.navy : color.cream, color: custom ? color.white : color.navy, fontFamily: font.body, fontSize: 17, boxShadow: "none"}}
+            sx={{...key, background: custom ? color.navy : color.cream, color: custom ? color.white : color.navy, fontFamily: font.body, fontSize: 17, ...(compact && BLOK_WORD), boxShadow: "none"}}
           >
             Ručno
           </Box>
@@ -440,7 +457,7 @@ export function PointsKeypad({
           type="button"
           onClick={onClear}
           aria-label="Obriši bodove"
-          sx={{...key, background: "transparent", border: `2px solid ${color.borderStrong}`, color: color.navy, fontSize: 26, boxShadow: "none"}}
+          sx={{...key, background: "transparent", border: `2px solid ${color.borderStrong}`, color: color.navy, ...(!compact && {fontSize: 26}), boxShadow: "none"}}
         >
           X
         </Box>

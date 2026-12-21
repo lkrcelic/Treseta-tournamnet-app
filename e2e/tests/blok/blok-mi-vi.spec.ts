@@ -261,6 +261,65 @@ test("Upis igre koristi cijeli ekran: kartice strana, razmaci i tipke rastu s mj
   await healthy(page);
 });
 
+// Treseta's canvas "Upis igre: zvanja u redu tipki" (the user 20.12., option B; BELA_SYNC.md Differences): 3 · 4 ·
+// Obriši zvanja are one row of keys like the keypad's, the keys take most of the room, the boxes stay about Bela's
+// height and 12 % more with large numbers (two digits at most), and without zvanja the row's place stays empty.
+test("Upis igre: 3, 4 i Obriši zvanja su red tipki kao tipke bodova, kutije su niže s velikim brojkama, a bez zvanja tipke ostaju na mjestu", async ({as, healthy}) => {
+  const page = await as("guest");
+  await openEntry(page);
+  const cdp = await page.context().newCDPSession(page);
+  const box = async (l: ReturnType<typeof page.getByRole>) => (await l.boundingBox())!;
+  const keypad = page.getByRole("group", {name: "Bodovi igre"});
+  const zvanja = page.getByRole("group", {name: "Mi", exact: true});
+  const side = page.getByRole("radiogroup", {name: "Igra: upis za ekipu"}).getByRole("radio").first();
+  const fontOf = (l: ReturnType<typeof page.getByRole>, text: string) =>
+    l.getByText(text, {exact: true}).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+
+  // an iPhone Pro Max from the home screen (430 × 932, 59 / 34)
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", {insets: {top: 59, bottom: 34, left: 0, right: 0}});
+  await page.setViewportSize({width: 430, height: 932});
+  await expect.poll(() => scrolls(page)).toBe(false);
+  const one = await box(keypad.getByRole("button", {name: "1", exact: true}));
+  const row = [
+    await box(zvanja.getByRole("button", {name: /^Zvanje 3(,|$)/})),
+    await box(zvanja.getByRole("button", {name: /^Zvanje 4(,|$)/})),
+    await box(zvanja.getByRole("button", {name: "Obriši zvanja"})),
+  ];
+  // the three in one row, each the size of a key of the keypad, and the keys large
+  for (const k of row) {
+    expect(Math.abs(k.y - row[0].y), "one row").toBeLessThan(1);
+    expect(Math.abs(k.width - one.width), "as wide as a key").toBeLessThan(1);
+    expect(Math.abs(k.height - one.height), "as high as a key").toBeLessThan(1);
+  }
+  expect(one.height).toBeGreaterThan(80);
+  // the sides' box about 148 px (Bela's there about 132, and 12 % more), its game points about 60 px, Ukupno's 26
+  const sideBox = await box(side);
+  expect(sideBox.height).toBeGreaterThan(138);
+  expect(sideBox.height).toBeLessThan(158);
+  await keypad.getByRole("button", {name: "7", exact: true}).click();
+  await expect(side).toHaveText(/^Mi\s*7\s*\+0\s*Ukupno\s*7$/);
+  expect(await fontOf(side, "7")).toBeGreaterThan(54);
+  expect(await fontOf(side, "Mi")).toBe(19);
+  expect(await side.locator("span").filter({hasText: /^7$/}).last().evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBe(26);
+
+  // Ručno: no zvanja, the row's place stays empty, the keys and the boxes where they were
+  const spremi = await box(page.getByRole("button", {name: "Spremi", exact: true}));
+  await keypad.getByRole("button", {name: "Ručno"}).click();
+  await expect(page.getByRole("heading", {name: "Igra · ručni unos"})).toBeAttached();
+  await expect(zvanja).toHaveCount(0);
+  await expect(page.getByRole("heading", {name: "Zvanja", exact: true})).toHaveCount(0);
+  const after = await box(keypad.getByRole("button", {name: "1", exact: true}));
+  expect(Math.abs(after.y - one.y), "the keys stay put").toBeLessThan(1);
+  expect(Math.abs(after.height - one.height), "the keys keep their size").toBeLessThan(1);
+  expect(Math.abs((await box(side)).height - sideBox.height)).toBeLessThan(1);
+  expect(Math.abs((await box(page.getByRole("button", {name: "Spremi", exact: true}))).y - spremi.y)).toBeLessThan(1);
+  // the hidden row can't be reached by Tab either: Shift+Tab from the keypad's first key doesn't land on the zvanja row
+  await keypad.getByRole("button", {name: "1", exact: true}).focus();
+  await page.keyboard.press("Shift+Tab");
+  expect(await page.evaluate(() => document.activeElement?.textContent ?? "")).not.toMatch(/Obriši zvanja|^[34]$/);
+  await healthy(page);
+});
+
 test("gostov Mi · Vi prelazi na račun nakon prijave, a na poslužitelju se igra dalje: ispravak igre, Završi partiju, nova partija, Restart i ekran pobjede iz reda na Bloku", async ({as, db, world, healthy}) => {
   const [me] = blokPlayers(world, 0, 1);
   await db.blokSeries.deleteMany({where: {owner_id: me.id}});

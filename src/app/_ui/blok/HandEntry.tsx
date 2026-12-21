@@ -42,15 +42,20 @@ import React, {useState} from "react";
 // scroll: the sides' boxes are low, a long team name gets a smaller font, then two lines in a tiny one (FitText), and on
 // a short screen the parts get lower still; the sides' boxes stay above the part that could scroll. The room a screen
 // has beyond that is used, not left above Nazad · Spremi (Bela's DECISIONS 140): the sides' boxes, the gaps between
-// the parts and the keypad grow into it, and under the status bar the boxes move out of iOS's haze (DECISIONS 133).
+// the parts and the keys grow into it, and under the status bar the boxes move out of iOS's haze (DECISIONS 133).
+// Treseta's canvas "Upis igre: zvanja u redu tipki" (the user 20.12., option B): 3 · 4 · Obriši zvanja are one row of
+// keys like the keypad's, the keys take most of the room (the boxes about Bela's height and 12 % more), and the boxes'
+// numbers are large, since Treseta's are two digits at most. Without zvanja (a serija bez zvanja, a custom hand) the
+// zvanja row's place stays empty: the boxes and the keys keep their size and place.
 
 const label = {m: 0, fontSize: 12, fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase", color: color.muted} as const;
 // a titled part (Zvanja, Igra)
 const part = {display: "flex", flexDirection: "column", gap: "10px", [SHORT]: {gap: "6px"}, [SHORTER]: {gap: "3px"}} as const;
 // The gap between two parts, and between the keypad and Nazad · Spremi: 16 px (10, 8 on short screens) and a share of
-// the room left. The room goes by these weights (flex-grow): a gap 1, the sides' boxes 2, the keypad 2; the boxes first
-// take their 16 px under the status bar (underBar, 8, capped).
-const grow = {gap: 1, boxes: 2, keypad: 2, underBar: 8} as const;
+// the room left. The room goes by these weights (flex-grow): a gap 1, the sides' boxes 3.5, a row of keys 2.75 (the
+// zvanja row one, the keypad four, so all five rows stay alike); the boxes first take their 16 px under the status bar
+// (underBar, 8, capped). On a 430 × 932 iPhone the boxes are then about 148 px, the keys 87 and the gaps 28.
+const grow = {gap: 1, boxes: 3.5, row: 2.75, underBar: 8} as const;
 const gap = {flex: `${grow.gap} 0 16px`, [SHORT]: {flexBasis: "10px"}, [SHORTER]: {flexBasis: "8px"}} as const;
 function Gap() {
   return <Box aria-hidden sx={gap} />;
@@ -60,9 +65,10 @@ const big = {fontFamily: font.display, fontWeight: 800, lineHeight: 1, ...tabula
 const NARROW = "@media (max-width: 374.98px)";
 // under the status bar: up to 16 px out of iOS's haze, from the room left; 0 with no inset
 const underBar = {flex: `${grow.underBar} 0 0px`, maxHeight: "min(16px, env(safe-area-inset-top))"} as const;
-// The game points as the sides' box grows: half of what the box grew, as far as its width lets, never smaller than the
-// base (40 px; 34 on a narrow phone, 28 and 22 on short screens)
-const pointsFont = (base: number, inside: number) => `max(${base}px, min(${base}px + (100cqh - ${inside}px) / 2, 23cqw))`;
+// The game points as the sides' box grows: 0.6 of what the box grew past its least height (inside: its inside then), as
+// far as its width lets (a third of it: 11 and +10 side by side on a 360 px phone), never smaller than the base, what
+// fits beside the name and Ukupno in the least box (34 px; 26 and 22 on short screens). About 60 px in a 148 px box.
+const pointsFont = (base: number, inside: number) => `max(${base}px, min(${base}px + (100cqh - ${inside}px) * 0.6, 33cqw))`;
 // Under Nazad · Spremi: 24 px (16 on the shortest screens), or the phone's bottom safe area where it is larger (Bela's
 // issue 129, DECISIONS 134)
 const BOTTOM = "max(24px, env(safe-area-inset-bottom))";
@@ -118,9 +124,9 @@ function SideBoxes({
             }}
           >
             <Box component="span" sx={{flex: 1, minHeight: 0, display: "flex", flexDirection: "column", justifyContent: "space-between", p: "7px 14px 4px", [SHORT]: {p: "6px 12px 4px"}, [SHORTER]: {p: "4px 12px 3px"}}}>
-              <FitText sx={{flex: "none", fontSize: 15, fontWeight: 700, lineHeight: 1.15, [SHORT]: {fontSize: 13}, [SHORTER]: {fontSize: 12}}}>{names[i]}</FitText>
+              <FitText sx={{flex: "none", fontSize: 19, fontWeight: 700, lineHeight: 1.15, [SHORT]: {fontSize: 16}, [SHORTER]: {fontSize: 14}}}>{names[i]}</FitText>
               <Box component="span" sx={{flex: "none", minWidth: 0, display: "flex", alignItems: "center", gap: "8px", [NARROW]: {gap: "6px"}}}>
-                <Box component="span" sx={{...big, flex: "none", fontSize: pointsFont(40, 101), letterSpacing: "-.01em", [NARROW]: {fontSize: pointsFont(34, 101)}, [SHORT]: {fontSize: pointsFont(28, 83)}, [SHORTER]: {fontSize: pointsFont(22, 71)}}}>
+                <Box component="span" sx={{...big, flex: "none", fontSize: pointsFont(34, 101), letterSpacing: "-.01em", [SHORT]: {fontSize: pointsFont(26, 83)}, [SHORTER]: {fontSize: pointsFont(22, 71)}}}>
                   {points[i]}
                 </Box>
                 {zvanja && (
@@ -129,11 +135,11 @@ function SideBoxes({
                     sx={{
                       ...big,
                       flex: "none",
-                      p: "3px 9px",
-                      borderRadius: "9px",
-                      fontSize: 15,
-                      [SHORT]: {fontSize: 13, p: "2px 7px", borderRadius: "8px"},
-                      [SHORTER]: {fontSize: 12},
+                      p: "3px 10px",
+                      borderRadius: "10px",
+                      fontSize: 19,
+                      [SHORT]: {fontSize: 16, p: "2px 8px", borderRadius: "8px"},
+                      [SHORTER]: {fontSize: 14},
                       background: on ? color.cream : tint.creamOnNavy[55],
                       color: on ? color.navy : color.faint,
                       transition: "background 200ms ease, color 200ms ease",
@@ -147,9 +153,9 @@ function SideBoxes({
             <Box
               component="span"
               sx={{
-                height: 24,
-                [SHORT]: {height: 22},
-                [SHORTER]: {height: 20, px: "12px"},
+                height: 32,
+                [SHORT]: {height: 28},
+                [SHORTER]: {height: 24, px: "12px"},
                 flex: "none",
                 display: "flex",
                 alignItems: "center",
@@ -160,10 +166,10 @@ function SideBoxes({
                 transition: "background 200ms ease",
               }}
             >
-              <Box component="span" sx={{fontSize: 11, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", whiteSpace: "nowrap", opacity: 0.8, [SHORTER]: {fontSize: 10}}}>
+              <Box component="span" sx={{fontSize: 13, fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", whiteSpace: "nowrap", opacity: 0.8, [SHORT]: {fontSize: 12}, [SHORTER]: {fontSize: 11}}}>
                 Ukupno
               </Box>
-              <Box component="span" sx={{...big, fontSize: 18, [SHORT]: {fontSize: 16}, [SHORTER]: {fontSize: 15}}}>
+              <Box component="span" sx={{...big, fontSize: 26, [SHORT]: {fontSize: 22}, [SHORTER]: {fontSize: 19}}}>
                 {sums[i]}
               </Box>
             </Box>
@@ -238,8 +244,6 @@ export function BlokHandEntry({
     if (d) save({...d.hand, dosta: called}, d.expectedHands);
   };
 
-  // the gaps in the part that could scroll (above the keypad, and above Nazad · Spremi), whose shares it grows by
-  const gaps = showZvanja ? 2 : 1;
   return (
     <Screen fill gap={0} sx={{pt: "calc(18px + env(safe-area-inset-top))", pb: BOTTOM, [SHORTER]: {pt: "calc(12px + env(safe-area-inset-top))", pb: BOTTOM_SHORTER}}}>
       <Box component="h1" sx={visuallyHidden}>
@@ -255,28 +259,26 @@ export function BlokHandEntry({
         onPick={(i) => setEntry((e) => pickSide(e, sideAt(i)))}
       />
       <Gap />
-      <Box sx={{flex: `${gaps * grow.gap + grow.keypad} 1 auto`, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", m: "0 -4px", p: "0 4px"}}>
-        {showZvanja && (
-          <>
-            <Box sx={{...part, flex: "none"}}>
-              <Box component="h2" sx={label}>
-                Zvanja
-              </Box>
-              <ZvanjaButtons
-                label={names[active]}
-                counts={zvanjaCounts(entry, entry.active)}
-                team={active}
-                onAdd={(v) => setEntry((e) => addZvanje(e, v, s.declarations))}
-                onClear={() => setEntry((e) => clearZvanja(e))}
-                canAdd={(v) => canAdd(entry, v, s.declarations)}
-                compact
-                blok
-              />
-            </Box>
-            <Gap />
-          </>
-        )}
-        <Box sx={{...part, flex: `${grow.keypad} 0 auto`}}>
+      {/* the part that could scroll grows by the shares of the gaps and the rows of keys in it */}
+      <Box sx={{flex: `${2 * grow.gap + 5 * grow.row} 1 auto`, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", m: "0 -4px", p: "0 4px"}}>
+        {/* without zvanja the row keeps its place, empty (hidden: not seen, read or reached by Tab), so the keys stay put */}
+        <Box aria-hidden={!showZvanja || undefined} sx={{...part, flex: `${grow.row} 0 auto`, visibility: showZvanja ? "visible" : "hidden"}}>
+          <Box component="h2" sx={label}>
+            Zvanja
+          </Box>
+          <ZvanjaButtons
+            label={names[active]}
+            counts={zvanjaCounts(entry, entry.active)}
+            team={active}
+            onAdd={(v) => setEntry((e) => addZvanje(e, v, s.declarations))}
+            onClear={() => setEntry((e) => clearZvanja(e))}
+            canAdd={(v) => canAdd(entry, v, s.declarations)}
+            compact
+            blok
+          />
+        </Box>
+        <Gap />
+        <Box sx={{...part, flex: `${4 * grow.row} 0 auto`}}>
           <Box component="h2" sx={label}>
             {entry.custom ? "Igra · ručni unos" : "Igra"}
           </Box>
